@@ -22,6 +22,14 @@ import {
 // poses no XSS risk here.
 /** Page-mode scale: a little larger while note names sit on the noteheads, so they're legible. */
 const PAGE_SCALE = 0.9;
+/**
+ * All view (horizontal strip): the base scale, and the range the score may be
+ * fitted into so it fills its band without being cut off. It only grows past
+ * the base in portrait (tall screens, e.g. an upright iPad).
+ */
+const STRIP_SCALE = 0.62;
+const STRIP_SCALE_MIN = 0.4;
+const STRIP_SCALE_MAX = 1.4;
 const PAGE_SCALE_WITH_LABELS = 1.2;
 function pageScale(s: { sheetNoteLabelMode: string }): number {
   return s.sheetNoteLabelMode !== "none" ? PAGE_SCALE_WITH_LABELS : PAGE_SCALE;
@@ -62,6 +70,7 @@ export function SheetMusicView() {
   useEffect(() => {
     if (!containerRef.current) return;
     let cleanupBus: (() => void) | null = null;
+    let cleanupFit: (() => void) | null = null;
 
     import("@coderline/alphatab").then(({ AlphaTabApi }) => {
       if (!containerRef.current) return;
@@ -89,7 +98,7 @@ export function SheetMusicView() {
           // Smaller scale in the horizontal "all" band so the full grand staff
           // (both clefs) fits the short band height without the bass clef being
           // clipped. Page mode keeps the larger, more readable 0.9.
-          scale: horizontal ? 0.62 : pageScale(useAppStore.getState().settings),
+          scale: horizontal ? STRIP_SCALE : pageScale(useAppStore.getState().settings),
           // stretchForce 0 = notes keep their natural rhythmic proportions (like
           // a printed score).  A very small value (0.1) avoids a ragged right
           // edge on the last system without visibly compressing the spacing.
@@ -110,6 +119,36 @@ export function SheetMusicView() {
       } as never);
 
       apiRef.current = api;
+
+      // ── All view: fit the score strip to its band. A tall score (8va lines,
+      //    ledger lines, big chords) is shrunk so it's never cut off; in
+      //    portrait (e.g. iPad upright) a short one is also enlarged to fill
+      //    the band. Landscape never grows past the base scale. Re-checked on
+      //    resize and after every render; a 5% dead band avoids a render loop.
+      const fitStripToBand = () => {
+        if (!horizontal || apiRef.current !== api) return;
+        const band = scrollRef.current;
+        const host = containerRef.current;
+        const current = Number(api.settings?.display?.scale ?? STRIP_SCALE);
+        const contentH = host?.getBoundingClientRect().height ?? 0;
+        if (!band || contentH <= 0) return;
+        const portrait = window.innerHeight > window.innerWidth;
+        const available = band.clientHeight - 16; // wrapper's vertical padding
+        const fill = (available * 0.92 * current) / contentH;
+        const target = Math.max(
+          STRIP_SCALE_MIN,
+          Math.min(portrait ? STRIP_SCALE_MAX : STRIP_SCALE, fill)
+        );
+        if (Math.abs(target - current) / current < 0.05) return;
+        api.settings.display.scale = target;
+        api.updateSettings();
+        api.render();
+      };
+      if (horizontal && scrollRef.current) {
+        const ro = new ResizeObserver(() => requestAnimationFrame(fitStripToBand));
+        ro.observe(scrollRef.current);
+        cleanupFit = () => ro.disconnect();
+      }
 
       // ── Mute AlphaTab AFTER soundFont finishes loading ───────────────────
       try {
@@ -143,6 +182,7 @@ export function SheetMusicView() {
         api.postRenderFinished.on(() => {
           setNoteBoxes(collectNoteBoxes(api.boundsLookup));
           setChordLayout(collectChordLayout(api.boundsLookup));
+          requestAnimationFrame(fitStripToBand);
         });
       } catch {
         /* ignore */
@@ -267,6 +307,7 @@ export function SheetMusicView() {
 
     return () => {
       cleanupBus?.();
+      cleanupFit?.();
       if (rafScrollId.current !== null) {
         cancelAnimationFrame(rafScrollId.current);
         rafScrollId.current = null;

@@ -4,8 +4,7 @@ import { PianoKeyboard } from "./PianoKeyboard";
 import { useAppStore, COLOR_PRESET_VALUES } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import type { NoteEvent } from "@bach-to-basics/shared";
-
-const KEYBOARD_HEIGHT = 160;
+import { keyboardHeightFor } from "../../utils/keyboardSize";
 
 export function PianoKeyboardView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -14,6 +13,7 @@ export function PianoKeyboardView() {
   /** Flips true once PixiJS has finished drawing the keys; we fade the canvas in
    *  and the skeleton out at that point. Avoids the brief "black bar" flash. */
   const [pianoReady, setPianoReady] = useState(false);
+  const [height, setHeight] = useState(() => keyboardHeightFor(window.innerWidth));
   const { settings } = useAppStore();
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export function PianoKeyboardView() {
 
     const kb = new PianoKeyboard(canvasRef.current, {
       width,
-      height: KEYBOARD_HEIGHT,
+      height: keyboardHeightFor(width),
       noteLabelMode: settings.noteLabelMode,
       pianoTheme: settings.pianoTheme,
       showFingering: settings.showFingering,
@@ -67,7 +67,10 @@ export function PianoKeyboardView() {
 
     const ro = new ResizeObserver(() => {
       const w = container.clientWidth;
-      if (w > 0 && kbRef.current) kbRef.current.resize(w, KEYBOARD_HEIGHT);
+      if (w <= 0) return;
+      const h = keyboardHeightFor(w);
+      setHeight(h);
+      kbRef.current?.resize(w, h);
     });
     ro.observe(container);
 
@@ -112,7 +115,7 @@ export function PianoKeyboardView() {
       ref={containerRef}
       className="w-full"
       style={{
-        height: KEYBOARD_HEIGHT,
+        height,
         // Dark keybed: shows through key gaps and as the pressed-key hinge -
         // matches the look of a real piano's wooden frame regardless of app theme.
         background: "#0d0d10",

@@ -149,8 +149,10 @@ export function PracticeView() {
           - Center tabs: position:absolute left:50% transform:translateX(-50%) - true viewport center
           - Right group: marginLeft:auto, pushes to far right
           This pattern is immune to left/right asymmetry that breaks grid-based centering. */}
+      {/* gap: logo-to-tabs spacing (a global reset in index.css zeroes margin
+          utilities, so spacing here comes from gap, which it doesn't touch) */}
       <header
-        className="flex-shrink-0 flex items-center"
+        className="flex-shrink-0 flex items-center gap-1.5 min-[900px]:gap-3"
         style={{
           position: "relative",
           height: 44,
@@ -167,6 +169,7 @@ export function PracticeView() {
           rel="noopener noreferrer"
           className="flex items-center gap-2 shrink-0"
           style={{ textDecoration: "none" }}
+          aria-label="Bach to Basics on GitHub"
         >
           <div
             role="img"
@@ -183,7 +186,9 @@ export function PracticeView() {
             <PianoKeysIcon />
           </div>
           {/* Typographic pun: "Bach" and "Basics" bold, "to" muted */}
+          {/* Name hidden on narrow screens (logo only) so the header never crowds */}
           <span
+            className="hidden min-[900px]:inline"
             style={{ fontSize: 15, whiteSpace: "nowrap", letterSpacing: "-0.3px", lineHeight: 1 }}
           >
             <span style={{ fontWeight: 700, color: "var(--color-text)" }}>Bach</span>
@@ -195,11 +200,10 @@ export function PracticeView() {
           </span>
         </a>
 
-        {/* Center: layout mode tabs - absolutely centered in the header */}
-        <div
-          className="flex items-center"
-          style={{ position: "absolute", left: "50%", transform: "translateX(-50%)" }}
-        >
+        {/* Layout mode tabs. Laptop-wide screens: exactly centred in the header.
+            Narrower (e.g. iPad, either orientation): pinned next to the logo, so
+            they never move when the right-hand group grows (device name, score). */}
+        <div className="flex flex-none items-center xl:absolute xl:left-1/2 xl:-translate-x-1/2">
           <div
             className="flex items-center"
             style={{
@@ -234,7 +238,7 @@ export function PracticeView() {
         </div>
 
         {/* Right: live score + MIDI device chip + theme toggle + settings gear */}
-        <div className="flex items-center gap-1.5" style={{ marginLeft: "auto" }}>
+        <div className="flex items-center gap-1.5 shrink-0" style={{ marginLeft: "auto" }}>
           <ScorePill />
           <DevicePanel />
           <button

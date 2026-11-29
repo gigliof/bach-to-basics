@@ -3,6 +3,7 @@ import { WebMidi } from "webmidi";
 import { syncEngine } from "../../engine/SyncEngine";
 import { useAppStore } from "../../store/useAppStore";
 import bus from "../../engine/EventBus";
+import { shortDeviceName } from "../../utils/deviceName";
 
 export function DevicePanel() {
   const [inputs, setInputs] = useState<string[]>([]);
@@ -153,7 +154,7 @@ export function DevicePanel() {
           <span style={{ fontSize: 11, lineHeight: 1, flexShrink: 0 }}>⚠</span>
         )}
         <span className="truncate" style={{ maxWidth: 130 }}>
-          {connected ? midiDeviceName : "No MIDI device"}
+          {connected ? shortDeviceName(midiDeviceName) : "No MIDI device"}
         </span>
         <svg
           width="8"
