@@ -456,10 +456,15 @@ export function TransportControls() {
 
         {/* ── Zone 5: Practice tools ──────────────────────────── */}
         <div className="flex items-center shrink-0" style={{ gap: 4 }}>
+          {/* A test is played straight through: Wait is switched off for the run
+              (and restored afterwards), so the button can't be used meanwhile. */}
           <ChipBtn
             active={waitMode}
             onClick={() => setWaitMode(!waitMode)}
-            title="Pause until you play the correct note"
+            disabled={testRunning}
+            title={
+              testRunning ? "Wait is off during a test" : "Pause until you play the correct note"
+            }
             aria-label="Wait mode"
             aria-pressed={waitMode}
           >
@@ -747,6 +752,7 @@ function ChipBtn({
         borderRadius: 7,
         padding: "0 8px",
         cursor: disabled ? "default" : "pointer",
+        opacity: disabled ? 0.45 : 1,
         fontFamily: "inherit",
         ...(active
           ? {
