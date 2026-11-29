@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { useAccuracy } from "../../hooks/useAccuracy";
+import bus from "../../engine/EventBus";
 
 function scoreColor(score: number): string {
   if (score >= 80) return "#4ade80";
@@ -10,13 +12,31 @@ function scoreColor(score: number): string {
 /**
  * Live score in the header, so it's visible in every view:
  * - during a Test Mode run: the test's score ("Test 85%")
- * - otherwise, while playing along on a MIDI keyboard: live accuracy
+ * - otherwise, while playing along on a MIDI keyboard: live accuracy. It
+ *   starts counting at the player's first key (just listening doesn't score
+ *   0%), and is off in wait mode, where nothing can be missed (and the
+ *   waiting/playing flips would make it reset on every note).
  */
 export function ScorePill() {
-  const { midiEnabled, status } = useAppStore();
+  const { midiEnabled, status, waitMode } = useAppStore();
+  const docId = useAppStore((s) => s.document?.id);
   const testLive = useAppStore((s) => (s.testState?.phase === "running" ? s.testState.live : null));
+
+  // Has the player touched a key since playback started?
+  const [played, setPlayed] = useState(false);
+  useEffect(() => {
+    const onKey = () => setPlayed(true);
+    bus.on("input:note:on", onKey);
+    return () => bus.off("input:note:on", onKey);
+  }, []);
+  const stopped = status === "stopped";
+  useEffect(() => {
+    // A new run or a new song starts uncounted again
+    if (stopped) setPlayed(false); // eslint-disable-line react-hooks/set-state-in-effect -- reset on stop
+  }, [stopped, docId]);
+
   const liveAccuracy = useAccuracy(
-    !testLive && midiEnabled && (status === "playing" || status === "paused")
+    !testLive && midiEnabled && !waitMode && played && (status === "playing" || status === "paused")
   );
   const acc = testLive ?? liveAccuracy;
   const counted = acc.correct + acc.wrong + acc.missed > 0;
