@@ -12,6 +12,7 @@ import {
   saveSettings,
 } from "./persistence";
 import { startTestRun } from "../engine/TestRun";
+import { newId } from "../utils/id";
 import type { TestHand, TestResult, TestTotals } from "../engine/TestScorer";
 import {
   bestScoreKey,
@@ -352,7 +353,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       try {
         const rawBuffer = await file.arrayBuffer();
-        const id = crypto.randomUUID();
+        const id = newId();
         // M4 - strip path separators, control chars; cap length
         const rawTitle = file.name.replace(/\.midi?$/i, "");
         const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
@@ -377,7 +378,7 @@ export const useAppStore = create<AppState>((set, get) => {
     loadMusicXmlFile: async (file: File) => {
       set({ isLoadingDocument: true, loadError: null });
       try {
-        const id = crypto.randomUUID();
+        const id = newId();
         // M4 - strip path separators, control chars; cap length
         const rawTitle = file.name.replace(/\.(xml|musicxml|mxl)$/i, "");
         const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
@@ -437,7 +438,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     loadPdfFile: async (file: File) => {
-      const id = crypto.randomUUID();
+      const id = newId();
       // M4 - strip path separators and control chars; cap length
       const rawTitle = file.name.replace(/\.pdf$/i, "");
       const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
@@ -508,7 +509,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     loadAudioFile: async (file: File) => {
-      const id = crypto.randomUUID();
+      const id = newId();
       const rawTitle = file.name.replace(/\.(mp3|wav|m4a|ogg|flac|aac)$/i, "");
       const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
 

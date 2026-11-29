@@ -122,6 +122,16 @@ pnpm backend:setup      # creates backend/.venv with the core deps
 pnpm dev                # frontend on :5173, backend on :8000, with hot reload
 ```
 
+### Using it from an iPad (or another device on your Wi‑Fi)
+
+```bash
+pnpm dev:lan            # same as pnpm dev, but the app is reachable from your network
+```
+
+Open `http://<your-computer's-IP>:5173` on the other device (on macOS: `ipconfig getifaddr en0`). The backend stays private to your computer; the app reaches it through the frontend.
+
+iPad browsers (Safari, and Chrome on iPad too) don't support Web MIDI. To use a MIDI keyboard there, open the app in a browser that adds it, such as **MIDIWeb Browser** or **Web MIDI Browser** from the App Store, and pair a Bluetooth MIDI piano from that app.
+
 ### Optional: PDF import via Audiveris
 
 PDF to MusicXML uses [Audiveris](https://github.com/Audiveris/audiveris), an open-source OMR engine.
