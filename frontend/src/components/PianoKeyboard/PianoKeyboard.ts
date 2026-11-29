@@ -3,6 +3,7 @@ import { isBlackKey, midiToPitch, midiToNoteName } from "@bach-to-basics/shared"
 import type { NoteEvent } from "@bach-to-basics/shared";
 import type { CustomColors, NoteLabelMode } from "../../store/useAppStore";
 import { lighten, hexToNum } from "../../utils/colorUtils";
+import { renderOnDemand } from "../../utils/renderOnDemand";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MIDI_MIN = 21; // A0
@@ -161,6 +162,9 @@ export class PianoKeyboard {
     };
   }
 
+  /** Keeps the canvas redrawing for a moment; it sleeps when nothing changes. */
+  private wake: (forMs?: number) => void = () => {};
+
   async init(canvas: HTMLCanvasElement) {
     await this.app.init({
       canvas,
@@ -176,6 +180,9 @@ export class PianoKeyboard {
     this.computeLayout();
     this.drawKeys();
     this._initialized = true;
+    // Redraw only while something changes (see renderOnDemand)
+    this.wake = renderOnDemand(this.app);
+    this.wake();
   }
 
   // ── Layout ────────────────────────────────────────────────────────────────
@@ -203,6 +210,7 @@ export class PianoKeyboard {
   }
 
   private drawKeys() {
+    this.wake();
     const root = new PIXI.Container();
     const whiteLayer = new PIXI.Container();
     const blackLayer = new PIXI.Container();
@@ -409,6 +417,7 @@ export class PianoKeyboard {
   }
 
   private redrawKey(midi: number) {
+    this.wake();
     const g = this.keys.get(midi);
     const state = this.keyStates.get(midi);
     const cont = this.keyContainers.get(midi);
@@ -511,6 +520,7 @@ export class PianoKeyboard {
   }
 
   reset() {
+    this.wake();
     for (const [midi] of this.keys) {
       const state = this.keyStates.get(midi);
       if (state) {
@@ -525,6 +535,7 @@ export class PianoKeyboard {
   }
 
   setOptions(opts: Partial<PianoKeyboardOptions>) {
+    this.wake();
     const needsFullRebuild =
       ("pianoTheme" in opts && opts.pianoTheme !== this.opts.pianoTheme) ||
       ("noteLabelMode" in opts && opts.noteLabelMode !== this.opts.noteLabelMode) ||
@@ -553,6 +564,7 @@ export class PianoKeyboard {
   }
 
   resize(width: number, height: number) {
+    this.wake();
     if (!this._initialized) return;
     this.opts.width = width;
     this.opts.height = height;

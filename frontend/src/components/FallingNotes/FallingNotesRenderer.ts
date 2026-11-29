@@ -1,4 +1,5 @@
 import * as PIXI from "pixi.js";
+import { renderOnDemand } from "../../utils/renderOnDemand";
 import { isBlackKey, midiToNoteName, midiToPitch } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import type {
@@ -455,6 +456,9 @@ export class FallingNotesRenderer {
     this.ghostBar.visible = false;
   }
 
+  /** Keeps the canvas redrawing for a moment; it sleeps when nothing changes. */
+  private wake: (forMs?: number) => void = () => {};
+
   async init(canvas: HTMLCanvasElement) {
     await this.app.init({
       canvas,
@@ -543,6 +547,9 @@ export class FallingNotesRenderer {
       this.ghostBar
     );
     this._initialized = true;
+    // Redraw only while something changes (see renderOnDemand)
+    this.wake = renderOnDemand(this.app);
+    this.wake();
   }
 
   private computeLayout() {
@@ -675,6 +682,7 @@ export class FallingNotesRenderer {
   // ── Public API ────────────────────────────────────────────────────────────
 
   addNote(note: NoteEvent, currentSeconds: number) {
+    this.wake();
     if (!this._initialized) return;
     if (this.active.has(note.id)) return;
     if (!this.passesFilter(note)) return;
@@ -728,6 +736,7 @@ export class FallingNotesRenderer {
   }
 
   tick(currentSeconds: number) {
+    this.wake();
     if (!this._initialized) return;
     const { height, viewportSeconds } = this.opts;
     const pxPerSec = height / viewportSeconds;
@@ -938,6 +947,7 @@ export class FallingNotesRenderer {
   }
 
   showGhost(note: NoteEvent | null) {
+    this.wake();
     if (!note) {
       this.ghostBar.visible = false;
       return;
@@ -952,6 +962,7 @@ export class FallingNotesRenderer {
   }
 
   reset() {
+    this.wake();
     for (const [, bar] of this.active) {
       bar.reset();
       this.pool.push(bar);
@@ -970,6 +981,7 @@ export class FallingNotesRenderer {
    * materialize gently rather than snapping into view.
    */
   fadeIn(durationMs = 420) {
+    this.wake(durationMs + 200);
     if (!this._initialized) return;
     this.app.stage.alpha = 0;
     // Frames at 60 fps; clamp to at least 1 to avoid division by zero.
@@ -985,6 +997,7 @@ export class FallingNotesRenderer {
   }
 
   setOptions(opts: Partial<FallingNotesOptions>) {
+    this.wake();
     // Check whether any colour-affecting option actually CHANGED before merging,
     // because "x in opts" is always true when callers always pass the full options
     // object - triggering spurious resets that wipe all visible note bars.
@@ -1034,6 +1047,7 @@ export class FallingNotesRenderer {
   }
 
   resize(width: number, height: number) {
+    this.wake();
     if (!this._initialized) return;
     this.opts.width = width;
     this.opts.height = height;
