@@ -16,9 +16,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
-      // Anti-flash + boot theme: apply the persisted/system theme to <html>
-      // BEFORE first paint, mirroring getInitialTheme() in the app exactly
-      // (localStorage "b2b-theme" -> prefers-color-scheme -> light fallback).
+      // Anti-flash + boot theme: apply the saved theme to <html> BEFORE first
+      // paint, mirroring getInitialTheme() in the app exactly (localStorage
+      // "b2b-theme", else light: new users always start on the light theme).
       // React sets the same value on mount, so there's no conflict - this just
       // makes the cold-load window (before the JS bundle parses) show the right
       // background instead of a white flash. Wrapped in try/catch so a blocked
@@ -26,10 +26,7 @@
       (function () {
         try {
           var t = localStorage.getItem("b2b-theme");
-          if (t !== "dark" && t !== "light") {
-            t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-          }
-          document.documentElement.dataset.theme = t;
+          document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
         } catch (e) {
           document.documentElement.dataset.theme = "light";
         }

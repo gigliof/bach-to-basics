@@ -216,15 +216,12 @@ let cancelTestRun: (() => void) | null = null;
 const THEME_STORAGE_KEY = "b2b-theme";
 
 /**
- * Initial theme - the standard "system default + persisted override" pattern
- * used by GitHub, Linear, Notion, Vercel, etc.:
- *
- *   1. If the user has previously toggled, honor that choice (localStorage)
- *   2. Otherwise match the OS preference (`prefers-color-scheme: dark`)
- *   3. Fall back to light
+ * Initial theme: the user's saved choice (localStorage), otherwise light.
+ * New users always start on the light theme, whatever their device's setting.
  *
  * Runs at module load (before React mounts) so the first paint is correct -
- * no flash of wrong theme on reload.
+ * no flash of wrong theme on reload. index.html applies the same rule even
+ * earlier, before the bundle loads.
  */
 function getInitialTheme(): "dark" | "light" {
   if (typeof window === "undefined") return "light";
@@ -234,12 +231,6 @@ function getInitialTheme(): "dark" | "light" {
     if (stored === "dark" || stored === "light") return stored;
   } catch {
     /* localStorage may throw in private/incognito mode */
-  }
-
-  try {
-    if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) return "dark";
-  } catch {
-    /* matchMedia not supported (very old browsers) */
   }
 
   return "light";
