@@ -29,6 +29,7 @@ export function SheetNoteLabels({
   const labels = useMemo(
     () =>
       boxes
+        .filter((b) => !b.tied) // a tie continues a note already named
         .map((b) => ({
           b,
           text: sheetNoteLabel(b, settings.sheetNoteLabelMode, settings.useFlats),

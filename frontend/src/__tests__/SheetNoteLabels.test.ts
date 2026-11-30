@@ -83,7 +83,19 @@ describe("collecting noteheads from alphaTab's layout", () => {
                 beats: [
                   { beat: { duration: 4 }, notes: [nb(67)] },
                   { beat: { duration: 2 }, notes: [nb(71), nb(74)] },
-                  { beat: { duration: 1 }, notes: [nb(71, { isTieDestination: true })] },
+                  {
+                    beat: { duration: 1, absolutePlaybackStart: 3840 },
+                    notes: [
+                      nb(71, {
+                        isTieDestination: true,
+                        // the B4 of the half-note chord, which starts at tick 960
+                        tieOrigin: {
+                          isTieDestination: false,
+                          beat: { absolutePlaybackStart: 960 },
+                        },
+                      }),
+                    ],
+                  },
                   { beat: { duration: 4 }, notes: null }, // rest
                 ],
               },
@@ -98,15 +110,21 @@ describe("collecting noteheads from alphaTab's layout", () => {
     ],
   };
 
-  it("reads position, pitch, key, hand and open noteheads; skips tied continuations and rests", () => {
+  it("reads position, pitch, key, hand and open noteheads; skips rests", () => {
     const boxes = collectNoteBoxes(lookup);
-    expect(boxes.map((b) => [b.midi, b.hand, b.open, b.keySignature])).toEqual([
-      [67, "right", false, 1],
-      [71, "right", true, 1],
-      [74, "right", true, 1],
-      [43, "left", true, 1],
+    expect(boxes.map((b) => [b.midi, b.hand, b.open, b.keySignature, b.tied])).toEqual([
+      [67, "right", false, 1, false],
+      [71, "right", true, 1, false],
+      [74, "right", true, 1, false],
+      [71, "right", true, 1, true],
+      [43, "left", true, 1, false],
     ]);
     expect(boxes[0]).toMatchObject({ x: 10, y: 20, w: 8, h: 7 });
+  });
+
+  it("keeps tied continuations (for hover and clicks), timed from the first note of the tie", () => {
+    const tied = collectNoteBoxes(lookup).find((b) => b.tied);
+    expect(tied).toMatchObject({ midi: 71, start: 960 });
   });
 
   it("uses track order when each hand is its own part", () => {
@@ -155,6 +173,7 @@ describe("hover preview", () => {
     hand: "right" as const,
     open: false,
     start: 0,
+    tied: false,
   });
   const boxes = [box(60, 0, 0), box(64, 40, 0), box(67, 40, 20)];
 

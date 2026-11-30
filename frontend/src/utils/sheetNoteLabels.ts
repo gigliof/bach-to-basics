@@ -76,8 +76,14 @@ export interface SheetNoteBox extends SheetNote {
   hand: "left" | "right" | "unknown";
   /** Half or whole note (open notehead): drawn as a ring so rhythm stays readable */
   open: boolean;
-  /** When the note starts, in alphaTab ticks (960 per quarter note) */
+  /**
+   * When the note starts, in alphaTab ticks (960 per quarter note). For a tied
+   * continuation, when the first note of the tie starts: playback has a single
+   * long note, so that's the one to find (for its finger, for example).
+   */
   start: number;
+  /** Continues a tied note: it gets no name label, but can still be hovered and clicked */
+  tied: boolean;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- alphaTab's model types aren't exported in a usable form */
@@ -105,7 +111,11 @@ export function collectNoteBoxes(lookup: any): SheetNoteBox[] {
           for (const nb of beatBounds.notes ?? []) {
             const note = nb?.note;
             const head = nb?.noteHeadBounds;
-            if (!note || !head || note.isPercussion || note.isTieDestination) continue;
+            if (!note || !head || note.isPercussion) continue;
+            // Walk back to the first note of a tie (ties can chain over several notes)
+            let origin = note;
+            for (let i = 0; i < 64 && origin.isTieDestination && origin.tieOrigin; i++)
+              origin = origin.tieOrigin;
             boxes.push({
               x: head.x,
               y: head.y,
@@ -116,7 +126,10 @@ export function collectNoteBoxes(lookup: any): SheetNoteBox[] {
               keySignature,
               hand,
               open: Number(beatBounds.beat?.duration ?? 4) <= 2,
-              start: Number(beatBounds.beat?.absolutePlaybackStart ?? 0),
+              start: Number(
+                origin.beat?.absolutePlaybackStart ?? beatBounds.beat?.absolutePlaybackStart ?? 0
+              ),
+              tied: !!note.isTieDestination,
             });
           }
         }
