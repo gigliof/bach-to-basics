@@ -19,23 +19,27 @@ const HIT_WINDOW_MS = 300;
 
 interface PendingNote {
   note: NoteEvent;
-  startMs: number;  // performance.now() when note:on fired
+  startMs: number; // performance.now() when note:on fired
   hit: boolean;
 }
 
 class AccuracyTracker {
   private enabled = false;
+  /** Keys only count while playback runs: paused or stopped, nothing is
+   *  expected, so playing around (or a tap that wakes a tablet) isn't "wrong". */
+  private transportRunning = false;
   private pending: PendingNote[] = [];
 
   private correct = 0;
-  private wrong   = 0;
-  private missed  = 0;
+  private wrong = 0;
+  private missed = 0;
 
   constructor() {
     bus.on("note:on", (note) => this.onNoteOn(note as NoteEvent));
     bus.on("note:off", (note) => this.onNoteOff(note as NoteEvent));
     bus.on("input:note:on", ({ midi }) => this.onInput(midi));
     bus.on("transport:stateChange", ({ status }) => {
+      this.transportRunning = status === "playing";
       if (status === "stopped") this.reset();
     });
     bus.on("transport:seek", () => {
@@ -52,8 +56,8 @@ class AccuracyTracker {
   reset() {
     this.pending = [];
     this.correct = 0;
-    this.wrong   = 0;
-    this.missed  = 0;
+    this.wrong = 0;
+    this.missed = 0;
     this.emit();
   }
 
@@ -79,7 +83,7 @@ class AccuracyTracker {
   }
 
   private onInput(midi: number) {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.transportRunning) return;
     const now = performance.now();
 
     // Find the closest pending note matching this MIDI within the hit window
@@ -108,9 +112,9 @@ class AccuracyTracker {
   private emit() {
     bus.emit("accuracy:update", {
       correct: this.correct,
-      wrong:   this.wrong,
-      missed:  this.missed,
-      score:   this.score,
+      wrong: this.wrong,
+      missed: this.missed,
+      score: this.score,
     });
   }
 }

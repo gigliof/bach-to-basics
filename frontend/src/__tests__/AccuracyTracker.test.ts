@@ -41,6 +41,7 @@ describe("AccuracyTracker", () => {
     bus.on("accuracy:update", listener);
     accuracyTracker.enable(true);
     accuracyTracker.reset();
+    bus.emit("transport:stateChange", { status: "playing", seconds: 0 });
   });
 
   afterEach(() => {
@@ -252,5 +253,31 @@ describe("AccuracyTracker", () => {
     // No new accuracy:update should have fired
     expect(updates.length).toBe(countBefore);
     expect(accuracyTracker.score).toBe(0);
+  });
+
+  // ── Paused / stopped: keys don't count ────────────────────────────────────
+
+  it("ignores keys while paused, and keeps the score it had", () => {
+    const note = makeNote("p1", 60);
+    bus.emit("note:on", note);
+    bus.emit("input:note:on", { midi: 60, velocity: 80 }); // correct while playing
+    bus.emit("transport:stateChange", { status: "paused", seconds: 1 });
+    bus.emit("input:note:on", { midi: 61, velocity: 80 }); // noodling while paused
+    bus.emit("input:note:on", { midi: 62, velocity: 80 });
+    expect(updates[updates.length - 1]).toMatchObject({ correct: 1, wrong: 0, score: 100 });
+  });
+
+  it("counts again once playback resumes", () => {
+    bus.emit("transport:stateChange", { status: "paused", seconds: 1 });
+    bus.emit("input:note:on", { midi: 61, velocity: 80 });
+    bus.emit("transport:stateChange", { status: "playing", seconds: 1 });
+    bus.emit("input:note:on", { midi: 61, velocity: 80 });
+    expect(updates[updates.length - 1]).toMatchObject({ wrong: 1 });
+  });
+
+  it("ignores keys while waiting in wait mode (nothing is missed there)", () => {
+    bus.emit("transport:stateChange", { status: "waiting", seconds: 1 });
+    bus.emit("input:note:on", { midi: 61, velocity: 80 });
+    expect(updates.filter((u) => u.wrong > 0)).toEqual([]);
   });
 });
