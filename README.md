@@ -126,6 +126,7 @@ pnpm dev                # frontend on :5173, backend on :8000, with hot reload
 
 ```bash
 pnpm dev:lan            # same as pnpm dev, but the app is reachable from your network
+pnpm preview:lan        # production build, reachable from your network (lighter; best for practising)
 ```
 
 Open `http://<your-computer's-IP>:5173` on the other device (on macOS: `ipconfig getifaddr en0`). The backend stays private to your computer; the app reaches it through the frontend.

@@ -18,6 +18,7 @@
   "scripts": {
     "dev": "concurrently --names \"frontend,backend\" --prefix-colors \"cyan,yellow\" \"pnpm --filter frontend dev\" \"cd backend && .venv/bin/uvicorn main:app --reload --port 8000\"",
     "dev:lan": "concurrently --names \"frontend,backend\" --prefix-colors \"cyan,yellow\" \"pnpm --filter frontend dev --host\" \"cd backend && .venv/bin/uvicorn main:app --reload --port 8000\"",
+    "preview:lan": "pnpm --filter frontend build && concurrently --names \"frontend,backend\" --prefix-colors \"cyan,yellow\" \"pnpm --filter frontend preview --host --port 5173 --strictPort\" \"cd backend && .venv/bin/uvicorn main:app --port 8000\"",
     "build": "pnpm --filter frontend build",
     "test": "pnpm --filter frontend test",
     "backend:setup": "cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt",
