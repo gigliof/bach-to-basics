@@ -1,4 +1,4 @@
-import { EventsTicker, UPDATE_PRIORITY, type Application } from "pixi.js";
+import { EventsTicker, Ticker, UPDATE_PRIORITY, type Application } from "pixi.js";
 
 /**
  * Render a PixiJS app only while something is changing.
@@ -18,13 +18,28 @@ import { EventsTicker, UPDATE_PRIORITY, type Application } from "pixi.js";
  * that move under a still pointer. Our only interactive objects (piano keys)
  * never move, and real pointer moves still produce hover events.
  */
+/**
+ * Apps currently awake. PixiJS's shared Ticker.system (renderer housekeeping:
+ * texture/renderable garbage collection) also runs every frame; it's paused
+ * while every app sleeps - nothing is allocated then - and restarted on wake.
+ */
+const awake = new Set<Ticker>();
+function syncSystemTicker() {
+  if (awake.size === 0) Ticker.system.stop();
+  else if (!Ticker.system.started) Ticker.system.start();
+}
+
 export function renderOnDemand(app: Application, idleMs = 400): (forMs?: number) => void {
   EventsTicker.removeTickerListener();
   let awakeUntil = 0;
   const ticker = app.ticker;
   ticker.add(
     () => {
-      if (performance.now() > awakeUntil) ticker.stop();
+      if (performance.now() > awakeUntil) {
+        ticker.stop();
+        awake.delete(ticker);
+        syncSystemTicker();
+      }
     },
     undefined,
     UPDATE_PRIORITY.UTILITY
@@ -32,5 +47,7 @@ export function renderOnDemand(app: Application, idleMs = 400): (forMs?: number)
   return (forMs = idleMs) => {
     awakeUntil = Math.max(awakeUntil, performance.now() + forMs);
     if (!ticker.started) ticker.start();
+    awake.add(ticker);
+    syncSystemTicker();
   };
 }

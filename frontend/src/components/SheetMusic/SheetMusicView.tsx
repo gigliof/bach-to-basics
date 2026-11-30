@@ -106,14 +106,14 @@ export function SheetMusicView() {
           staveProfile: 0,
         },
         player: {
-          // enablePlayer: true is required for cursor/highlight rendering.
-          // We load the real soundfont so the player initialises fully, then
-          // silence it via masterVolume=0 inside playerReady - our AudioEngine
-          // handles all actual audio output.
-          enablePlayer: true,
+          // A player is required for cursor/highlight rendering, but all audio
+          // comes from our AudioEngine. EnabledExternalMedia (4) gives alphaTab a
+          // sequencer with no synthesizer, no sound font and no AudioContext -
+          // its synth mode kept a muted AudioContext running all the time, which
+          // drained tablet batteries. We drive the cursor via tickPosition.
+          playerMode: 4,
           enableCursor: true,
           enableUserInteraction: true,
-          soundFont: "/soundfont/sonivox.sf3",
           scrollMode: 0, // we drive scrolling ourselves
         },
       } as never);

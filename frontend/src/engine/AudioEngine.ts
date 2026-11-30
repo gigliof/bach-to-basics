@@ -130,6 +130,17 @@ export class AudioEngine {
    * mount (before any gesture) so the context exists but produces no sound
    * until this is called from a click/keydown handler.
    */
+  /** Pause the audio context (saves battery while nothing plays); wake() resumes it. */
+  async suspend() {
+    if (this.ctx?.state === "running") {
+      try {
+        await this.ctx.suspend();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
   async wake() {
     if (!this.ctx) this.ctx = new AudioContext();
     if (this.ctx.state === "suspended") {

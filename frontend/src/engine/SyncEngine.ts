@@ -28,6 +28,9 @@ const WAIT_EARLY_HIT_MS = 150;
 const HOLD_TOLERANCE_SECONDS = 0.15;
 const HOLD_TOLERANCE_FRACTION = 0.25;
 const YT_DRIFT_THRESHOLD = 0.25;
+// Audio contexts render (silence) continuously while running, which drains
+// tablet batteries; suspend them this long after playback pauses or stops.
+const AUDIO_SLEEP_MS = 8000;
 
 export interface SyncEngineState {
   status: PlaybackStatus;
@@ -141,11 +144,39 @@ class SyncEngine {
    */
   async wakeAudio() {
     try {
-      await Tone.start(); // unblock Tone.js context
-      await this.audio.wake(); // unblock smplr context
+      // Start both resumes synchronously: iOS only lets an AudioContext resume
+      // inside the user gesture's call stack, not after an await.
+      await Promise.all([
+        Tone.start(), // Tone.js context
+        this.audio.wake(), // smplr context
+      ]);
     } catch (err) {
       console.error("SyncEngine.wakeAudio failed:", err);
     }
+  }
+
+  private audioSleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Suspend both audio contexts once playback has been paused/stopped for a while. */
+  private scheduleAudioSleep() {
+    this.cancelAudioSleep();
+    this.audioSleepTimer = setTimeout(() => {
+      this.audioSleepTimer = null;
+      const s = this._state.status;
+      if (s !== "paused" && s !== "stopped") return;
+      void this.audio.suspend();
+      try {
+        const raw = Tone.getContext().rawContext as unknown as AudioContext;
+        if (raw.state === "running") void raw.suspend();
+      } catch {
+        /* no Tone context yet */
+      }
+    }, AUDIO_SLEEP_MS);
+  }
+
+  private cancelAudioSleep() {
+    if (this.audioSleepTimer !== null) clearTimeout(this.audioSleepTimer);
+    this.audioSleepTimer = null;
   }
 
   /**
@@ -166,7 +197,10 @@ class SyncEngine {
 
   async play(fromSeconds?: number) {
     if (!this.doc) return;
+    // Resume audio first, while still inside the click that started playback
+    const woke = this.wakeAudio();
     await this.audio.load();
+    await woke;
 
     const startFrom = fromSeconds ?? this._state.currentSeconds;
 
@@ -280,6 +314,7 @@ class SyncEngine {
       // cancel() above killed the scheduleRepeat - rebuild it before resuming
       this.clock.reschedule(seconds);
       this.clock.resume();
+      this.startAnimLoop(); // may be stopped if we were waiting
       this._state.status = "playing";
     }
     this.emitState(this._state.status);
@@ -322,6 +357,7 @@ class SyncEngine {
     this.seekTo(currentSec); // resets noteIndex + activeNotes
     this.clock.reschedule(currentSec);
     this.clock.resume();
+    this.startAnimLoop(); // may be stopped if we were waiting
     this._state.status = "playing";
   }
 
@@ -338,6 +374,7 @@ class SyncEngine {
     if (!on && this._state.status === "waiting") {
       this.waitingMidis.clear();
       this.clock.resume();
+      this.startAnimLoop();
       this._state.status = "playing";
     }
     this.emitState(this._state.status);
@@ -433,6 +470,7 @@ class SyncEngine {
       // Resume only once every pitch of the target chord has been played.
       if (this.waitingMidis.size === 0) {
         this.clock.resume();
+        this.startAnimLoop();
         this.emitState("playing");
       }
     }
@@ -440,6 +478,11 @@ class SyncEngine {
 
   /** Play a note through the audio engine immediately (for virtual keyboard clicks). */
   async playMidi(midi: number, velocity = 90) {
+    // Resume audio synchronously, inside the key press (iOS needs a gesture)
+    void this.audio.wake();
+    if (this._state.status === "paused" || this._state.status === "stopped") {
+      this.scheduleAudioSleep(); // keep it awake a while after on-screen playing
+    }
     // Emit input:note:on synchronously so the key lights up with no delay.
     this.onMidiInput(midi, velocity);
     // Register this MIDI as pending. If stopMidi() fires before audio loads
@@ -731,6 +774,7 @@ class SyncEngine {
   // rAF loop: emits transport:tick at 60fps for smooth visuals.
   // State listeners throttled to ~10fps to avoid React re-renders.
   private startAnimLoop() {
+    if (this.animFrameId !== null) return; // already running
     let lastStateMs = 0;
     const loop = () => {
       const seconds = this.clock.currentSeconds;
@@ -748,6 +792,7 @@ class SyncEngine {
     this.animFrameId = requestAnimationFrame(loop);
   }
 
+  /** Frame loop for playback visuals. Idempotent; stopped while waiting/paused. */
   private stopAnimLoop() {
     if (this.animFrameId !== null) {
       cancelAnimationFrame(this.animFrameId);
@@ -757,6 +802,11 @@ class SyncEngine {
 
   private emitState(status: PlaybackStatus) {
     this._state.status = status;
+    // Waiting in wait mode: time doesn't move, so no frame loop is needed
+    // (each way out of waiting restarts it).
+    if (status === "waiting") this.stopAnimLoop();
+    if (status === "paused" || status === "stopped") this.scheduleAudioSleep();
+    else this.cancelAudioSleep();
     bus.emit("transport:stateChange", { status, seconds: this._state.currentSeconds });
     for (const cb of this.stateListeners) cb({ ...this._state });
   }

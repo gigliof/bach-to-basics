@@ -36,6 +36,7 @@ vi.mock("../engine/AudioEngine", () => ({
   AudioEngine: class {
     load = vi.fn().mockResolvedValue(undefined);
     wake = vi.fn().mockResolvedValue(undefined);
+    suspend = vi.fn().mockResolvedValue(undefined);
     playNote = vi.fn();
     playMidi = vi.fn();
     stopNote = vi.fn();
@@ -44,6 +45,15 @@ vi.mock("../engine/AudioEngine", () => ({
     setInstrument = vi.fn().mockResolvedValue(undefined);
   },
 }));
+
+// The engine's frame loop uses requestAnimationFrame, which Node lacks
+const raf = vi.hoisted(() => ({ next: 1, live: new Set<number>() }));
+vi.stubGlobal("requestAnimationFrame", () => {
+  const id = raf.next++;
+  raf.live.add(id);
+  return id;
+});
+vi.stubGlobal("cancelAnimationFrame", (id: number) => raf.live.delete(id));
 
 import { syncEngine } from "../engine/SyncEngine";
 import bus from "../engine/EventBus";
@@ -374,6 +384,79 @@ describe("test mode", () => {
     eng.onTick(0);
     runUntil(0);
     expect(audio.playNote).toHaveBeenCalled(); // back to normal playback
+  });
+});
+
+describe("idle power saving", () => {
+  beforeEach(() => {
+    sched.items.length = 0;
+    syncEngine.setTranspose(0);
+    syncEngine.setWaitForHand("both");
+    syncEngine.setActiveHands(new Set(["left", "right"]));
+    Object.values(audio).forEach((fn) => fn.mockClear?.());
+  });
+  const loopRunning = () =>
+    (syncEngine as unknown as { animFrameId: number | null }).animFrameId !== null;
+
+  it("stops the frame loop while waiting and restarts it when the note is played", async () => {
+    await setup([note("a", 60, 0), note("b", 62, 1)]);
+    (syncEngine as unknown as { startAnimLoop(): void }).startAnimLoop();
+    expect(loopRunning()).toBe(true);
+    eng.onTick(0);
+    runUntil(0);
+    expect(syncEngine.state.status).toBe("waiting");
+    expect(loopRunning()).toBe(false);
+    syncEngine.onMidiInput(60, 80);
+    expect(syncEngine.state.status).toBe("playing");
+    expect(loopRunning()).toBe(true);
+  });
+
+  it("restarts the frame loop when wait mode is switched off while waiting", async () => {
+    await setup([note("a", 60, 0)]);
+    eng.onTick(0);
+    runUntil(0);
+    expect(loopRunning()).toBe(false);
+    syncEngine.setWaitMode(false);
+    expect(loopRunning()).toBe(true);
+  });
+
+  it("never runs two frame loops at once", async () => {
+    await setup([note("a", 60, 0)], false);
+    const start = (syncEngine as unknown as { startAnimLoop(): void }).startAnimLoop.bind(
+      syncEngine
+    );
+    raf.live.clear();
+    start();
+    start();
+    expect(raf.live.size).toBe(1);
+  });
+
+  it("suspends audio a while after stopping, not before", async () => {
+    vi.useFakeTimers();
+    try {
+      await setup([note("a", 60, 0)], false);
+      syncEngine.stop();
+      vi.advanceTimersByTime(7000);
+      expect(audio.suspend).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1500);
+      expect(audio.suspend).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't suspend audio if playback started again", async () => {
+    vi.useFakeTimers();
+    try {
+      await setup([note("a", 60, 0)], false);
+      syncEngine.stop();
+      eng._state.status = "playing";
+      (syncEngine as unknown as { emitState(s: string): void }).emitState("playing");
+      vi.advanceTimersByTime(10000);
+      expect(audio.suspend).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
