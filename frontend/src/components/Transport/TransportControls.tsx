@@ -104,12 +104,45 @@ export function TransportControls() {
   const isPaused = status === "paused";
   const isStopped = status === "stopped";
 
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!total) return;
+  // Progress bar: click or drag (mouse, finger, Pencil) to move through the
+  // piece. Playback pauses while dragging and carries on from where you let go;
+  // seeks are batched to one per frame so a fast drag stays smooth.
+  const drag = useRef<{ resume: boolean; frame: number | null; to: number } | null>(null);
+  const positionAt = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    seek(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * total);
+    return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * total;
   };
-
+  const seekSoon = (to: number) => {
+    const d = drag.current;
+    if (!d) return;
+    d.to = to;
+    if (d.frame === null)
+      d.frame = requestAnimationFrame(() => {
+        if (!drag.current) return;
+        drag.current.frame = null;
+        seek(drag.current.to);
+      });
+  };
+  const onProgressDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!total || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const s = useAppStore.getState().status;
+    const resume = s === "playing" || s === "waiting";
+    if (resume) useAppStore.getState().pause();
+    drag.current = { resume, frame: null, to: 0 };
+    seekSoon(positionAt(e));
+  };
+  const onProgressMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (drag.current) seekSoon(positionAt(e));
+  };
+  const onProgressUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    if (d.frame !== null) cancelAnimationFrame(d.frame);
+    if (e.type !== "pointercancel") seek(positionAt(e));
+    if (d.resume) useAppStore.getState().play();
+  };
   const toggleHand = (hand: "left" | "right") => {
     const next = new Set(settings.activeHands);
     if (next.has(hand)) {
@@ -154,8 +187,12 @@ export function TransportControls() {
         {/* Enlarged hit area (vertical padding) around the visual bar */}
         <div
           className="flex-1 relative cursor-pointer"
-          style={{ padding: "8px 0", margin: "-8px 0" }}
-          onClick={handleProgressClick}
+          // touch-action none: a finger drag scrubs instead of scrolling the page
+          style={{ padding: "8px 0", margin: "-8px 0", touchAction: "none" }}
+          onPointerDown={onProgressDown}
+          onPointerMove={onProgressMove}
+          onPointerUp={onProgressUp}
+          onPointerCancel={onProgressUp}
           role="slider"
           aria-label="Playback position"
           aria-valuenow={Math.round(progress * 100)}
