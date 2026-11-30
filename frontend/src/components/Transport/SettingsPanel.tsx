@@ -1463,6 +1463,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
+              label="Live accuracy"
+              sublabel="score while you play along (MIDI)"
+              title="Show a live accuracy score in the header while you play along with a MIDI keyboard. Test Mode always shows its score."
+            >
+              <Toggle
+                active={settings.showLiveAccuracy}
+                onClick={() => updateSettings({ showLiveAccuracy: !settings.showLiveAccuracy })}
+              />
+            </Row>
+
+            <Row
               label="Hand volumes"
               sublabel="balance each hand independently"
               title="Reduce a hand's volume without muting it - useful when drilling the other hand"

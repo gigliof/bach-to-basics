@@ -267,6 +267,14 @@ describe("AccuracyTracker", () => {
     expect(updates[updates.length - 1]).toMatchObject({ correct: 1, wrong: 0, score: 100 });
   });
 
+  it("ignores notes clicked on the sheet just to hear them", () => {
+    const note = makeNote("s1", 60);
+    bus.emit("note:on", note);
+    bus.emit("input:note:on", { midi: 60, velocity: 80 }); // played: correct
+    bus.emit("input:note:on", { midi: 64, velocity: 80, audition: true }); // clicked on the sheet
+    expect(updates[updates.length - 1]).toMatchObject({ correct: 1, wrong: 0, score: 100 });
+  });
+
   it("counts again once playback resumes", () => {
     bus.emit("transport:stateChange", { status: "paused", seconds: 1 });
     bus.emit("input:note:on", { midi: 61, velocity: 80 });

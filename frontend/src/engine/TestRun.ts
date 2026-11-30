@@ -35,7 +35,8 @@ export function startTestRun(opts: TestRunOptions): () => void {
     scorer.noteStarted({ midi: n.midi, hand: n.hand as TestHand | "unknown" }, now(), isScored(n));
     push();
   };
-  const onInput = ({ midi }: { midi: number }) => {
+  const onInput = ({ midi, audition }: { midi: number; audition?: boolean }) => {
+    if (audition) return; // a note clicked on the sheet to hear it, not played
     scorer.input(midi, now());
     push();
   };

@@ -471,8 +471,9 @@ class SyncEngine {
   // ── MIDI input ──────────────────────────────────────────────────────────────
 
   /** Called by WebMidi.js, virtual keyboard click, etc. */
-  onMidiInput(midi: number, velocity: number) {
-    bus.emit("input:note:on", { midi, velocity });
+  onMidiInput(midi: number, velocity: number, audition = false) {
+    bus.emit("input:note:on", { midi, velocity, audition });
+    if (audition) return; // only heard: not a key the player played
     this.recentInputs.set(midi, performance.now());
     this.heldKeys.add(midi);
 
@@ -486,15 +487,18 @@ class SyncEngine {
     }
   }
 
-  /** Play a note through the audio engine immediately (for virtual keyboard clicks). */
-  async playMidi(midi: number, velocity = 90) {
+  /**
+   * Play a note through the audio engine immediately: on-screen keys, or
+   * (with audition) a note clicked on the sheet just to hear it.
+   */
+  async playMidi(midi: number, velocity = 90, { audition = false } = {}) {
     // Resume audio synchronously, inside the key press (iOS needs a gesture)
     void this.audio.wake();
     if (this._state.status === "paused" || this._state.status === "stopped") {
       this.scheduleAudioSleep(); // keep it awake a while after on-screen playing
     }
     // Emit input:note:on synchronously so the key lights up with no delay.
-    this.onMidiInput(midi, velocity);
+    this.onMidiInput(midi, velocity, audition);
     // Register this MIDI as pending. If stopMidi() fires before audio loads
     // (user tapped quickly), the entry is removed and we skip the play call -
     // preventing the "echo" where a note sustains after the key was released.

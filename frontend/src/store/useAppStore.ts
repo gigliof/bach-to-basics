@@ -123,6 +123,8 @@ export interface AppSettings {
   waitForHand: "left" | "right" | "both";
   /** Wait mode also pauses when a note that should still sound was let go early */
   waitRequireHeld: boolean;
+  /** Live accuracy pill while playing along outside Test Mode */
+  showLiveAccuracy: boolean;
   /** Draw a colored outline stroke around falling note bars */
   showNoteOutline: boolean;
   // ── MIDIano live-app additions ────────────────────────────────────────────
@@ -277,6 +279,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   instrument: "grand" as InstrumentId,
   waitForHand: "both" as "left" | "right" | "both",
   waitRequireHeld: false,
+  showLiveAccuracy: false,
   showNoteOutline: false,
   // ── MIDIano live-app additions ────────────────────────────────────────────
   renderOffset: 0,

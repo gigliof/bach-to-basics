@@ -37,7 +37,9 @@ class AccuracyTracker {
   constructor() {
     bus.on("note:on", (note) => this.onNoteOn(note as NoteEvent));
     bus.on("note:off", (note) => this.onNoteOff(note as NoteEvent));
-    bus.on("input:note:on", ({ midi }) => this.onInput(midi));
+    bus.on("input:note:on", ({ midi, audition }) => {
+      if (!audition) this.onInput(midi);
+    });
     bus.on("transport:stateChange", ({ status }) => {
       this.transportRunning = status === "playing";
       if (status === "stopped") this.reset();

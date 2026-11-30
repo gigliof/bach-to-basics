@@ -12,20 +12,26 @@ function scoreColor(score: number): string {
 /**
  * Live score in the header, so it's visible in every view:
  * - during a Test Mode run: the test's score ("Test 85%")
- * - otherwise, while playing along on a MIDI keyboard: live accuracy. It
+ * - otherwise, if Live accuracy is on in Settings, while playing along on a
+ *   MIDI keyboard: live accuracy. It
  *   starts counting at the player's first key (just listening doesn't score
  *   0%), and is off in wait mode, where nothing can be missed (and the
  *   waiting/playing flips would make it reset on every note).
  */
 export function ScorePill() {
   const { midiEnabled, status, waitMode } = useAppStore();
+  const showLive = useAppStore((s) => s.settings.showLiveAccuracy);
   const docId = useAppStore((s) => s.document?.id);
   const testLive = useAppStore((s) => (s.testState?.phase === "running" ? s.testState.live : null));
 
   // Has the player touched a key since playback started?
   const [played, setPlayed] = useState(false);
   useEffect(() => {
-    const onKey = () => setPlayed(true);
+    // Only keys played along with the music: noodling while paused (or before
+    // Play) mustn't start scoring, or the next run counts every note as missed
+    const onKey = ({ audition }: { audition?: boolean }) => {
+      if (!audition && useAppStore.getState().status === "playing") setPlayed(true);
+    };
     bus.on("input:note:on", onKey);
     return () => bus.off("input:note:on", onKey);
   }, []);
@@ -36,13 +42,18 @@ export function ScorePill() {
   }, [stopped, docId]);
 
   const liveAccuracy = useAccuracy(
-    !testLive && midiEnabled && !waitMode && played && (status === "playing" || status === "paused")
+    !testLive &&
+      showLive &&
+      midiEnabled &&
+      !waitMode &&
+      played &&
+      (status === "playing" || status === "paused")
   );
   const acc = testLive ?? liveAccuracy;
   const counted = acc.correct + acc.wrong + acc.missed > 0;
 
   // Outside a test, only show once there's something to score
-  if (!testLive && (!midiEnabled || !counted)) return null;
+  if (!testLive && (!showLive || !midiEnabled || !counted)) return null;
 
   const label = testLive ? "Test" : "Accuracy";
   const color = counted ? scoreColor(acc.score) : "var(--color-text-muted)";

@@ -43,7 +43,9 @@ export interface SyncEventMap {
    * SyncEngine uses this for wait-mode comparison.
    * PianoKeyboard echoes the key highlight with a different color.
    */
-  "input:note:on": { midi: number; velocity: number };
+  /** audition: a note played to hear it (e.g. clicked on the sheet), not the
+   *  player playing along - scoring, tests and wait mode ignore it */
+  "input:note:on": { midi: number; velocity: number; audition?: boolean };
 
   /**
    * Emitted when the user releases a note.
