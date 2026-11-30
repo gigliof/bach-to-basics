@@ -140,3 +140,40 @@ describe("collecting noteheads from alphaTab's layout", () => {
     expect(collectNoteBoxes({ staffSystems: [] })).toEqual([]);
   });
 });
+
+import { findHoveredNote, previewLabel } from "../utils/sheetNoteLabels";
+
+describe("hover preview", () => {
+  const box = (midi: number, x: number, y: number) => ({
+    midi,
+    x,
+    y,
+    w: 10,
+    h: 8,
+    accidentalMode: 0,
+    keySignature: 0,
+    hand: "right" as const,
+    open: false,
+    start: 0,
+  });
+  const boxes = [box(60, 0, 0), box(64, 40, 0), box(67, 40, 20)];
+
+  it("finds the notehead under the pointer, or the nearest one within reach", () => {
+    expect(findHoveredNote(boxes, 5, 4)?.midi).toBe(60); // dead centre
+    expect(findHoveredNote(boxes, 14, 4)?.midi).toBe(60); // slightly off
+    expect(findHoveredNote(boxes, 45, 22)?.midi).toBe(67); // the closer of two stacked heads
+  });
+
+  it("finds nothing away from any note", () => {
+    expect(findHoveredNote(boxes, 25, 60)).toBeNull();
+    expect(findHoveredNote([], 0, 0)).toBeNull();
+  });
+
+  it("names the note with its octave, and the played note when transposed", () => {
+    expect(previewLabel({ midi: 61, accidentalMode: 0, keySignature: 0 }, 0, false)).toBe("C♯4");
+    expect(previewLabel({ midi: 70, accidentalMode: 0, keySignature: -1 }, 0, false)).toBe("B♭4");
+    expect(previewLabel({ midi: 64, accidentalMode: 0, keySignature: 0 }, 2, false)).toBe(
+      "E4 → F♯4"
+    );
+  });
+});

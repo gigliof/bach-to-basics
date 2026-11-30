@@ -89,6 +89,13 @@ export function PianoKeyboardView() {
       if (status === "stopped") kb.reset();
     };
     const onSeek = () => kb.reset();
+    const onPreview = ({
+      midi,
+      hand,
+    }: {
+      midi: number | null;
+      hand: "left" | "right" | "unknown" | null;
+    }) => kb.setPreview(midi === null ? null : midi + cueInputs.current.transpose, hand);
     const onTick = ({ seconds }: { seconds: number }) => {
       cueTime.current = seconds;
       updateCues();
@@ -101,6 +108,7 @@ export function PianoKeyboardView() {
     bus.on("transport:stateChange", onStateChange as never);
     bus.on("transport:seek", onSeek as never);
     bus.on("transport:tick", onTick as never);
+    bus.on("preview:note", onPreview as never);
 
     const ro = new ResizeObserver(() => {
       const w = container.clientWidth;
@@ -119,6 +127,7 @@ export function PianoKeyboardView() {
       bus.off("transport:stateChange", onStateChange as never);
       bus.off("transport:seek", onSeek as never);
       bus.off("transport:tick", onTick as never);
+      bus.off("preview:note", onPreview as never);
       ro.disconnect();
       kb.destroy();
       kbRef.current = null;

@@ -45,6 +45,7 @@ Drag-and-drop anywhere on the window, or use the import button.
 
 - **Falling notes**: Synthesia-style, GPU-accelerated via PixiJS. Hand-color separation, octave grid, measure numbers, optional beat lines, sustain-pedal indicators, ghost-notes-while-pedal-held, configurable impact effects (bloom / side burst / particle trail / off), and a "note outline" mode for high-contrast viewing.
 - **Sheet music**: full notation rendering via AlphaTab, with auto-scrolling cursor that tracks playback. White background toggle so notation stays readable in dark mode.
+- **Apple Pencil on the sheet** (iPad): hover a note to see its name and light up its key; tap a note to set its finger (1-5); tap a first and a last bar to loop them. Finger touches still scroll.
 - **88-key piano**: interactive keyboard with hover, press depth, ivory or white key themes. Tap keys to play; drag across them to glissando.
 
 ### Practice tools

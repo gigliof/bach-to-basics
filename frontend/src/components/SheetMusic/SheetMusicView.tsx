@@ -6,6 +6,9 @@ import { keySignatureToLabel } from "@bach-to-basics/shared";
 import type { TempoEvent } from "@bach-to-basics/shared";
 import { SheetNoteLabels } from "./SheetNoteLabels";
 import { SheetChordLabels } from "./SheetChordLabels";
+import { SheetHoverPreview } from "./SheetHoverPreview";
+import { SheetPencilTools } from "./SheetPencilTools";
+import { collectBarBoxes, type SheetBarBox } from "../../utils/sheetEditing";
 import {
   collectChordLayout,
   collectNoteBoxes,
@@ -51,6 +54,7 @@ function loadScore(api: { load(data: Uint8Array): boolean }, data: Uint8Array) {
 export function SheetMusicView() {
   const scrollRef = useRef<HTMLDivElement>(null); // outer overflow-auto container
   const containerRef = useRef<HTMLDivElement>(null); // inner AlphaTab host
+  const surfaceRef = useRef<HTMLDivElement>(null); // wrapper: score + overlays
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const apiRef = useRef<any>(null);
   const playerReady = useRef(false); // true once soundFont is loaded
@@ -65,6 +69,9 @@ export function SheetMusicView() {
   // Notehead positions from the last render, for the note-name overlay
   const [noteBoxes, setNoteBoxes] = useState<SheetNoteBox[]>([]);
   const [chordLayout, setChordLayout] = useState<ChordLayout | null>(null);
+  const [barBoxes, setBarBoxes] = useState<SheetBarBox[]>([]);
+  // While the Pencil's finger picker is open, the hover bubble would cover it
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // ── AlphaTab init (runs once on mount) ──────────────────────────────────
   useEffect(() => {
@@ -182,6 +189,7 @@ export function SheetMusicView() {
         api.postRenderFinished.on(() => {
           setNoteBoxes(collectNoteBoxes(api.boundsLookup));
           setChordLayout(collectChordLayout(api.boundsLookup));
+          setBarBoxes(collectBarBoxes(api.boundsLookup));
           requestAnimationFrame(fitStripToBand);
         });
       } catch {
@@ -418,6 +426,7 @@ export function SheetMusicView() {
         the key-signature badge anchored.
       */}
       <div
+        ref={surfaceRef}
         style={{
           maxWidth: horizontalSheet ? "none" : 900,
           margin: horizontalSheet ? 0 : "0 auto",
@@ -425,7 +434,12 @@ export function SheetMusicView() {
           position: "relative",
         }}
       >
-        <div ref={containerRef} className={invertSheet ? "sheet-dark-invert" : ""} />
+        {/* isolate: alphaTab's cursor layer (z-index 1000) stays below our overlays */}
+        <div
+          ref={containerRef}
+          className={invertSheet ? "sheet-dark-invert" : ""}
+          style={{ isolation: "isolate" }}
+        />
         {/* Note names: outside the inverted container so their colours stay true */}
         <SheetNoteLabels
           boxes={noteBoxes}
@@ -435,6 +449,22 @@ export function SheetMusicView() {
           ink={keepWhite ? "#111111" : "var(--color-text)"}
         />
         <SheetChordLabels layout={chordLayout} offsetX={16} offsetY={8} compact={horizontalSheet} />
+        <SheetHoverPreview
+          boxes={pickerOpen ? [] : noteBoxes}
+          surfaceRef={surfaceRef}
+          hostRef={containerRef}
+          offsetX={16}
+          offsetY={8}
+        />
+        <SheetPencilTools
+          boxes={noteBoxes}
+          bars={barBoxes}
+          surfaceRef={surfaceRef}
+          hostRef={containerRef}
+          offsetX={16}
+          offsetY={8}
+          onPickerChange={setPickerOpen}
+        />
 
         {settings.showKeySignature && doc?.keySignature && settings.layoutMode !== "all" && (
           <div

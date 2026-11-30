@@ -84,6 +84,9 @@ export interface SyncEventMap {
    */
   "accuracy:update": { correct: number; wrong: number; missed: number; score: number };
 
+  /** A note being previewed (Pencil or mouse hovering it on the sheet); null clears it. */
+  "preview:note": { midi: number | null; hand: "left" | "right" | "unknown" | null };
+
   /** The player's sustain pedal (CC64) went down or up. */
   "input:sustain": { down: boolean };
 

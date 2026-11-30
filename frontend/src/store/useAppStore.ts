@@ -185,6 +185,8 @@ export interface AppState {
   loadPdfFile: (file: File) => Promise<void>;
   loadAudioFile: (file: File) => Promise<void>;
   generateFingering: () => Promise<void>;
+  /** Set (or clear, with null) the finger of one note, e.g. from the Pencil on the sheet */
+  setNoteFinger: (noteId: string, finger: Finger | null) => void;
   exportMidi: () => void;
   exportMusicXml: () => void;
   exportPdf: () => Promise<void>;
@@ -541,6 +543,20 @@ export const useAppStore = create<AppState>((set, get) => {
       } finally {
         set({ isLoadingDocument: false, loadingMessage: null });
       }
+    },
+
+    setNoteFinger: (noteId, finger) => {
+      const doc = get().document;
+      if (!doc) return;
+      const target = doc.notes.find((n) => n.id === noteId);
+      if (!target || target.finger === finger) return;
+      const notes = doc.notes.map((n) => (n.id === noteId ? { ...n, finger } : n));
+      set((s) => ({
+        document: { ...doc, notes, fingeringVersion: "manual" },
+        // A finger just written should be visible
+        settings: finger !== null ? { ...s.settings, showFingering: true } : s.settings,
+      }));
+      syncEngine.updateDocumentNotes(notes);
     },
 
     generateFingering: async () => {

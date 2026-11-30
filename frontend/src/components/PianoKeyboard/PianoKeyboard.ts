@@ -140,6 +140,8 @@ export class PianoKeyboard {
     { box: PIXI.Container; bg: PIXI.Graphics; text: PIXI.Text }
   >();
   private cues = new Map<number, FingerCue>();
+  /** Key previewed from the sheet (Pencil/mouse hovering a note), tinted in its hand colour */
+  private preview: { midi: number; hand: FingerCue["hand"] } | null = null;
   private keyStates = new Map<number, KeyState>();
   private opts: PianoKeyboardOptions;
 
@@ -466,6 +468,23 @@ export class PianoKeyboard {
     }
 
     this.paintKey(g, w, h, white, active, color, state.hand, !active && state.hovered);
+
+    // Preview tint (a note hovered on the sheet): a clear hand-coloured wash
+    if (this.preview?.midi === midi && !active) {
+      const tint = hexToNum(this.badgeColor(this.preview.hand));
+      g.roundRect(1, 1, w - 2, h - 2, 3);
+      g.fill({ color: tint, alpha: white ? 0.45 : 0.6 });
+      g.roundRect(1, 1, w - 2, h - 2, 3);
+      g.stroke({ width: 2, color: tint, alpha: 0.95 });
+    }
+  }
+
+  /** Highlight the key of a note previewed on the sheet (null clears it). */
+  setPreview(midi: number | null, hand: FingerCue["hand"] | null) {
+    const old = this.preview?.midi ?? null;
+    this.preview = midi === null ? null : { midi, hand: hand ?? "unknown" };
+    if (old !== null && old !== midi) this.redrawKey(old);
+    if (midi !== null) this.redrawKey(midi);
   }
 
   /**

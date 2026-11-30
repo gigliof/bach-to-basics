@@ -76,6 +76,8 @@ export interface SheetNoteBox extends SheetNote {
   hand: "left" | "right" | "unknown";
   /** Half or whole note (open notehead): drawn as a ring so rhythm stays readable */
   open: boolean;
+  /** When the note starts, in alphaTab ticks (960 per quarter note) */
+  start: number;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- alphaTab's model types aren't exported in a usable form */
@@ -114,6 +116,7 @@ export function collectNoteBoxes(lookup: any): SheetNoteBox[] {
               keySignature,
               hand,
               open: Number(beatBounds.beat?.duration ?? 4) <= 2,
+              start: Number(beatBounds.beat?.absolutePlaybackStart ?? 0),
             });
           }
         }
@@ -177,3 +180,34 @@ export function collectChordLayout(lookup: any): ChordLayout {
   return { notes, anchors, fileHasChords };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
+ * The notehead under a hovering pointer (Pencil or mouse), in the same pixel
+ * space as the boxes: the nearest head whose centre is within reach (a bit
+ * more than a head's size, so a Pencil hovering slightly off still finds it).
+ */
+export function findHoveredNote(boxes: SheetNoteBox[], x: number, y: number): SheetNoteBox | null {
+  let best: SheetNoteBox | null = null;
+  let bestD = Infinity;
+  for (const b of boxes) {
+    const dx = x - (b.x + b.w / 2);
+    const dy = y - (b.y + b.h / 2);
+    const reach = Math.max(10, b.h * 1.3);
+    if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+/** "C♯4"; with transposition, the written note and the one played: "E4 → F♯4". */
+export function previewLabel(box: SheetNote, transpose: number, useFlats: boolean): string {
+  const named = (n: SheetNote) =>
+    `${sheetNoteLabel(n, "all", useFlats)}${Math.floor(n.midi / 12) - 1}`;
+  if (transpose === 0) return named(box);
+  // The played note has no written spelling: follow the key / app setting
+  return `${named(box)} → ${named({ ...box, midi: box.midi + transpose, accidentalMode: 0 })}`;
+}
