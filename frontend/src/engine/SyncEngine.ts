@@ -164,14 +164,24 @@ class SyncEngine {
       this.audioSleepTimer = null;
       const s = this._state.status;
       if (s !== "paused" && s !== "stopped") return;
-      void this.audio.suspend();
-      try {
-        const raw = Tone.getContext().rawContext as unknown as AudioContext;
-        if (raw.state === "running") void raw.suspend();
-      } catch {
-        /* no Tone context yet */
-      }
+      this.suspendAudio();
     }, AUDIO_SLEEP_MS);
+  }
+
+  /** Put both audio contexts to sleep now (e.g. the app went to the background). */
+  sleepAudioNow() {
+    this.cancelAudioSleep();
+    this.suspendAudio();
+  }
+
+  private suspendAudio() {
+    void this.audio.suspend();
+    try {
+      const raw = Tone.getContext().rawContext as unknown as AudioContext;
+      if (raw.state === "running") void raw.suspend();
+    } catch {
+      /* no Tone context yet */
+    }
   }
 
   private cancelAudioSleep() {

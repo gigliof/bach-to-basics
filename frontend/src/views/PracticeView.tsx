@@ -75,6 +75,27 @@ export function PracticeView() {
     };
   }, []);
 
+  // Leaving the app (screen lock, switching app or tab): pause where we are and
+  // put the audio to sleep, so the tablet can suspend the page instead of
+  // keeping it running in the background. Coming back, Play resumes from the
+  // same spot (in wait mode, the same waiting note).
+  useEffect(() => {
+    const leave = () => {
+      const s = syncEngine.state.status;
+      if (s === "playing" || s === "waiting") useAppStore.getState().pause();
+      syncEngine.sleepAudioNow();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") leave();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, []);
+
   // Apply theme to <html> element
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
