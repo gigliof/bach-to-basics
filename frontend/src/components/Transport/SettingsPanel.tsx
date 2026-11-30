@@ -9,6 +9,8 @@ import type {
 } from "../../store/useAppStore";
 import { COLOR_PRESET_VALUES, INSTRUMENT_LABELS } from "../../store/useAppStore";
 import { useState, createContext, useContext } from "react";
+import { countFingerEdits } from "../../utils/fingerEdits";
+import { clearAllData } from "../../store/persistence";
 
 /** Provides the Row's label to child Toggle buttons for aria-label. */
 const RowLabelContext = createContext<string>("");
@@ -329,23 +331,125 @@ function SubHeader({ children }: { children: React.ReactNode }) {
   );
 }
 
-// ── Reset button ─────────────────────────────────────────────────────────────
+// ── Revert finger edits ──────────────────────────────────────────────────────
 
-function ResetButton() {
-  const { resetSettings } = useAppStore();
-  const isDark = useAppStore((s) => s.settings.theme === "dark");
+function RevertFingerEditsButton({ disabled }: { disabled: boolean }) {
+  const revertFingerEdits = useAppStore((s) => s.revertFingerEdits);
+  const [confirmed, setConfirmed] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid="revert-finger-edits"
+      disabled={disabled}
+      title={
+        disabled
+          ? "Nothing to revert: no finger has been changed by hand"
+          : "Put every finger back as it was before your edits"
+      }
+      onClick={() => {
+        if (!confirmed) {
+          setConfirmed(true);
+          setTimeout(() => setConfirmed(false), 3000);
+        } else {
+          revertFingerEdits();
+          setConfirmed(false);
+        }
+      }}
+      style={{
+        fontSize: 11,
+        padding: "3px 9px",
+        borderRadius: 5,
+        border: `1px solid ${confirmed ? "rgba(239,68,68,0.55)" : "var(--color-border)"}`,
+        background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
+        color: confirmed ? "#f87171" : "var(--color-accent)",
+        cursor: disabled ? "default" : "pointer",
+        opacity: disabled ? 0.45 : 1,
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        fontFamily: "inherit",
+      }}
+    >
+      {confirmed ? "Click to confirm" : "Revert all"}
+    </button>
+  );
+}
+
+// ── Confirm-twice button (Reset settings, Clear all data) ───────────────────
+
+function ConfirmButton({
+  label,
+  confirmLabel,
+  busyLabel,
+  title,
+  testId,
+  onConfirm,
+}: {
+  label: string;
+  confirmLabel: string;
+  /** Shown after confirming, when onConfirm returns a promise */
+  busyLabel?: string;
+  title: string;
+  testId: string;
+  onConfirm: () => void | Promise<void>;
+}) {
   const [confirmed, setConfirmed] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const handleClick = () => {
     if (!confirmed) {
       setConfirmed(true);
       setTimeout(() => setConfirmed(false), 3000);
-    } else {
-      resetSettings();
-      setConfirmed(false);
+      return;
     }
+    setConfirmed(false);
+    const result = onConfirm();
+    if (result) setBusy(true);
   };
+
+  const red = confirmed || (hovered && !busy);
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      title={title}
+      disabled={busy}
+      onClick={handleClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        padding: "8px 4px",
+        borderRadius: 8,
+        border: confirmed
+          ? "1px solid rgba(239,68,68,0.55)"
+          : red
+            ? "1px solid rgba(239,68,68,0.35)"
+            : "1px solid var(--color-border)",
+        background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
+        color: red ? "#f87171" : "var(--color-text-muted)",
+        fontSize: 12,
+        fontWeight: 500,
+        fontFamily: "inherit",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        cursor: busy ? "wait" : "pointer",
+        opacity: busy ? 0.6 : 1,
+        transition: "all 0.15s",
+      }}
+    >
+      {busy ? busyLabel : confirmed ? confirmLabel : label}
+    </button>
+  );
+}
+
+// ── Reset button ─────────────────────────────────────────────────────────────
+
+function ResetButton() {
+  const { resetSettings } = useAppStore();
+  const isDark = useAppStore((s) => s.settings.theme === "dark");
 
   return (
     <div style={{ padding: "16px 20px 24px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -376,31 +480,23 @@ function ResetButton() {
         <MetronomeIcon /> Buy me a metronome
       </a>
 
-      <button
-        onClick={handleClick}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        title="Reset all settings to their default values"
-        style={{
-          width: "100%",
-          padding: "8px 0",
-          borderRadius: 8,
-          border: confirmed
-            ? "1px solid rgba(239,68,68,0.55)"
-            : hovered
-              ? "1px solid rgba(239,68,68,0.35)"
-              : "1px solid var(--color-border)",
-          background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
-          color: confirmed || hovered ? "#f87171" : "var(--color-text-muted)",
-          fontSize: 12,
-          fontWeight: 500,
-          fontFamily: "inherit",
-          cursor: "pointer",
-          transition: "all 0.15s",
-        }}
-      >
-        {confirmed ? "Click again to confirm reset" : "Reset to defaults"}
-      </button>
+      <div style={{ display: "flex", gap: 8 }}>
+        <ConfirmButton
+          testId="reset-settings"
+          label="Reset settings"
+          confirmLabel="Confirm reset"
+          title="Put every setting in this panel back to its default. Your song, finger edits, best scores, MIDI device and light/dark theme are kept."
+          onConfirm={resetSettings}
+        />
+        <ConfirmButton
+          testId="clear-all-data"
+          label="Clear all data"
+          confirmLabel="Erase everything"
+          busyLabel="Clearing…"
+          title="Forget everything this app keeps on this device: settings, theme, the last song with its finger edits, best scores and the MIDI device. Then reload."
+          onConfirm={() => clearAllData().finally(() => window.location.reload())}
+        />
+      </div>
 
       {/* Logo mark - links to GitHub repo */}
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 8, paddingBottom: 4 }}>
@@ -437,6 +533,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
     isGeneratingFingering,
     generateFingering,
   } = useAppStore();
+  const fingerEdits = countFingerEdits(doc);
 
   // Computes the inline style for range inputs.
   // Sets --fill-pct so the CSS gradient draws the correct filled/unfilled split.
@@ -1129,9 +1226,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   onClick={() => void generateFingering()}
                   disabled={isGeneratingFingering}
                   title={
-                    doc.fingeringVersion !== "none"
-                      ? "Refine finger numbers using the Parncutt algorithm. Existing fingerings are kept as anchors and the algorithm only fills in gaps - useful for editorial scores (e.g. Henle) where only hard passages are annotated."
-                      : "Generate finger number hints using the Parncutt algorithm"
+                    fingerEdits > 0
+                      ? "Generate finger numbers again with the Parncutt algorithm. This replaces your hand edits."
+                      : doc.fingeringVersion !== "none"
+                        ? "Refine finger numbers using the Parncutt algorithm. Existing fingerings are kept as anchors and the algorithm only fills in gaps - useful for editorial scores (e.g. Henle) where only hard passages are annotated."
+                        : "Generate finger number hints using the Parncutt algorithm"
                   }
                   style={{
                     fontSize: 11,
@@ -1159,6 +1258,20 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 active={settings.showFingering}
                 onClick={() => updateSettings({ showFingering: !settings.showFingering })}
               />
+            </Row>
+
+            <Row
+              label="Your finger edits"
+              sublabel={
+                fingerEdits > 0
+                  ? `${fingerEdits} ${fingerEdits === 1 ? "note" : "notes"} changed by hand`
+                  : doc
+                    ? "no notes changed by hand"
+                    : "open a song to edit its fingers"
+              }
+              title="Finger numbers you set or cleared on the sheet"
+            >
+              <RevertFingerEditsButton disabled={fingerEdits === 0} />
             </Row>
 
             {settings.showFingering && (

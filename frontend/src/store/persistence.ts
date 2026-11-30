@@ -12,6 +12,11 @@ import type { MusicDocument } from "@bach-to-basics/shared";
 import type { AppSettings } from "./useAppStore";
 
 const SETTINGS_KEY = "b2b-settings";
+/** Every localStorage key the app owns starts with this */
+const KEY_PREFIX = "b2b-";
+
+/** Set by clearAllData: a save still pending must not write anything back. */
+let cleared = false;
 const SETTINGS_VERSION = 1;
 
 /** Not stored in the settings blob: theme has its own key (it keeps following
@@ -74,6 +79,7 @@ export function loadSettings(defaults: AppSettings): AppSettings {
 }
 
 export function saveSettings(settings: AppSettings): void {
+  if (cleared) return;
   try {
     window.localStorage.setItem(
       SETTINGS_KEY,
@@ -124,6 +130,7 @@ export function isRestorable(doc: MusicDocument | null): doc is MusicDocument {
 }
 
 export async function saveLastDocument(doc: MusicDocument): Promise<void> {
+  if (cleared) return;
   try {
     await withStore("readwrite", (s) => s.put(doc, LAST_DOC_KEY));
   } catch {
@@ -139,4 +146,41 @@ export async function loadLastDocument(): Promise<MusicDocument | null> {
   } catch {
     return null;
   }
+}
+
+// ── Clear everything ──────────────────────────────────────────────────────────
+
+/**
+ * Forget everything the app keeps on this device: settings, theme, the last
+ * song (with its finger edits), best scores and the last MIDI device. Also
+ * drops the offline copy of the app, so the next load fetches the newest
+ * version. The caller reloads the page afterwards.
+ */
+export async function clearAllData(): Promise<void> {
+  cleared = true;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(KEY_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) window.localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable - nothing to clear */
+  }
+  await Promise.allSettled([
+    new Promise<void>((resolve) => {
+      if (typeof indexedDB === "undefined") return resolve();
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = req.onerror = req.onblocked = () => resolve();
+    }),
+    (async () => {
+      if (typeof caches === "undefined") return;
+      for (const key of await caches.keys()) await caches.delete(key);
+    })(),
+    (async () => {
+      if (!("serviceWorker" in navigator)) return;
+      for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+    })(),
+  ]);
 }

@@ -13,6 +13,7 @@ import {
 } from "./persistence";
 import { startTestRun } from "../engine/TestRun";
 import { newId } from "../utils/id";
+import { editFinger, revertFingerEdits as revertDocFingerEdits } from "../utils/fingerEdits";
 import type { TestHand, TestResult, TestTotals } from "../engine/TestScorer";
 import {
   bestScoreKey,
@@ -189,6 +190,8 @@ export interface AppState {
   generateFingering: () => Promise<void>;
   /** Set (or clear, with null) the finger of one note, e.g. from the Pencil on the sheet */
   setNoteFinger: (noteId: string, finger: Finger | null) => void;
+  /** Undo every hand edit to finger numbers in the current song */
+  revertFingerEdits: () => void;
   exportMidi: () => void;
   exportMusicXml: () => void;
   exportPdf: () => Promise<void>;
@@ -551,15 +554,22 @@ export const useAppStore = create<AppState>((set, get) => {
     setNoteFinger: (noteId, finger) => {
       const doc = get().document;
       if (!doc) return;
-      const target = doc.notes.find((n) => n.id === noteId);
-      if (!target || target.finger === finger) return;
-      const notes = doc.notes.map((n) => (n.id === noteId ? { ...n, finger } : n));
+      const updated = editFinger(doc, noteId, finger);
+      if (updated === doc) return;
       set((s) => ({
-        document: { ...doc, notes, fingeringVersion: "manual" },
+        document: updated,
         // A finger just written should be visible
         settings: finger !== null ? { ...s.settings, showFingering: true } : s.settings,
       }));
-      syncEngine.updateDocumentNotes(notes);
+      syncEngine.updateDocumentNotes(updated.notes);
+    },
+
+    revertFingerEdits: () => {
+      const doc = get().document;
+      if (!doc?.fingerSnapshot) return;
+      const updated = revertDocFingerEdits(doc);
+      set({ document: updated });
+      syncEngine.updateDocumentNotes(updated.notes);
     },
 
     generateFingering: async () => {
@@ -602,6 +612,8 @@ export const useAppStore = create<AppState>((set, get) => {
             ...currentDoc,
             notes: updatedNotes,
             fingeringVersion: "auto" as const,
+            // Generated fingers are the new "original": earlier hand edits are gone
+            fingerSnapshot: undefined,
           };
           set((s) => ({
             document: updatedDoc,

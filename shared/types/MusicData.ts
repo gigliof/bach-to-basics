@@ -49,6 +49,13 @@ export interface SustainRange {
   endSeconds: number;
 }
 
+/** The fingers a song had before the user edited any by hand. */
+export interface FingerSnapshot {
+  version: FingeringVersion;
+  /** noteId -> finger, only for notes that had one */
+  fingers: Record<string, Finger>;
+}
+
 export interface MusicDocument {
   id: string;
   title: string;
@@ -74,6 +81,9 @@ export interface MusicDocument {
   /** User-adjustable sync offset for YouTube (seconds) */
   youtubeSyncOffset: number;
   fingeringVersion: FingeringVersion;
+  /** Taken on the first hand edit, so edits can be reverted. Absent = no edits
+   * since the fingers last came from the score or from Generate. */
+  fingerSnapshot?: FingerSnapshot;
   /** Sustain pedal (CC64) on/off ranges, pre-converted to seconds */
   sustainRanges?: SustainRange[];
 }
@@ -107,7 +117,7 @@ function tickToSeconds(tick: number, tempoMap: TempoEvent[], ppq: number): numbe
     const ev = tempoMap[i];
     if (ev.tick > tick) break;
     const next = tempoMap[i + 1];
-    const endTick = (next && next.tick <= tick) ? next.tick : tick;
+    const endTick = next && next.tick <= tick ? next.tick : tick;
     sec += (endTick - prevTick) * (60 / (ev.bpm * ppq));
     prevTick = endTick;
     if (!next || next.tick > tick) break;
@@ -120,7 +130,7 @@ export function computeMeasureSeconds(
   timeSignatures: TimeSignatureEvent[],
   tempoMap: TempoEvent[],
   ppq: number,
-  totalDuration: number,
+  totalDuration: number
 ): number[] {
   if (!timeSignatures.length || !tempoMap.length) return [];
 
@@ -134,7 +144,7 @@ export function computeMeasureSeconds(
       tsIdx++;
     }
     const ts = timeSignatures[tsIdx];
-    const ticksPerMeasure = Math.round(ppq * 4 * ts.numerator / ts.denominator);
+    const ticksPerMeasure = Math.round((ppq * 4 * ts.numerator) / ts.denominator);
     const sec = tickToSeconds(measureTick, tempoMap, ppq);
     if (sec > totalDuration + 1) break;
     measures.push(sec);
@@ -150,7 +160,7 @@ export function computeBeatSeconds(
   timeSignatures: TimeSignatureEvent[],
   tempoMap: TempoEvent[],
   ppq: number,
-  totalDuration: number,
+  totalDuration: number
 ): number[] {
   if (!timeSignatures.length || !tempoMap.length) return [];
 
@@ -164,7 +174,7 @@ export function computeBeatSeconds(
     }
     const ts = timeSignatures[tsIdx];
     // One beat = one denominator unit relative to the quarter note
-    const ticksPerBeat = Math.round(ppq * 4 / ts.denominator);
+    const ticksPerBeat = Math.round((ppq * 4) / ts.denominator);
     const sec = tickToSeconds(beatTick, tempoMap, ppq);
     if (sec > totalDuration + 1) break;
     beats.push(sec);
@@ -182,7 +192,7 @@ export function scaleTime(storedSeconds: number, tempoMultiplier: number): numbe
 
 // ─── Utility: MIDI note number to pitch string ────────────────────────────────
 const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const FLAT_NAMES  = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+const FLAT_NAMES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
 
 export function midiToPitch(midi: number, useFlats = false): string {
   const names = useFlats ? FLAT_NAMES : SHARP_NAMES;

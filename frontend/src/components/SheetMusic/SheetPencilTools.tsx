@@ -9,6 +9,7 @@ import {
   loopForBars,
   type SheetBarBox,
 } from "../../utils/sheetEditing";
+import { originalFinger } from "../../utils/fingerEdits";
 
 const FINGERS: Finger[] = [1, 2, 3, 4, 5];
 /** A first bar tap waits this long for the second one */
@@ -175,7 +176,9 @@ export function SheetPencilTools({
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       let finger: Finger | null | undefined;
+      const doc = useAppStore.getState().document;
       if (/^[1-5]$/.test(e.key)) finger = Number(e.key) as Finger;
+      else if ((e.key === "r" || e.key === "R") && doc) finger = originalFinger(doc, picker.noteId);
       else if (e.key === "0" || e.key === "Delete" || e.key === "Backspace") finger = null;
       else return;
       e.preventDefault();
@@ -324,7 +327,7 @@ export function SheetPencilTools({
             data-sheet-control
             role="dialog"
             aria-label="Finger for this note"
-            title="Keys: 1-5 set the finger, 0 or Delete clears it, Esc closes"
+            title="Keys: 1-5 set the finger, 0 or Delete clears it, R restores the original, Esc closes"
             style={{
               position: "fixed",
               left: picker.dock.x,
@@ -403,6 +406,32 @@ export function SheetPencilTools({
             >
               Clear
             </button>
+            {doc && originalFinger(doc, picker.noteId) !== pickedNote.finger && (
+              <button
+                type="button"
+                data-testid="sheet-restore-finger"
+                aria-label="Restore the original finger"
+                title="Put back the finger this note had before your edits (R)"
+                onClick={() => {
+                  setNoteFinger(picker.noteId, originalFinger(doc, picker.noteId));
+                  setPicker(null);
+                }}
+                style={{
+                  height: 34,
+                  padding: "0 10px",
+                  borderRadius: 999,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  border: "1px solid var(--color-border)",
+                  background: "transparent",
+                  color: "var(--color-accent-text)",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ↺ {originalFinger(doc, picker.noteId) ?? "none"}
+              </button>
+            )}
             <button
               type="button"
               aria-label="Close"
