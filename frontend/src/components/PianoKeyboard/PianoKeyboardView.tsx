@@ -28,7 +28,8 @@ export function PianoKeyboardView() {
     enabled: false,
   });
   const cueTime = useRef(0);
-  const cueSig = useRef("");
+  // null = unknown, so the next update always repaints (even with no badges)
+  const cueSig = useRef<string | null>(null);
   const updateCues = useCallback(() => {
     const kb = kbRef.current;
     if (!kb) return;
@@ -142,7 +143,7 @@ export function PianoKeyboardView() {
       activeHands: settings.activeHands,
       enabled: settings.showFingering,
     };
-    cueSig.current = ""; // force a refresh
+    cueSig.current = null; // force a refresh
     updateCues();
   }, [doc, settings.transposeSemitones, settings.activeHands, settings.showFingering, updateCues]);
 
