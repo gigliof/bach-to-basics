@@ -5,6 +5,24 @@ import { useAppStore } from "../../store/useAppStore";
 import bus from "../../engine/EventBus";
 import { shortDeviceName } from "../../utils/deviceName";
 
+/** Remembered so the app reconnects by itself (e.g. after a Bluetooth drop). */
+const LAST_DEVICE_KEY = "b2b-midi-device";
+const rememberDevice = (name: string | null) => {
+  try {
+    if (name) window.localStorage.setItem(LAST_DEVICE_KEY, name);
+    else window.localStorage.removeItem(LAST_DEVICE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+};
+const lastDevice = (): string | null => {
+  try {
+    return window.localStorage.getItem(LAST_DEVICE_KEY);
+  } catch {
+    return null;
+  }
+};
+
 export function DevicePanel() {
   const [inputs, setInputs] = useState<string[]>([]);
   const [midiStatus, setMidiStatus] = useState<"idle" | "enabled" | "error">("idle");
@@ -13,13 +31,26 @@ export function DevicePanel() {
   const chipRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const { midiDeviceName, setMidiDevice } = useAppStore();
+  // Latest connectDevice, for the WebMidi listeners registered once on mount
+  const connectRef = useRef<(name: string) => void>(() => {});
 
   useEffect(() => {
+    // Reconnect the last used device when it's available and nothing is connected
+    // (on start-up, and when it comes back after a Bluetooth drop or unplug).
+    const tryAutoConnect = () => {
+      const last = lastDevice();
+      if (!last || useAppStore.getState().midiDeviceName) return;
+      if (WebMidi.inputs.some((i) => i.name === last)) connectRef.current(last);
+    };
     WebMidi.enable({ sysex: false })
       .then(() => {
         setMidiStatus("enabled");
         setInputs(WebMidi.inputs.map((i) => i.name));
-        WebMidi.addListener("connected", () => setInputs(WebMidi.inputs.map((i) => i.name)));
+        tryAutoConnect();
+        WebMidi.addListener("connected", () => {
+          setInputs(WebMidi.inputs.map((i) => i.name));
+          tryAutoConnect();
+        });
         WebMidi.addListener("disconnected", (e) => {
           setInputs(WebMidi.inputs.map((i) => i.name));
           // Read the CURRENT device from the store: this effect runs once on mount,
@@ -74,6 +105,9 @@ export function DevicePanel() {
     syncEngine.resetLiveInput();
     const input = WebMidi.getInputByName(name);
     if (!input) return;
+    // A device that comes back is often the same Input object, still holding
+    // the listeners from before: clear them, or every note would arrive twice.
+    input.removeListener();
     input.addListener("noteon", (e) => syncEngine.onMidiInput(e.note.number, e.rawValue ?? 64));
     input.addListener("noteoff", (e) => syncEngine.onMidiInputOff(e.note.number));
     // Pedals arrive as control changes. Listen to the generic event: WebMidi.js
@@ -84,8 +118,12 @@ export function DevicePanel() {
       syncEngine.onControlChange(e.controller.number, e.rawValue ?? 0)
     );
     setMidiDevice(name);
+    rememberDevice(name);
     setOpen(false);
   };
+  useEffect(() => {
+    connectRef.current = connectDevice;
+  });
 
   const disconnect = () => {
     if (midiDeviceName) {
@@ -95,6 +133,7 @@ export function DevicePanel() {
     }
     syncEngine.resetLiveInput();
     setMidiDevice(null);
+    rememberDevice(null); // chosen by the user: don't reconnect by itself
     setOpen(false);
   };
 
