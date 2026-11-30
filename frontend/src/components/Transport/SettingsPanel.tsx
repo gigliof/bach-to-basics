@@ -1201,6 +1201,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
+              label="Annotations"
+              sublabel="your drawings on the score (✎ button)"
+              title="Show what you drew on the score with the Pencil or the mouse. Hiding them keeps them saved."
+            >
+              <Toggle
+                active={settings.showAnnotations}
+                onClick={() => updateSettings({ showAnnotations: !settings.showAnnotations })}
+              />
+            </Row>
+
+            <Row
               label="White score background"
               sublabel="keep sheet music on white in dark mode"
               title="Render sheet music on a white background even in dark mode"

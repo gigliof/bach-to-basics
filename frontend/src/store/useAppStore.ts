@@ -1,7 +1,14 @@
 import { create } from "zustand";
 import { syncEngine } from "../engine/SyncEngine";
 import bus from "../engine/EventBus";
-import type { MusicDocument, PlaybackStatus, NoteEvent, Finger } from "@bach-to-basics/shared";
+import type {
+  MusicDocument,
+  PlaybackStatus,
+  NoteEvent,
+  Finger,
+  InkColor,
+  InkStroke,
+} from "@bach-to-basics/shared";
 import type { InstrumentId } from "../engine/AudioEngine";
 import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks";
 import {
@@ -71,6 +78,17 @@ export interface SpeedTrainerSettings {
   currentPct: number; // current ramp position
 }
 
+export type InkToolChoice = "pen" | "highlighter" | "eraser";
+
+/** Undo / redo of annotation changes, for the song that is open (not saved). */
+export interface InkHistory {
+  docId: string | null;
+  past: InkStroke[][];
+  future: InkStroke[][];
+}
+
+const INK_HISTORY_LIMIT = 100;
+
 export interface AppSettings {
   showFingering: boolean;
   /** Also overlay finger digits on falling-note bars (default off - adds visual clutter) */
@@ -133,6 +151,14 @@ export interface AppSettings {
   renderOffset: number; // -200..+200 ms
   /** Keep a ghost indicator for notes that have ended while sustain pedal is held */
   showSustainedNotes: boolean;
+  // ── Annotations (drawn on the sheet music) ────────────────────────────────
+  showAnnotations: boolean;
+  inkTool: InkToolChoice;
+  penColor: InkColor;
+  highlighterColor: InkColor;
+  /** 0 = fine, 1 = medium, 2 = bold */
+  penSize: number;
+  highlighterSize: number;
 }
 
 /** Test Mode: setup screen, a run in progress, or the results screen. */
@@ -182,6 +208,11 @@ export interface AppState {
   // ── Test Mode ────────────────────────────────────────────────────────────
   testState: TestState | null;
 
+  // ── Annotations ──────────────────────────────────────────────────────────
+  /** Drawing on the sheet: the Pencil (or mouse) draws instead of editing */
+  inkMode: boolean;
+  inkHistory: InkHistory;
+
   // ── Actions ──────────────────────────────────────────────────────────────
   loadMidiFile: (file: File) => Promise<void>;
   loadMusicXmlFile: (file: File) => Promise<void>;
@@ -192,6 +223,11 @@ export interface AppState {
   setNoteFinger: (noteId: string, finger: Finger | null) => void;
   /** Undo every hand edit to finger numbers in the current song */
   revertFingerEdits: () => void;
+  setInkMode: (on: boolean) => void;
+  /** Replace the song's annotations (one undoable step) */
+  setAnnotations: (next: InkStroke[]) => void;
+  undoInk: () => void;
+  redoInk: () => void;
   exportMidi: () => void;
   exportMusicXml: () => void;
   exportPdf: () => Promise<void>;
@@ -287,6 +323,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // ── MIDIano live-app additions ────────────────────────────────────────────
   renderOffset: 0,
   showSustainedNotes: false,
+  showAnnotations: true,
+  inkTool: "pen",
+  penColor: "ink",
+  highlighterColor: "yellow",
+  penSize: 1,
+  highlighterSize: 1,
 };
 
 /** Push every engine-relevant setting to the SyncEngine (startup and reset). */
@@ -346,6 +388,8 @@ export const useAppStore = create<AppState>((set, get) => {
     midiDeviceName: null,
     midiEnabled: false,
     testState: null,
+    inkMode: false,
+    inkHistory: { docId: null, past: [], future: [] },
 
     loadMidiFile: async (file: File) => {
       set({ isLoadingDocument: true, loadError: null });
@@ -570,6 +614,57 @@ export const useAppStore = create<AppState>((set, get) => {
       const updated = revertDocFingerEdits(doc);
       set({ document: updated });
       syncEngine.updateDocumentNotes(updated.notes);
+    },
+
+    setInkMode: (on) =>
+      set((s) => ({
+        inkMode: on,
+        // Drawing shows the annotations, even if they were hidden
+        settings:
+          on && !s.settings.showAnnotations ? { ...s.settings, showAnnotations: true } : s.settings,
+      })),
+
+    setAnnotations: (next) => {
+      const doc = get().document;
+      if (!doc) return;
+      const current = doc.annotations ?? [];
+      if (next === current) return;
+      const h = get().inkHistory;
+      const past = h.docId === doc.id ? h.past : [];
+      set({
+        document: { ...doc, annotations: next },
+        inkHistory: {
+          docId: doc.id,
+          past: [...past, current].slice(-INK_HISTORY_LIMIT),
+          future: [],
+        },
+      });
+    },
+
+    undoInk: () => {
+      const doc = get().document;
+      const h = get().inkHistory;
+      if (!doc || h.docId !== doc.id || !h.past.length) return;
+      const previous = h.past[h.past.length - 1];
+      set({
+        document: { ...doc, annotations: previous },
+        inkHistory: {
+          docId: doc.id,
+          past: h.past.slice(0, -1),
+          future: [doc.annotations ?? [], ...h.future],
+        },
+      });
+    },
+
+    redoInk: () => {
+      const doc = get().document;
+      const h = get().inkHistory;
+      if (!doc || h.docId !== doc.id || !h.future.length) return;
+      const [next, ...rest] = h.future;
+      set({
+        document: { ...doc, annotations: next },
+        inkHistory: { docId: doc.id, past: [...h.past, doc.annotations ?? []], future: rest },
+      });
     },
 
     generateFingering: async () => {

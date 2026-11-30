@@ -56,6 +56,27 @@ export interface FingerSnapshot {
   fingers: Record<string, Finger>;
 }
 
+export type InkTool = "pen" | "highlighter";
+export type InkColor = "ink" | "red" | "blue" | "green" | "yellow" | "pink";
+
+/**
+ * One hand-drawn stroke on the sheet music. It is anchored to a bar, so it
+ * follows that bar when the score is laid out again (another view, zoom,
+ * window size).
+ */
+export interface InkStroke {
+  id: string;
+  tool: InkTool;
+  color: InkColor;
+  /** Bar index (0-based) the stroke is anchored to */
+  bar: number;
+  /** Width as a fraction of the bar's height */
+  size: number;
+  /** Flat [x, y, pressure, ...]: x and y as fractions of the bar's box,
+   * measured from its top-left corner (may fall outside 0-1) */
+  points: number[];
+}
+
 export interface MusicDocument {
   id: string;
   title: string;
@@ -84,6 +105,8 @@ export interface MusicDocument {
   /** Taken on the first hand edit, so edits can be reverted. Absent = no edits
    * since the fingers last came from the score or from Generate. */
   fingerSnapshot?: FingerSnapshot;
+  /** Hand-drawn annotations on the sheet music */
+  annotations?: InkStroke[];
   /** Sustain pedal (CC64) on/off ranges, pre-converted to seconds */
   sustainRanges?: SustainRange[];
 }

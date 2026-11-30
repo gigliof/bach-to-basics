@@ -64,8 +64,9 @@ export function SheetPencilTools({
     bar: SheetBarBox;
     layout: SheetBarBox[];
   } | null>(null);
-  const picker = pickerState?.layout === boxes ? pickerState : null;
-  const pendingBar = pendingState?.layout === bars ? pendingState.bar : null;
+  const inkMode = useAppStore((s) => s.inkMode);
+  const picker = !inkMode && pickerState?.layout === boxes ? pickerState : null;
+  const pendingBar = !inkMode && pendingState?.layout === bars ? pendingState.bar : null;
   const pickerRef = useRef<HTMLDivElement>(null);
   // Latest values for the native listener, without re-binding it on every change
   const live = useRef({ boxes, bars, picker, pendingBar });
@@ -115,6 +116,7 @@ export function SheetPencilTools({
     let press: { id: number; x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
       const { picker } = live.current;
+      if (useAppStore.getState().inkMode) return; // SheetInk has the pointer
       // Our own buttons (finger picker, clear loop) take every pointer as a click
       if ((e.target as Element | null)?.closest?.("[data-sheet-control]")) return;
       if (e.pointerType !== "pen") {
@@ -130,6 +132,10 @@ export function SheetPencilTools({
     };
     const onUp = (e: PointerEvent) => {
       if (!press || e.pointerId !== press.id) return;
+      if (useAppStore.getState().inkMode) {
+        press = null;
+        return;
+      }
       const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
       press = null;
       if (moved > 10) return;
@@ -155,6 +161,7 @@ export function SheetPencilTools({
     };
     // Mouse: right-click (two-finger click on a trackpad) a note to pick its finger
     const onContextMenu = (e: MouseEvent) => {
+      if (useAppStore.getState().inkMode) return;
       const host = hostRef.current?.getBoundingClientRect();
       const onNote =
         host && findHoveredNote(live.current.boxes, e.clientX - host.left, e.clientY - host.top);

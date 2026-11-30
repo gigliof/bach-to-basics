@@ -8,6 +8,7 @@ import { SheetNoteLabels } from "./SheetNoteLabels";
 import { SheetChordLabels } from "./SheetChordLabels";
 import { SheetHoverPreview } from "./SheetHoverPreview";
 import { SheetPencilTools } from "./SheetPencilTools";
+import { SheetInk } from "./SheetInk";
 import { collectBarBoxes, type SheetBarBox } from "../../utils/sheetEditing";
 import {
   collectChordLayout,
@@ -339,6 +340,7 @@ export function SheetMusicView() {
     if (!surface) return;
     const hear = (target: EventTarget | null, clientX: number, clientY: number) => {
       if ((target as Element | null)?.closest?.("[data-sheet-control]")) return;
+      if (useAppStore.getState().inkMode) return; // drawing, not listening
       const host = containerRef.current?.getBoundingClientRect();
       if (!host) return;
       const box = findHoveredNote(noteBoxesRef.current, clientX - host.left, clientY - host.top);
@@ -391,6 +393,7 @@ export function SheetMusicView() {
 
   // ── Load when MusicXML/mxlBuffer arrives after initial mount ────────────
   const { document: doc, settings } = useAppStore();
+  const inkMode = useAppStore((s) => s.inkMode);
   // Re-render at the page scale that fits the note-name setting
   const wantedScale = pageScale(settings);
   useEffect(() => {
@@ -508,7 +511,7 @@ export function SheetMusicView() {
         />
         <SheetChordLabels layout={chordLayout} offsetX={16} offsetY={8} compact={horizontalSheet} />
         <SheetHoverPreview
-          boxes={pickerOpen ? [] : noteBoxes}
+          boxes={pickerOpen || inkMode ? [] : noteBoxes}
           surfaceRef={surfaceRef}
           hostRef={containerRef}
           offsetX={16}
@@ -522,6 +525,16 @@ export function SheetMusicView() {
           offsetX={16}
           offsetY={8}
           onPickerChange={setPickerOpen}
+        />
+        <SheetInk
+          bars={barBoxes}
+          surfaceRef={surfaceRef}
+          hostRef={containerRef}
+          areaRef={scrollRef}
+          offsetX={16}
+          offsetY={8}
+          notation={keepWhite ? "#111111" : "var(--color-text)"}
+          dockBelow={horizontalSheet}
         />
 
         {settings.showKeySignature && doc?.keySignature && settings.layoutMode !== "all" && (

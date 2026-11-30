@@ -172,6 +172,7 @@ export function PianoKeyboardView() {
   return (
     <div
       ref={containerRef}
+      data-piano-keyboard
       className="w-full"
       style={{
         height,
