@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { PianoKeyboard } from "./PianoKeyboard";
 import { useAppStore, COLOR_PRESET_VALUES } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { keyboardHeightFor } from "../../utils/keyboardSize";
+import { computeFingerCues, cueSignature } from "../../utils/fingerCues";
 
 export function PianoKeyboardView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -15,6 +16,34 @@ export function PianoKeyboardView() {
   const [pianoReady, setPianoReady] = useState(false);
   const [height, setHeight] = useState(() => keyboardHeightFor(window.innerWidth));
   const { settings } = useAppStore();
+  const doc = useAppStore((s) => s.document);
+
+  // ── Finger cues: badges on the keys of the notes sounding now and of each
+  //    hand's next notes. Recomputed on every playback tick, but the keyboard
+  //    is only touched when the set of badges actually changes.
+  const cueInputs = useRef({
+    notes: [] as NoteEvent[],
+    transpose: 0,
+    activeHands: new Set<"left" | "right">(["left", "right"]),
+    enabled: false,
+  });
+  const cueTime = useRef(0);
+  const cueSig = useRef("");
+  const updateCues = useCallback(() => {
+    const kb = kbRef.current;
+    if (!kb) return;
+    const i = cueInputs.current;
+    const cues = i.enabled
+      ? computeFingerCues(i.notes, cueTime.current, {
+          transpose: i.transpose,
+          activeHands: i.activeHands,
+        })
+      : new Map();
+    const sig = cueSignature(cues);
+    if (sig === cueSig.current) return;
+    cueSig.current = sig;
+    kb.setFingerCues(cues);
+  }, []);
 
   useEffect(() => {
     if (!canvasRef.current || !containerRef.current) return;
@@ -47,7 +76,10 @@ export function PianoKeyboardView() {
     kbRef.current = kb;
     // init() is async (awaits PIXI.Application.init() internally).
     // Flip the ready flag once it resolves so the skeleton can fade out.
-    kb.init(canvasRef.current).then(() => setPianoReady(true));
+    kb.init(canvasRef.current).then(() => {
+      setPianoReady(true);
+      updateCues();
+    });
 
     const onNoteOn = (note: NoteEvent) => kb.noteOn(note, "playback");
     const onNoteOff = (note: NoteEvent) => kb.noteOff(note, "playback");
@@ -57,6 +89,10 @@ export function PianoKeyboardView() {
       if (status === "stopped") kb.reset();
     };
     const onSeek = () => kb.reset();
+    const onTick = ({ seconds }: { seconds: number }) => {
+      cueTime.current = seconds;
+      updateCues();
+    };
 
     bus.on("note:on", onNoteOn as never);
     bus.on("note:off", onNoteOff as never);
@@ -64,6 +100,7 @@ export function PianoKeyboardView() {
     bus.on("input:note:off", onInputOff as never);
     bus.on("transport:stateChange", onStateChange as never);
     bus.on("transport:seek", onSeek as never);
+    bus.on("transport:tick", onTick as never);
 
     const ro = new ResizeObserver(() => {
       const w = container.clientWidth;
@@ -81,12 +118,24 @@ export function PianoKeyboardView() {
       bus.off("input:note:off", onInputOff as never);
       bus.off("transport:stateChange", onStateChange as never);
       bus.off("transport:seek", onSeek as never);
+      bus.off("transport:tick", onTick as never);
       ro.disconnect();
       kb.destroy();
       kbRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    cueInputs.current = {
+      notes: doc?.notes ?? [],
+      transpose: settings.transposeSemitones,
+      activeHands: settings.activeHands,
+      enabled: settings.showFingering,
+    };
+    cueSig.current = ""; // force a refresh
+    updateCues();
+  }, [doc, settings.transposeSemitones, settings.activeHands, settings.showFingering, updateCues]);
 
   useEffect(() => {
     kbRef.current?.setOptions({

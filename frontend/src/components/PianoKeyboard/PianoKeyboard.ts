@@ -4,6 +4,8 @@ import type { NoteEvent } from "@bach-to-basics/shared";
 import type { CustomColors, NoteLabelMode } from "../../store/useAppStore";
 import { lighten, hexToNum } from "../../utils/colorUtils";
 import { renderOnDemand } from "../../utils/renderOnDemand";
+import { textColorOn } from "../../utils/sheetNoteLabels";
+import type { FingerCue } from "../../utils/fingerCues";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MIDI_MIN = 21; // A0
@@ -23,7 +25,6 @@ const C_WHITE_BTM = 0xe4e4dc; // front edge shadow
 
 const C_BORDER = 0x9a9a90;
 const C_LABEL = 0x6b7280;
-const C_FINGER = 0xffffff;
 
 // Active state colors (hand-aware)
 const C_PLAYBACK = 0x6366f1;
@@ -133,7 +134,12 @@ export class PianoKeyboard {
   private keyContainers = new Map<number, PIXI.Container>();
   private keys = new Map<number, PIXI.Graphics>();
   private keyLabels = new Map<number, PIXI.Text>();
-  private fingerLabels = new Map<number, PIXI.Text>();
+  /** Finger badge per key (circle + number), shown for the current finger cues */
+  private fingerBadges = new Map<
+    number,
+    { box: PIXI.Container; bg: PIXI.Graphics; text: PIXI.Text }
+  >();
+  private cues = new Map<number, FingerCue>();
   private keyStates = new Map<number, KeyState>();
   private opts: PianoKeyboardOptions;
 
@@ -252,22 +258,28 @@ export class PianoKeyboard {
         this.keyLabels.set(midi, label);
       }
 
-      // Finger label
-      const fingerText = new PIXI.Text({
-        text: "",
-        style: {
-          fontSize: Math.max(9, this.whiteW * 0.48),
-          fill: C_FINGER,
-          fontFamily: "Space Grotesk, system-ui, sans-serif",
-          fontWeight: "700",
-        },
-      });
-      fingerText.anchor.set(0.5, 0.5);
-      fingerText.x = w / 2;
-      fingerText.y = h * 0.22;
-      fingerText.visible = false;
-      container.addChild(fingerText);
-      this.fingerLabels.set(midi, fingerText);
+      // Finger badge (filled in by updateBadge from the current finger cues).
+      // Inside the key's container, so it moves with the key-press animation.
+      {
+        const box = new PIXI.Container();
+        box.x = w / 2;
+        box.y = white ? h * 0.62 : h * 0.7;
+        box.visible = false;
+        const bg = new PIXI.Graphics();
+        const text = new PIXI.Text({
+          text: "",
+          style: {
+            fontSize: 10,
+            fill: 0xffffff,
+            fontFamily: "Space Grotesk, system-ui, sans-serif",
+            fontWeight: "700",
+          },
+        });
+        text.anchor.set(0.5, 0.5);
+        box.addChild(bg, text);
+        container.addChild(box);
+        this.fingerBadges.set(midi, { box, bg, text });
+      }
 
       // Click + drag-to-play handlers
       container.on("pointerdown", () => {
@@ -318,6 +330,8 @@ export class PianoKeyboard {
 
     root.addChild(whiteLayer, blackLayer);
     this.app.stage.addChild(root);
+    // Rebuilt keys (e.g. after a resize) get the current cues back
+    for (const midi of this.cues.keys()) this.updateBadge(midi);
   }
 
   // ── Painting ──────────────────────────────────────────────────────────────
@@ -452,13 +466,51 @@ export class PianoKeyboard {
     }
 
     this.paintKey(g, w, h, white, active, color, state.hand, !active && state.hovered);
+  }
 
-    // Finger label
-    const fl = this.fingerLabels.get(midi);
-    if (fl) {
-      fl.visible = this.opts.showFingering && active && state.finger !== null;
-      if (state.finger !== null) fl.text = String(state.finger);
+  /**
+   * Show finger badges for these keys (MIDI -> finger + hand), replacing the
+   * previous set. Only keys whose badge actually changes are redrawn.
+   */
+  setFingerCues(cues: Map<number, FingerCue>) {
+    const changed = new Set<number>();
+    for (const [midi, c] of cues) {
+      const old = this.cues.get(midi);
+      if (!old || old.finger !== c.finger || old.hand !== c.hand) changed.add(midi);
     }
+    for (const midi of this.cues.keys()) if (!cues.has(midi)) changed.add(midi);
+    this.cues = new Map(cues);
+    for (const midi of changed) this.updateBadge(midi);
+  }
+
+  private badgeColor(hand: FingerCue["hand"]): string {
+    if (!this.opts.showHandColors) return "#64748b";
+    const cc = this.opts.customColors;
+    const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+    if (hand === "left") return cc?.leftHand ?? hex(C_LEFT);
+    if (hand === "right") return cc?.rightHand ?? hex(C_RIGHT);
+    return cc?.unknown ?? hex(C_PLAYBACK);
+  }
+
+  private updateBadge(midi: number) {
+    const badge = this.fingerBadges.get(midi);
+    if (!badge) return;
+    const cue = this.opts.showFingering ? this.cues.get(midi) : undefined;
+    this.wake();
+    if (!cue) {
+      badge.box.visible = false;
+      return;
+    }
+    const white = isWhite(midi);
+    const d = white ? Math.min(this.whiteW * 0.8, 24) : Math.min(this.blackW * 0.95, 20);
+    const color = this.badgeColor(cue.hand);
+    badge.bg.clear();
+    badge.bg.circle(0, 0, d / 2).fill(hexToNum(color));
+    badge.bg.circle(0, 0, d / 2).stroke({ width: 1.5, color: 0xffffff, alpha: 0.9 });
+    badge.text.text = String(cue.finger);
+    badge.text.style.fontSize = Math.max(8, d * 0.62);
+    badge.text.style.fill = textColorOn(color);
+    badge.box.visible = true;
   }
 
   private noteLabel(midi: number): string {
@@ -561,6 +613,10 @@ export class PianoKeyboard {
         if (state.playbackActive || state.inputActive) this.redrawKey(midi);
       }
     }
+    // Finger badges follow the fingering toggle and the hand colours
+    if ("showFingering" in opts || "customColors" in opts || "showHandColors" in opts) {
+      for (const midi of this.fingerBadges.keys()) this.updateBadge(midi);
+    }
   }
 
   resize(width: number, height: number) {
@@ -578,7 +634,7 @@ export class PianoKeyboard {
     this.keys.clear();
     this.keyContainers.clear();
     this.keyLabels.clear();
-    this.fingerLabels.clear();
+    this.fingerBadges.clear();
     this.keyStates.clear();
     this.app.stage.removeChildren();
     this.computeLayout();
