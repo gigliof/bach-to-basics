@@ -1598,6 +1598,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
+              label="Pedal from the file"
+              sublabel="notes ring on while the pedal is down"
+              title="When the file has sustain pedal (CC64), playback holds the sound of notes let go while the pedal is down, until it comes up. The keys and falling notes still show when each note ends."
+            >
+              <Toggle
+                active={settings.playFilePedal}
+                onClick={() => updateSettings({ playFilePedal: !settings.playFilePedal })}
+              />
+            </Row>
+
+            <Row
               label="Hand volumes"
               sublabel="balance each hand independently"
               title="Reduce a hand's volume without muting it - useful when drilling the other hand"

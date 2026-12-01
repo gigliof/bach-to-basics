@@ -138,6 +138,8 @@ export interface AppSettings {
   handVolume: { left: number; right: number };
   /** Active instrument for audio playback */
   instrument: InstrumentId;
+  /** Playback follows the sustain pedal written in the file */
+  playFilePedal: boolean;
   /** Which hand(s) trigger wait-mode pauses ("both" = default, all hands) */
   waitForHand: "left" | "right" | "both";
   /** Wait mode also pauses when a note that should still sound was let go early */
@@ -321,6 +323,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   instrument: "grand" as InstrumentId,
   waitForHand: "both" as "left" | "right" | "both",
   waitRequireHeld: false,
+  playFilePedal: true,
   showLiveAccuracy: false,
   showNoteOutline: false,
   // ── MIDIano live-app additions ────────────────────────────────────────────
@@ -346,6 +349,7 @@ function applySettingsToEngine(st: AppSettings) {
   syncEngine.setHandVolume(st.handVolume);
   syncEngine.setWaitForHand(st.waitForHand);
   syncEngine.setRequireHeldNotes(st.waitRequireHeld);
+  syncEngine.setPlayFilePedal(st.playFilePedal);
   syncEngine.setInstrument(st.instrument).catch(console.warn);
   syncEngine.setRenderOffset(st.renderOffset);
   // Metronome is applied on play(): turning it on creates a Tone synth, which
@@ -942,6 +946,8 @@ export const useAppStore = create<AppState>((set, get) => {
         syncEngine.setWaitForHand(patch.waitForHand);
       if ("waitRequireHeld" in patch && patch.waitRequireHeld !== undefined)
         syncEngine.setRequireHeldNotes(patch.waitRequireHeld);
+      if ("playFilePedal" in patch && patch.playFilePedal !== undefined)
+        syncEngine.setPlayFilePedal(patch.playFilePedal);
       if ("renderOffset" in patch && patch.renderOffset !== undefined)
         syncEngine.setRenderOffset(patch.renderOffset);
 

@@ -63,6 +63,7 @@ Drag-and-drop anywhere on the window, or use the import button.
 
 ### Audio & MIDI
 
+- **The file's sustain pedal plays**: notes let go while the pedal is down ring on until it comes up, as on a piano (Settings > Playback > Pedal from the file).
 - **5 instrument options**: Splendid Grand Piano, Bright Acoustic, CP80 Electric, Harpsichord, Honky-Tonk (sampled, via [smplr](https://github.com/danigb/smplr))
 - **MIDI input** via Web MIDI: connect a hardware keyboard (Roland, Yamaha, etc.); your input lights up the on-screen keys and drives wait mode
 - **Tempo control**: 25%-200% with snap-back to 100%

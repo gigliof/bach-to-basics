@@ -4,6 +4,7 @@ import { MidiClock } from "./MidiClock";
 import { AudioEngine } from "./AudioEngine";
 import type { InstrumentId } from "./AudioEngine";
 import type { MusicDocument, NoteEvent, PlaybackStatus } from "@bach-to-basics/shared";
+import { pedalReleaseTimes } from "../utils/sustainPlayback";
 
 interface YTPlayer {
   getCurrentTime(): number;
@@ -53,6 +54,9 @@ class SyncEngine {
   readonly audio = new AudioEngine();
 
   private doc: MusicDocument | null = null;
+  /** Sustain pedal from the file: when pedalled notes' sound stops (see utils/sustainPlayback) */
+  private pedalReleases = new Map<string, number>();
+  private playFilePedal = true;
   private noteIndex = 0;
   private activeNotes = new Set<string>();
 
@@ -126,6 +130,7 @@ class SyncEngine {
   async loadDocument(doc: MusicDocument) {
     this.stop();
     this.doc = doc;
+    this.pedalReleases = pedalReleaseTimes(doc.notes, doc.sustainRanges);
     this.noteIndex = 0;
     this.activeNotes.clear();
     this.waitingMidis.clear();
@@ -203,6 +208,7 @@ class SyncEngine {
   updateDocumentNotes(notes: NoteEvent[]) {
     if (!this.doc) return;
     this.doc = { ...this.doc, notes };
+    this.pedalReleases = pedalReleaseTimes(notes, this.doc.sustainRanges);
   }
 
   async play(fromSeconds?: number) {
@@ -414,6 +420,11 @@ class SyncEngine {
       left: Math.max(0, Math.min(1, vol.left)),
       right: Math.max(0, Math.min(1, vol.right)),
     };
+  }
+
+  /** Let the file's sustain pedal hold notes in playback, as a piano would */
+  setPlayFilePedal(on: boolean) {
+    this.playFilePedal = on;
   }
 
   setRequireHeldNotes(on: boolean) {
@@ -726,6 +737,12 @@ class SyncEngine {
       const offsetSec = this.renderOffsetMs / 1000;
       const onDelay = Math.max(0, (note.startSeconds - docSeconds) / tempoMultiplier - offsetSec);
       const offDelay = Math.max(0, (note.endSeconds - docSeconds) / tempoMultiplier - offsetSec);
+      // The file's pedal keeps the sound going after the key is let go
+      const pedalEnd = this.playFilePedal ? this.pedalReleases.get(note.id) : undefined;
+      const soundOffDelay =
+        pedalEnd === undefined
+          ? offDelay
+          : Math.max(0, (pedalEnd - docSeconds) / tempoMultiplier - offsetSec);
 
       // Wait check for this onset, scheduled BEFORE the group's note-on events
       // so (Tone fires same-time events in insertion order) it runs first.
@@ -763,10 +780,18 @@ class SyncEngine {
         this.audio.playNote(scaledNote);
       }, `+${onDelay}`);
 
-      Tone.getTransport().scheduleOnce(() => {
-        bus.emit("note:off", tNote);
-        this.audio.stopScheduledNote(tNote);
-      }, `+${offDelay}`);
+      if (soundOffDelay === offDelay) {
+        Tone.getTransport().scheduleOnce(() => {
+          bus.emit("note:off", tNote);
+          this.audio.stopScheduledNote(tNote);
+        }, `+${offDelay}`);
+      } else {
+        Tone.getTransport().scheduleOnce(() => bus.emit("note:off", tNote), `+${offDelay}`);
+        Tone.getTransport().scheduleOnce(
+          () => this.audio.stopScheduledNote(tNote),
+          `+${soundOffDelay}`
+        );
+      }
 
       this.noteIndex++;
     }
