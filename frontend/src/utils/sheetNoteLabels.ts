@@ -84,6 +84,8 @@ export interface SheetNoteBox extends SheetNote {
   start: number;
   /** Continues a tied note: it gets no name label, but can still be hovered and clicked */
   tied: boolean;
+  /** Bar index (0-based) the note starts in: for a tied continuation, the tie's first bar */
+  bar?: number;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- alphaTab's model types aren't exported in a usable form */
@@ -130,6 +132,7 @@ export function collectNoteBoxes(lookup: any): SheetNoteBox[] {
                 origin.beat?.absolutePlaybackStart ?? beatBounds.beat?.absolutePlaybackStart ?? 0
               ),
               tied: !!note.isTieDestination,
+              bar: Number(origin.beat?.voice?.bar?.index ?? bar?.index ?? 0),
             });
           }
         }

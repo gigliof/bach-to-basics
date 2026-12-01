@@ -5,8 +5,9 @@ import {
   barsInLoop,
   collectBarBoxes,
   findBarAt,
-  findDocNote,
+  docNoteFor,
   loopForBars,
+  matchSheetNotes,
   type SheetBarBox,
 } from "../utils/sheetEditing";
 
@@ -27,18 +28,70 @@ const note = (id: string, midi: number, startTick: number): NoteEvent => ({
   channel: 0,
 });
 
-describe("matching a notehead to its playback note", () => {
-  const notes = [note("a", 60, 0), note("b", 64, 0), note("c", 60, 480), note("d", 60, 1920)];
+describe("matching noteheads to their playback notes", () => {
+  const BAR = 4 * 960; // a 4/4 bar in alphaTab ticks
+  const ids = (sheet: { midi: number; start: number; bar?: number }[], notes: NoteEvent[]) => {
+    const map = matchSheetNotes(sheet, notes, PPQ);
+    return sheet.map((r) => map.get(`${r.midi}@${r.start}`)?.id ?? null);
+  };
 
-  it("finds the same pitch at the same moment (alphaTab ticks are 960 per quarter)", () => {
-    expect(findDocNote(notes, 60, 960, PPQ)?.id).toBe("c"); // 2nd quarter
-    expect(findDocNote(notes, 64, 0, PPQ)?.id).toBe("b"); // other note of the chord
+  it("pairs the same pitch at the same moment (alphaTab ticks are 960 per quarter)", () => {
+    const notes = [note("a", 60, 0), note("b", 64, 0), note("c", 60, 480), note("d", 60, 1920)];
+    const sheet = [
+      { midi: 60, start: 0, bar: 0 },
+      { midi: 64, start: 0, bar: 0 },
+      { midi: 60, start: 960, bar: 0 },
+      { midi: 60, start: BAR, bar: 1 },
+    ];
+    expect(ids(sheet, notes)).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("tolerates small timing differences, but not a different beat", () => {
-    expect(findDocNote(notes, 60, 960 + 60, PPQ)?.id).toBe("c");
-    expect(findDocNote(notes, 60, 480, PPQ)).toBeNull(); // an eighth away
-    expect(findDocNote(notes, 62, 0, PPQ)).toBeNull(); // no such pitch
+  it("tolerates small timing differences, and leaves a pitch that never plays unmatched", () => {
+    const notes = [note("a", 60, 0), note("c", 60, 480)];
+    const sheet = [
+      { midi: 60, start: 0, bar: 0 },
+      { midi: 60, start: 960 + 60, bar: 0 },
+      { midi: 62, start: 1920, bar: 0 },
+    ];
+    expect(ids(sheet, notes)).toEqual(["a", "c", null]);
+  });
+
+  it("finds bars whose playback moved, e.g. empty bars the MIDI skipped", () => {
+    // A scanned score: bars 1-2 are empty on the sheet, but the MIDI starts
+    // with bar 3's notes; bar 4 is short in the MIDI too
+    const notes = [
+      note("g", 67, 0),
+      note("e", 64, 480),
+      note("c", 60, 960),
+      note("d", 62, 1200),
+      note("f", 65, 1440),
+    ];
+    const sheet = [
+      { midi: 67, start: 2 * BAR, bar: 2 },
+      { midi: 64, start: 2 * BAR + 960, bar: 2 },
+      { midi: 60, start: 2 * BAR + 1920, bar: 2 },
+      { midi: 62, start: 3 * BAR, bar: 3 },
+      { midi: 65, start: 3 * BAR + 480, bar: 3 },
+    ];
+    expect(ids(sheet, notes)).toEqual(["g", "e", "c", "d", "f"]);
+  });
+
+  it("pairs a repeated passage with its first time, and the bar after it with what follows", () => {
+    // Playback plays bar 1 twice (a repeat sign), then bar 2
+    const notes = [note("a1", 60, 0), note("a2", 60, 1920), note("b", 67, 3840)];
+    const sheet = [
+      { midi: 60, start: 0, bar: 0 },
+      { midi: 67, start: BAR, bar: 1 },
+    ];
+    expect(ids(sheet, notes)).toEqual(["a1", "b"]);
+  });
+
+  it("works it out once, and again when the notes change (a finger edit)", () => {
+    const sheet = [{ midi: 60, start: 0, bar: 0 }];
+    const before = [note("a", 60, 0)];
+    expect(docNoteFor(sheet[0], sheet, before, PPQ)?.finger).toBeNull();
+    const after = [{ ...before[0], finger: 3 as const }];
+    expect(docNoteFor(sheet[0], sheet, after, PPQ)?.finger).toBe(3);
   });
 });
 

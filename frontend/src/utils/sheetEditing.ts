@@ -105,27 +105,146 @@ export function barsInLoop(
   });
 }
 
+/** A notehead's note: its pitch, when it starts (alphaTab ticks) and its bar */
+export interface SheetNoteRef {
+  midi: number;
+  start: number;
+  bar?: number;
+}
+
+const noteKey = (midi: number, start: number) => `${midi}@${start}`;
+
 /**
- * The playback note a notehead stands for: same pitch, nearest start, within a
- * 32nd note. Notes repeated by repeat signs are matched by their first time.
+ * Pairs every note on the sheet with the playback note behind it.
+ *
+ * The sheet (alphaTab) and playback (the MIDI made from the same MusicXML)
+ * usually agree on when each note starts. They can disagree on irregular
+ * files, such as a scanned PDF read with empty or incomplete bars: alphaTab
+ * still counts an empty bar as a full one, the MIDI may skip it, and every
+ * later note is off by that much. So this matches bar by bar: each bar's
+ * notes are moved by the time shift that pairs most of them with playback
+ * notes of the same pitch, never going back before the previous bar's notes.
+ * A well-formed file keeps a shift of 0, which is a plain time match. Notes
+ * repeated by repeat signs are matched by their first time.
  */
-export function findDocNote(
+export function matchSheetNotes(
+  sheet: SheetNoteRef[],
   notes: NoteEvent[],
-  midi: number,
-  atStart: number,
+  ppq: number
+): Map<string, NoteEvent> {
+  const toDoc = (start: number) => (start * ppq) / AT_PPQ;
+  const tolerance = ppq / 8;
+  const byPitch = new Map<number, NoteEvent[]>();
+  for (const n of notes) {
+    const list = byPitch.get(n.midi);
+    if (list) list.push(n);
+    else byPitch.set(n.midi, [n]);
+  }
+  for (const list of byPitch.values()) list.sort((a, b) => a.startTick - b.startTick);
+
+  // Each distinct note once (a tie's notes share the first one's start), by bar
+  const bars = new Map<number, SheetNoteRef[]>();
+  const seen = new Set<string>();
+  for (const r of sheet) {
+    const key = noteKey(r.midi, r.start);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const bar = r.bar ?? Math.floor(r.start / (4 * AT_PPQ));
+    const list = bars.get(bar);
+    if (list) list.push(r);
+    else bars.set(bar, [r]);
+  }
+
+  /** First index in `list` whose start is after `tick` */
+  const after = (list: NoteEvent[], tick: number) => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].startTick > tick) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  /** The playback note for `r` moved by `shift`, after `cursor`: same pitch, nearest */
+  const find = (r: SheetNoteRef, shift: number, cursor: number) => {
+    const list = byPitch.get(r.midi);
+    if (!list) return null;
+    const target = toDoc(r.start) + shift;
+    let best: NoteEvent | null = null;
+    let bestD = Infinity;
+    for (let i = after(list, Math.max(cursor, target - tolerance - 1)); i < list.length; i++) {
+      const n = list[i];
+      const d = Math.abs(n.startTick - target);
+      if (n.startTick > target + tolerance) break;
+      if (n.startTick > cursor && d <= tolerance && d < bestD) {
+        best = n;
+        bestD = d;
+      }
+    }
+    return best;
+  };
+
+  const out = new Map<string, NoteEvent>();
+  let cursor = -Infinity; // the latest playback note matched so far
+  let prevShift = 0;
+  for (const index of [...bars.keys()].sort((a, b) => a - b)) {
+    const refs = bars.get(index)!;
+    // Shifts worth trying: the last bar's, and those that line one of this
+    // bar's notes up with one of the next few playback notes of its pitch
+    const shifts = new Set<number>([prevShift]);
+    for (const r of refs) {
+      const list = byPitch.get(r.midi);
+      if (!list) continue;
+      const from = after(list, cursor);
+      for (let i = from; i < Math.min(from + 4, list.length); i++)
+        shifts.add(list[i].startTick - toDoc(r.start));
+    }
+    // Most notes paired wins; on a tie, keep the last bar's shift, else the
+    // earliest (a repeated passage pairs with its first time)
+    const preferred = (a: number, b: number) =>
+      a === prevShift ? b !== prevShift : b !== prevShift && a < b;
+    let bestShift = prevShift;
+    let bestScore = 0;
+    for (const shift of shifts) {
+      let score = 0;
+      for (const r of refs) if (find(r, shift, cursor)) score++;
+      if (score > bestScore || (score > 0 && score === bestScore && preferred(shift, bestShift))) {
+        bestScore = score;
+        bestShift = shift;
+      }
+    }
+    if (!bestScore) continue; // nothing in this bar plays: leave it unmatched
+    let latest = cursor;
+    for (const r of refs) {
+      const n = find(r, bestShift, cursor);
+      if (!n) continue;
+      out.set(noteKey(r.midi, r.start), n);
+      latest = Math.max(latest, n.startTick);
+    }
+    cursor = latest;
+    prevShift = bestShift;
+  }
+  return out;
+}
+
+/** Matches are worked out once per layout and document notes */
+const matchCache = new WeakMap<
+  SheetNoteRef[],
+  { notes: NoteEvent[]; ppq: number; map: Map<string, NoteEvent> }
+>();
+
+/** The playback note behind a notehead on the sheet (see matchSheetNotes). */
+export function docNoteFor(
+  ref: SheetNoteRef,
+  sheet: SheetNoteRef[],
+  notes: NoteEvent[],
   ppq: number
 ): NoteEvent | null {
-  const target = (atStart * ppq) / AT_PPQ;
-  const tolerance = ppq / 8;
-  let best: NoteEvent | null = null;
-  let bestD = Infinity;
-  for (const n of notes) {
-    if (n.midi !== midi) continue;
-    const d = Math.abs(n.startTick - target);
-    if (d <= tolerance && d < bestD) {
-      bestD = d;
-      best = n;
-    }
+  let cached = matchCache.get(sheet);
+  if (!cached || cached.notes !== notes || cached.ppq !== ppq) {
+    cached = { notes, ppq, map: matchSheetNotes(sheet, notes, ppq) };
+    matchCache.set(sheet, cached);
   }
-  return best;
+  return cached.map.get(noteKey(ref.midi, ref.start)) ?? null;
 }

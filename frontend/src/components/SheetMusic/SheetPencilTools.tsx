@@ -5,7 +5,7 @@ import { findHoveredNote, previewLabel, type SheetNoteBox } from "../../utils/sh
 import {
   barsInLoop,
   findBarAt,
-  findDocNote,
+  docNoteFor,
   loopForBars,
   type SheetBarBox,
 } from "../../utils/sheetEditing";
@@ -91,7 +91,7 @@ export function SheetPencilTools({
       const current = useAppStore.getState().document;
       if (!host || !current) return null;
       const box = findHoveredNote(live.current.boxes, clientX - host.left, clientY - host.top);
-      const note = box ? findDocNote(current.notes, box.midi, box.start, current.ppq) : null;
+      const note = box ? docNoteFor(box, live.current.boxes, current.notes, current.ppq) : null;
       return box && note ? { box, note } : null;
     };
     const openPicker = (box: SheetNoteBox, noteId: string) => {

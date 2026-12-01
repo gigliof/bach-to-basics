@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from "react";
 import bus from "../../engine/EventBus";
 import { COLOR_PRESET_VALUES, useAppStore } from "../../store/useAppStore";
 import { findHoveredNote, previewLabel, type SheetNoteBox } from "../../utils/sheetNoteLabels";
-import { findDocNote } from "../../utils/sheetEditing";
+import { docNoteFor } from "../../utils/sheetEditing";
 
 /**
  * Hovering a note on the sheet with the Apple Pencil (or a mouse) shows its
@@ -57,7 +57,7 @@ export function SheetHoverPreview({
   }, [boxes, surfaceRef, hostRef]);
 
   if (!hovered) return null;
-  const finger = doc ? findDocNote(doc.notes, hovered.midi, hovered.start, doc.ppq)?.finger : null;
+  const finger = doc ? docNoteFor(hovered, boxes, doc.notes, doc.ppq)?.finger : null;
   const colors =
     settings.colorTheme === "custom"
       ? settings.customColors
