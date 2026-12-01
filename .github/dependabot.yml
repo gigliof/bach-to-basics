@@ -25,6 +25,11 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+    ignore:
+      # typescript-eslint doesn't support TypeScript 7 yet, so lint fails on it.
+      # Remove this once it does (typescript-eslint/typescript-eslint#10940).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
