@@ -11,6 +11,7 @@ import type {
 } from "../../store/useAppStore";
 import type { SustainRange } from "@bach-to-basics/shared";
 import { lighten, hexToNum } from "../../utils/colorUtils";
+import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MIDI_MIN = 21;
@@ -382,6 +383,8 @@ export interface FallingNotesOptions {
   noteFilter: NoteFilter;
   colorTheme: ColorTheme;
   customColors?: CustomColors;
+  /** Colour bars by pitch with this palette instead of by hand (null: off) */
+  pitchPalette?: PitchPalette | null;
   showGrid?: boolean;
   showMeasureNums?: boolean;
   measureStarts?: number[];
@@ -714,12 +717,9 @@ export class FallingNotesRenderer {
     const timeUntilHit = note.startSeconds - currentSeconds;
     const startY = height - 4 - barHeight - timeUntilHit * pxPerSec;
 
-    const base = noteColor(
-      note,
-      this.opts.showHandColors,
-      this.opts.colorTheme,
-      this.opts.customColors
-    );
+    const base = this.opts.pitchPalette
+      ? pitchColorNum(note.midi, this.opts.pitchPalette === "dark")
+      : noteColor(note, this.opts.showHandColors, this.opts.colorTheme, this.opts.customColors);
     bar.configure(
       note,
       x,
@@ -1004,6 +1004,7 @@ export class FallingNotesRenderer {
     const needsReset =
       ("colorTheme" in opts && opts.colorTheme !== this.opts.colorTheme) ||
       ("customColors" in opts && opts.customColors !== this.opts.customColors) ||
+      ("pitchPalette" in opts && opts.pitchPalette !== this.opts.pitchPalette) ||
       ("noteFilter" in opts && opts.noteFilter !== this.opts.noteFilter) ||
       ("showHandColors" in opts && opts.showHandColors !== this.opts.showHandColors) ||
       ("useFlats" in opts && opts.useFlats !== this.opts.useFlats) ||

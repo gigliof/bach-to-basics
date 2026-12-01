@@ -31,6 +31,7 @@ import {
   type BestScore,
 } from "../utils/bestScores";
 import { heicToJpeg, isHeic } from "../utils/fileKinds";
+import type { PitchColorMode } from "../utils/pitchColors";
 export { computeMeasureSeconds, keySignatureToLabel } from "@bach-to-basics/shared";
 export type { InstrumentId } from "../engine/AudioEngine";
 export { INSTRUMENT_LABELS } from "../engine/AudioEngine";
@@ -114,6 +115,8 @@ export interface AppSettings {
   fallingNotesLabelMode: NoteLabelMode;
   /** Note names on the sheet music noteheads */
   sheetNoteLabelMode: NoteLabelMode;
+  /** Colour notes by pitch: off, on the sheet, or also falling notes and keys */
+  pitchColors: PitchColorMode;
   /** Chord names above the staff, detected where 3+ notes are struck together */
   sheetChordNames: boolean;
   pianoTheme: "white" | "ivory";
@@ -311,6 +314,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   noteLabelMode: "c_only",
   fallingNotesLabelMode: "all",
   sheetNoteLabelMode: "none",
+  pitchColors: "off",
   sheetChordNames: false,
   pianoTheme: "white",
   showGrid: false,

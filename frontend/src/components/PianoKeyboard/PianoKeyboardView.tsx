@@ -6,6 +6,7 @@ import { syncEngine } from "../../engine/SyncEngine";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { keyboardHeightFor } from "../../utils/keyboardSize";
 import { computeFingerCues, cueSignature } from "../../utils/fingerCues";
+import { pitchPaletteFor } from "../../utils/pitchColors";
 
 export function PianoKeyboardView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -66,6 +67,7 @@ export function PianoKeyboardView() {
       showHandColors: settings.showHandColors,
       useFlats: settings.useFlats,
       customColors: themeColors,
+      pitchPalette: pitchPaletteFor(settings),
       onKeyPress: (midi) => {
         // playMidi loads audio if needed, plays sound, and emits input:note:on
         syncEngine.playMidi(midi, 90);
@@ -147,6 +149,7 @@ export function PianoKeyboardView() {
     updateCues();
   }, [doc, settings.transposeSemitones, settings.activeHands, settings.showFingering, updateCues]);
 
+  const pitchPalette = pitchPaletteFor(settings);
   useEffect(() => {
     kbRef.current?.setOptions({
       noteLabelMode: settings.noteLabelMode,
@@ -158,8 +161,10 @@ export function PianoKeyboardView() {
         settings.colorTheme === "custom"
           ? settings.customColors
           : COLOR_PRESET_VALUES[settings.colorTheme],
+      pitchPalette,
     });
   }, [
+    pitchPalette,
     settings.noteLabelMode,
     settings.pianoTheme,
     settings.showFingering,

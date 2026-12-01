@@ -4,6 +4,7 @@ import { FallingNotesRenderer } from "./FallingNotesRenderer";
 import { useAppStore } from "../../store/useAppStore";
 import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
+import { pitchPaletteFor } from "../../utils/pitchColors";
 
 export function FallingNotesView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -44,6 +45,7 @@ export function FallingNotesView() {
       noteFilter: settings.noteFilter,
       colorTheme: settings.colorTheme,
       customColors: settings.customColors,
+      pitchPalette: pitchPaletteFor(settings),
       showGrid: settings.showGrid,
       showMeasureNums: settings.showMeasureNums,
       measureStarts,
@@ -98,6 +100,7 @@ export function FallingNotesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const pitchPalette = pitchPaletteFor(settings);
   // Push setting changes into the renderer without remounting
   useEffect(() => {
     rendererRef.current?.setOptions({
@@ -109,6 +112,7 @@ export function FallingNotesView() {
       noteFilter: settings.noteFilter,
       colorTheme: settings.colorTheme,
       customColors: settings.customColors,
+      pitchPalette,
       showGrid: settings.showGrid,
       showMeasureNums: settings.showMeasureNums,
       measureStarts,
@@ -133,6 +137,7 @@ export function FallingNotesView() {
     settings.noteFilter,
     settings.colorTheme,
     settings.customColors,
+    pitchPalette,
     settings.showGrid,
     settings.showMeasureNums,
     settings.impactStyle,

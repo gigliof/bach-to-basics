@@ -16,6 +16,16 @@ import {
   type ChordLayout,
   type SheetNoteBox,
 } from "../../utils/sheetNoteLabels";
+import type * as AlphaTab from "@coderline/alphatab";
+import { pitchColorsOnSheet, type SheetSurface } from "../../utils/pitchColors";
+import { applySheetPitchColors } from "../../utils/sheetPitchColors";
+import type { AppSettings } from "../../store/useAppStore";
+
+/** How the notes should be coloured on the sheet, or null for black */
+function sheetSurfaceFor(s: AppSettings): SheetSurface | null {
+  if (!pitchColorsOnSheet(s.pitchColors)) return null;
+  return s.theme === "dark" && !s.sheetMusicWhiteBackground ? "dark-inverted" : "light";
+}
 
 // T3-1: Defense-in-depth: strip potential XSS vectors from MusicXML before
 // passing to AlphaTab.  AlphaTab likely renders SVG programmatically (safe),
@@ -58,6 +68,9 @@ export function SheetMusicView() {
   const surfaceRef = useRef<HTMLDivElement>(null); // wrapper: score + overlays
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const apiRef = useRef<any>(null);
+  const alphaTabRef = useRef<typeof AlphaTab | null>(null);
+  // The pitch-colour surface the current score was coloured for
+  const pitchSurfaceRef = useRef<SheetSurface | null>(null);
   const playerReady = useRef(false); // true once soundFont is loaded
   const scoreLoaded = useRef(false); // true once score SVG is rendered
   const lastScrollTop = useRef(-1);
@@ -80,8 +93,10 @@ export function SheetMusicView() {
     let cleanupBus: (() => void) | null = null;
     let cleanupFit: (() => void) | null = null;
 
-    import("@coderline/alphatab").then(({ AlphaTabApi }) => {
+    import("@coderline/alphatab").then((alphaTab) => {
       if (!containerRef.current) return;
+      const { AlphaTabApi } = alphaTab;
+      alphaTabRef.current = alphaTab;
 
       // In the "all" view the sheet sits in a full-width band at the top and
       // renders as a single horizontal strip (layoutMode 1) that scrolls
@@ -172,6 +187,14 @@ export function SheetMusicView() {
       try {
         api.scoreLoaded.on((score) => {
           scoreLoaded.current = true;
+          // Pitch colours go on the model before alphaTab draws it
+          try {
+            const surface = sheetSurfaceFor(useAppStore.getState().settings);
+            applySheetPitchColors(alphaTab, score, surface);
+            pitchSurfaceRef.current = surface;
+          } catch {
+            /* colours are optional; never block the score */
+          }
           // alphaTab renders only the first part by default, so a score that
           // stores parts separately (e.g. voice + piano, or one part per hand)
           // would show just one of them. Render every part. scoreLoaded fires
@@ -409,6 +432,23 @@ export function SheetMusicView() {
   const invertSheet = isDark && !settings.sheetMusicWhiteBackground;
   // The "all" view renders the sheet as a horizontal strip (see init effect).
   const horizontalSheet = settings.layoutMode === "all";
+
+  // Recolour the notes when pitch colours are switched, or the theme changes
+  // the paper (the dark theme draws the score inverted, so colours flip too)
+  const pitchSurface = sheetSurfaceFor(settings);
+  useEffect(() => {
+    const api = apiRef.current;
+    const at = alphaTabRef.current;
+    if (!api?.score || !at || !scoreLoaded.current) return;
+    if (pitchSurfaceRef.current === pitchSurface) return;
+    try {
+      applySheetPitchColors(at, api.score, pitchSurface);
+      pitchSurfaceRef.current = pitchSurface;
+      api.render();
+    } catch {
+      /* ignore */
+    }
+  }, [pitchSurface]);
 
   // ── stretchForce ──────────────────────────────────────────────────────────
   // Near-natural note spacing (0.1) for a printed-score look in both page mode

@@ -11,6 +11,7 @@ import { COLOR_PRESET_VALUES, INSTRUMENT_LABELS } from "../../store/useAppStore"
 import { useState, createContext, useContext } from "react";
 import { countFingerEdits } from "../../utils/fingerEdits";
 import { clearAllData } from "../../store/persistence";
+import { pitchColor, type PitchColorMode } from "../../utils/pitchColors";
 
 /** Provides the Row's label to child Toggle buttons for aria-label. */
 const RowLabelContext = createContext<string>("");
@@ -30,6 +31,17 @@ const COLOR_THEME_LABELS: Record<ColorTheme, string> = {
   cascade: "Cascade",
   custom: "Custom",
 };
+
+const PITCH_COLOR_OPTIONS: { value: PitchColorMode; label: string; title: string }[] = [
+  { value: "off", label: "Off", title: "Black notes; falling notes keep the hand colours" },
+  { value: "sheet", label: "Sheet", title: "Colour the noteheads on the sheet music" },
+  {
+    value: "all",
+    label: "Everywhere",
+    title: "Colour the sheet, the falling notes and the pressed keys by pitch",
+  },
+];
+const PITCH_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 const NOTE_LABEL_OPTIONS: { value: NoteLabelMode; label: string; title: string }[] = [
   { value: "none", label: "None", title: "No note name labels" },
@@ -1175,6 +1187,47 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             <SubHeader>Sheet music</SubHeader>
 
             <Row
+              label="Colour by pitch"
+              sublabel="each note name its own colour, as in MuseScore"
+              title="Colour every note by its pitch (C red, D orange, E yellow, F lime, G teal, A indigo, B pink). Sheet colours the noteheads; Everywhere also colours the falling notes and the pressed keys, in place of the hand colours."
+              stacked
+            >
+              <BtnGroup
+                aria-label="Colour notes by pitch"
+                options={PITCH_COLOR_OPTIONS}
+                value={settings.pitchColors}
+                onChange={(v) => updateSettings({ pitchColors: v })}
+                fullWidth
+              />
+              {settings.pitchColors !== "off" && (
+                <div
+                  aria-hidden
+                  style={{ display: "flex", gap: 3, marginTop: 6, justifyContent: "space-between" }}
+                >
+                  {PITCH_NAMES.map((name, pc) => (
+                    <span
+                      key={name}
+                      title={name}
+                      style={{
+                        flex: 1,
+                        height: 14,
+                        borderRadius: 4,
+                        background: pitchColor(60 + pc, settings.theme === "dark"),
+                        fontSize: 9,
+                        lineHeight: "14px",
+                        textAlign: "center",
+                        fontWeight: 700,
+                        color: settings.theme === "dark" ? "#141428" : "#fff",
+                      }}
+                    >
+                      {name.length === 1 ? name : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Row>
+
+            <Row
               label="Note names"
               title="Show each note's name on the sheet music noteheads (Sheet and All views). Half and whole notes keep an open ring so rhythm stays readable."
               sublabel="on the noteheads"
@@ -1543,6 +1596,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             <SubHeader>Practice</SubHeader>
 
             <Row
+              label="Pedal from the file"
+              sublabel="notes ring on while the pedal is down"
+              title="When the file has sustain pedal (CC64), playback holds the sound of notes let go while the pedal is down, until it comes up. The keys and falling notes still show when each note ends."
+            >
+              <Toggle
+                active={settings.playFilePedal}
+                onClick={() => updateSettings({ playFilePedal: !settings.playFilePedal })}
+              />
+            </Row>
+
+            <Row
               label="Wait hand"
               sublabel="which hand triggers wait mode pauses"
               title="When Wait mode is active, choose which hand's notes cause playback to pause until you play them"
@@ -1594,17 +1658,6 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               <Toggle
                 active={settings.showLiveAccuracy}
                 onClick={() => updateSettings({ showLiveAccuracy: !settings.showLiveAccuracy })}
-              />
-            </Row>
-
-            <Row
-              label="Pedal from the file"
-              sublabel="notes ring on while the pedal is down"
-              title="When the file has sustain pedal (CC64), playback holds the sound of notes let go while the pedal is down, until it comes up. The keys and falling notes still show when each note ends."
-            >
-              <Toggle
-                active={settings.playFilePedal}
-                onClick={() => updateSettings({ playFilePedal: !settings.playFilePedal })}
               />
             </Row>
 

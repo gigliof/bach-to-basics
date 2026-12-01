@@ -6,6 +6,7 @@ import { lighten, hexToNum } from "../../utils/colorUtils";
 import { renderOnDemand } from "../../utils/renderOnDemand";
 import { textColorOn } from "../../utils/sheetNoteLabels";
 import type { FingerCue } from "../../utils/fingerCues";
+import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MIDI_MIN = 21; // A0
@@ -114,6 +115,8 @@ export interface PianoKeyboardOptions {
   showHandColors: boolean;
   useFlats: boolean;
   customColors?: CustomColors;
+  /** Light pressed keys by pitch with this palette instead of by hand (null: off) */
+  pitchPalette?: PitchPalette | null;
   onKeyPress?: (midi: number) => void;
   onKeyRelease?: (midi: number) => void;
 }
@@ -451,7 +454,9 @@ export class PianoKeyboard {
     let color: number | null = null;
     if (active) {
       const cc = this.opts.customColors;
-      if (this.opts.showHandColors && state.hand) {
+      if (this.opts.pitchPalette) {
+        color = pitchColorNum(midi, this.opts.pitchPalette === "dark");
+      } else if (this.opts.showHandColors && state.hand) {
         color =
           state.hand === "left"
             ? cc
@@ -627,7 +632,7 @@ export class PianoKeyboard {
       label.visible = text.length > 0;
     }
     // Redraw any currently-active keys so color changes take effect immediately
-    if ("customColors" in opts || "showHandColors" in opts) {
+    if ("customColors" in opts || "showHandColors" in opts || "pitchPalette" in opts) {
       for (const [midi, state] of this.keyStates) {
         if (state.playbackActive || state.inputActive) this.redrawKey(midi);
       }
