@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
-import { keySignatureToLabel } from "@bach-to-basics/shared";
 import type { TempoEvent } from "@bach-to-basics/shared";
 import { SheetNoteLabels } from "./SheetNoteLabels";
 import { SheetChordLabels } from "./SheetChordLabels";
@@ -536,20 +535,6 @@ export function SheetMusicView() {
           notation={keepWhite ? "#111111" : "var(--color-text)"}
           dockBelow={horizontalSheet}
         />
-
-        {settings.showKeySignature && doc?.keySignature && settings.layoutMode !== "all" && (
-          <div
-            className="absolute top-2 right-4 z-10 pointer-events-none text-xs px-2 py-0.5 rounded"
-            style={{
-              background: keepWhite ? "#f5f7fb" : "var(--color-surface-2)",
-              border: `1px solid ${keepWhite ? "#dde1ea" : "var(--color-border)"}`,
-              color: keepWhite ? "#64748b" : "var(--color-text-muted)",
-              letterSpacing: "0.03em",
-            }}
-          >
-            {keySignatureToLabel(doc.keySignature)}
-          </div>
-        )}
       </div>
     </div>
   );

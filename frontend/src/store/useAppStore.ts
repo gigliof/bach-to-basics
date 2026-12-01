@@ -116,7 +116,6 @@ export interface AppSettings {
   pianoTheme: "white" | "ivory";
   showGrid: boolean;
   showMeasureNums: boolean;
-  showKeySignature: boolean;
   transposeSemitones: number; // -6..+6
   speedTrainer: SpeedTrainerSettings;
   countInBars: 0 | 1 | 2;
@@ -301,7 +300,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pianoTheme: "white",
   showGrid: false,
   showMeasureNums: true,
-  showKeySignature: true,
   transposeSemitones: 0,
   speedTrainer: { enabled: false, startPct: 60, endPct: 100, stepPct: 5, currentPct: 60 },
   countInBars: 0,
