@@ -591,10 +591,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           width: 360,
           zIndex: 1000,
           transform: open ? "translateX(0)" : "translateX(100%)",
-          transition: "transform 0.2s ease",
+          transition: "transform 0.2s ease, box-shadow 0.2s ease",
           background: "var(--color-surface)",
           borderLeft: "1px solid var(--color-border)",
-          boxShadow: "-6px 0 24px rgba(0,0,0,0.14)",
+          // Closed, the panel waits just off the right edge: its shadow would
+          // darken the edge of every view, so it only casts one while open
+          boxShadow: open ? "-6px 0 24px rgba(0,0,0,0.14)" : "none",
           display: "flex",
           flexDirection: "column",
         }}

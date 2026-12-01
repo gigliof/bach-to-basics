@@ -467,7 +467,11 @@ export class FallingNotesRenderer {
       canvas,
       width: this.opts.width,
       height: this.opts.height,
-      backgroundColor: 0x050509,
+      // Fully transparent: the pane's CSS background shows through. The clear
+      // colour must stay black. WebGL treats it as premultiplied, so any other
+      // colour at alpha 0 gets ADDED to the page behind (a 0x050509 here made
+      // the falling-notes area visibly lighter than the sheet, more so on iPad).
+      backgroundColor: 0x000000,
       backgroundAlpha: 0,
       antialias: true,
       resolution: window.devicePixelRatio || 1,

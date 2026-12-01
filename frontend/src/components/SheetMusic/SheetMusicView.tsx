@@ -93,6 +93,24 @@ export function SheetMusicView() {
     let cleanupBus: (() => void) | null = null;
     let cleanupFit: (() => void) | null = null;
 
+    // alphaTab creates its beat cursor as a 3 x 1 px sliver in the sheet's
+    // top-left corner and only moves it once its player is ready, so until
+    // then a small purple dash sat under the logo. Hide both cursors while the
+    // beat cursor still has that initial size (scale 0.01).
+    const host = containerRef.current;
+    host.setAttribute("data-cursor-unplaced", "");
+    const cursorWatch = new MutationObserver(() => {
+      const beat = host.querySelector<HTMLElement>(".at-cursor-beat");
+      const unplaced = !beat || /scale\(0\.01, 0\.01\)/.test(beat.style.transform);
+      host.toggleAttribute("data-cursor-unplaced", unplaced);
+    });
+    cursorWatch.observe(host, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+
     import("@coderline/alphatab").then((alphaTab) => {
       if (!containerRef.current) return;
       const { AlphaTabApi } = alphaTab;
@@ -324,6 +342,7 @@ export function SheetMusicView() {
     });
 
     return () => {
+      cursorWatch.disconnect();
       cleanupBus?.();
       cleanupFit?.();
       if (rafScrollId.current !== null) {

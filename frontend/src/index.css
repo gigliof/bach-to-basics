@@ -304,6 +304,12 @@ input[type="range"]::-moz-range-progress {
   border-radius: 2px;
 }
 
+/* Not yet placed on a beat: alphaTab parks the cursors in the corner */
+[data-cursor-unplaced] .at-cursor-beat,
+[data-cursor-unplaced] .at-cursor-bar {
+  visibility: hidden;
+}
+
 /* Selection overlay */
 .at-selection div {
   background: rgba(147, 51, 234, 0.2);
