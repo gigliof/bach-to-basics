@@ -8,7 +8,14 @@
  * eraser.
  */
 import { getStroke } from "perfect-freehand";
-import type { InkColor, InkStroke, InkTool } from "@bach-to-basics/shared";
+import type {
+  InkColor,
+  InkMark,
+  InkStamp,
+  InkStampKind,
+  InkStroke,
+  InkTool,
+} from "@bach-to-basics/shared";
 import type { SheetBarBox } from "./sheetEditing";
 
 /** A point in host pixels, with the pen's pressure (0-1) */
@@ -31,9 +38,9 @@ const COLOR_HEX: Record<Exclude<InkColor, "ink">, { pen: string; highlighter: st
 };
 
 /** CSS colour of a stroke. "ink" is the score's own notation colour. */
-export function inkCss(color: InkColor, tool: InkTool, notation: string): string {
+export function inkCss(color: InkColor, tool: InkTool | "stamp", notation: string): string {
   if (color === "ink") return notation;
-  return COLOR_HEX[color][tool];
+  return COLOR_HEX[color][tool === "highlighter" ? "highlighter" : "pen"];
 }
 
 /** The bar a stroke starting at (x, y) belongs to: the one under it, else the nearest. */
@@ -153,4 +160,151 @@ function distToSegment(px: number, py: number, a: InkPoint, b: InkPoint): number
   const len2 = dx * dx + dy * dy;
   const t = len2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2)) : 0;
   return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+}
+
+// ── Stamps ───────────────────────────────────────────────────────────────────
+
+/** Stamp sizes as multiples of the score's own music font size */
+export const STAMP_SIZES = [0.75, 1, 1.35] as const;
+export const STAMP_COLORS: InkColor[] = PEN_COLORS;
+
+export interface StampDef {
+  /** SMuFL code point in Bravura, the music font alphaTab already loads */
+  char: string;
+  label: string;
+  /** Glyph bounds in ems [x0, y0, x1, y1], y pointing up from the baseline */
+  box: [number, number, number, number];
+}
+
+/** The stamps, in the order the picker shows them */
+export const STAMPS: Record<InkStampKind, StampDef> = {
+  pp: { char: "\uE52B", label: "pianissimo", box: [-0.082, -0.142, 0.728, 0.274] },
+  p: { char: "\uE520", label: "piano", box: [-0.089, -0.142, 0.366, 0.274] },
+  mp: { char: "\uE52C", label: "mezzo-piano", box: [-0.02, -0.142, 0.825, 0.274] },
+  mf: { char: "\uE52D", label: "mezzo-forte", box: [-0.02, -0.165, 0.818, 0.431] },
+  f: { char: "\uE522", label: "forte", box: [-0.141, -0.152, 0.364, 0.444] },
+  ff: { char: "\uE52F", label: "fortissimo", box: [-0.135, -0.152, 0.61, 0.444] },
+  sfz: { char: "\uE539", label: "sforzando", box: [0, -0.152, 0.733, 0.444] },
+  fp: { char: "\uE534", label: "forte-piano", box: [-0.141, -0.152, 0.619, 0.444] },
+  cresc: { char: "\uE53E", label: "crescendo", box: [0.004, 0.093, 0.736, 0.356] },
+  dim: { char: "\uE53F", label: "diminuendo", box: [0.004, 0.093, 0.736, 0.356] },
+  accent: { char: "\uE4A0", label: "accent", box: [0, 0.001, 0.339, 0.245] },
+  staccato: { char: "\uE4A2", label: "staccato", box: [0, 0, 0.084, 0.084] },
+  tenuto: { char: "\uE4A4", label: "tenuto", box: [-0.001, 0, 0.338, 0.048] },
+  marcato: { char: "\uE4AC", label: "marcato", box: [-0.001, -0.001, 0.235, 0.253] },
+  fermata: { char: "\uE4C0", label: "fermata", box: [0.003, -0.003, 0.605, 0.329] },
+  breath: { char: "\uE4CE", label: "breath mark", box: [0.001, 0.002, 0.152, 0.251] },
+  caesura: { char: "\uE4D1", label: "caesura", box: [0, -0.001, 0.384, 0.532] },
+  ped: { char: "\uE650", label: "pedal down", box: [0, -0.008, 1.019, 0.555] },
+  pedUp: { char: "\uE655", label: "pedal up", box: [0, 0, 0.45, 0.45] },
+  finger1: { char: "\uE881", label: "finger 1", box: [0.01, 0, 0.256, 0.372] },
+  finger2: { char: "\uE882", label: "finger 2", box: [0.01, -0.006, 0.329, 0.375] },
+  finger3: { char: "\uE883", label: "finger 3", box: [0.01, -0.008, 0.306, 0.375] },
+  finger4: { char: "\uE884", label: "finger 4", box: [0.01, 0, 0.313, 0.372] },
+  finger5: { char: "\uE885", label: "finger 5", box: [0.01, -0.008, 0.327, 0.373] },
+};
+
+export const STAMP_GROUPS: { name: string; stamps: InkStampKind[] }[] = [
+  { name: "Dynamics", stamps: ["pp", "p", "mp", "mf", "f", "ff", "sfz", "fp", "cresc", "dim"] },
+  {
+    name: "Articulation",
+    stamps: ["accent", "staccato", "tenuto", "marcato", "fermata", "breath", "caesura"],
+  },
+  { name: "Pedal", stamps: ["ped", "pedUp"] },
+  { name: "Fingers", stamps: ["finger1", "finger2", "finger3", "finger4", "finger5"] },
+];
+
+export const isStampKind = (v: unknown): v is InkStampKind =>
+  typeof v === "string" && Object.prototype.hasOwnProperty.call(STAMPS, v);
+
+export const isStamp = (m: InkMark): m is InkStamp => m.tool === "stamp";
+
+/** A stamp centred on (x, y), in host pixels -> anchored to `bar`. */
+export function toStamp(
+  x: number,
+  y: number,
+  bar: SheetBarBox,
+  opts: { id: string; stamp: InkStampKind; color: InkColor; fontPx: number }
+): InkStamp {
+  return {
+    id: opts.id,
+    tool: "stamp",
+    stamp: opts.stamp,
+    color: opts.color,
+    bar: bar.index,
+    x: round((x - bar.x) / bar.w),
+    y: round((y - bar.y) / bar.h),
+    size: round(opts.fontPx / bar.h),
+  };
+}
+
+/** A stamp laid out on the current bars, in pixels; null if its bar isn't shown. */
+export interface PlacedStamp {
+  stamp: InkStamp;
+  /** Centre */
+  x: number;
+  y: number;
+  fontPx: number;
+  /** Where the glyph's text origin goes so that it is centred on (x, y) */
+  originX: number;
+  originY: number;
+  /** The glyph's box */
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function placeStamp(
+  stamp: InkStamp,
+  barsByIndex: Map<number, SheetBarBox>
+): PlacedStamp | null {
+  const bar = barsByIndex.get(stamp.bar);
+  const def = STAMPS[stamp.stamp];
+  if (!bar || !def) return null;
+  const x = bar.x + stamp.x * bar.w;
+  const y = bar.y + stamp.y * bar.h;
+  const fontPx = stamp.size * bar.h;
+  const [x0, y0, x1, y1] = def.box;
+  const halfW = ((x1 - x0) / 2) * fontPx;
+  const halfH = ((y1 - y0) / 2) * fontPx;
+  return {
+    stamp,
+    x,
+    y,
+    fontPx,
+    originX: x - ((x0 + x1) / 2) * fontPx,
+    originY: y + ((y0 + y1) / 2) * fontPx,
+    left: x - halfW,
+    top: y - halfH,
+    right: x + halfW,
+    bottom: y + halfH,
+  };
+}
+
+/** Is (x, y) on the stamp, within `radius`? Tiny glyphs get a finger-sized target. */
+export function hitsStamp(placed: PlacedStamp, x: number, y: number, radius: number): boolean {
+  const minHalf = 8;
+  const halfW = Math.max((placed.right - placed.left) / 2, minHalf) + radius;
+  const halfH = Math.max((placed.bottom - placed.top) / 2, minHalf) + radius;
+  return Math.abs(x - placed.x) <= halfW && Math.abs(y - placed.y) <= halfH;
+}
+
+/** The stamp moved by (dx, dy) pixels, re-anchored to the bar its centre lands on. */
+export function moveStamp(
+  placed: PlacedStamp,
+  dx: number,
+  dy: number,
+  bars: SheetBarBox[]
+): InkStamp {
+  const x = placed.x + dx;
+  const y = placed.y + dy;
+  const bar = anchorBar(bars, x, y);
+  if (!bar) return placed.stamp;
+  return toStamp(x, y, bar, {
+    id: placed.stamp.id,
+    stamp: placed.stamp.stamp,
+    color: placed.stamp.color,
+    fontPx: placed.fontPx,
+  });
 }

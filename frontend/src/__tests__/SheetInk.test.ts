@@ -2,10 +2,17 @@ import { describe, it, expect, beforeEach } from "vitest";
 import type { InkStroke, MusicDocument } from "@bach-to-basics/shared";
 import {
   anchorBar,
+  hitsStamp,
   hitsStroke,
   indexBars,
+  isStampKind,
+  moveStamp,
+  placeStamp,
   placeStroke,
+  STAMP_GROUPS,
+  STAMPS,
   strokePath,
+  toStamp,
   toStroke,
   type InkPoint,
 } from "../utils/sheetInk";
@@ -139,5 +146,62 @@ describe("annotation undo / redo", () => {
     useAppStore.getState().undoInk();
     expect(useAppStore.getState().document?.id).toBe("b");
     expect(ids()).toEqual([]);
+  });
+});
+
+describe("sheet stamps", () => {
+  const bars = [bar(0, 0, 0), bar(1, 100, 0), bar(2, 0, 100)];
+
+  it("a stamp keeps its place and size in its bar when the score is laid out again", () => {
+    const st = toStamp(150, 40, bars[1], { id: "a", stamp: "mf", color: "ink", fontPx: 32 });
+    expect(st).toMatchObject({ tool: "stamp", bar: 1, x: 0.5, y: 0.5, size: 0.4 });
+    const same = placeStamp(st, indexBars(bars))!;
+    expect(same.x).toBeCloseTo(150);
+    expect(same.y).toBeCloseTo(40);
+    expect(same.fontPx).toBeCloseTo(32);
+    // The glyph's box is centred on the stamp
+    expect((same.left + same.right) / 2).toBeCloseTo(150);
+    expect((same.top + same.bottom) / 2).toBeCloseTo(40);
+    const half = placeStamp(st, indexBars([bar(1, 500, 200, 50, 40)]))!;
+    expect(half.x).toBeCloseTo(525);
+    expect(half.y).toBeCloseTo(220);
+    expect(half.fontPx).toBeCloseTo(16);
+    expect(placeStamp(st, indexBars([bar(0, 0, 0)]))).toBeNull();
+  });
+
+  it("hits a stamp on its glyph, and tiny ones get a finger-sized target", () => {
+    const idx = indexBars(bars);
+    const forte = placeStamp(
+      toStamp(50, 40, bars[0], { id: "f", stamp: "ff", color: "red", fontPx: 32 }),
+      idx
+    )!;
+    expect(hitsStamp(forte, 50, 40, 0)).toBe(true);
+    expect(hitsStamp(forte, 90, 40, 0)).toBe(false);
+    const dot = placeStamp(
+      toStamp(50, 40, bars[0], { id: "d", stamp: "staccato", color: "ink", fontPx: 32 }),
+      idx
+    )!;
+    expect(hitsStamp(dot, 56, 46, 0)).toBe(true);
+    expect(hitsStamp(dot, 70, 40, 0)).toBe(false);
+  });
+
+  it("dragging a stamp into another bar re-anchors it there", () => {
+    const placed = placeStamp(
+      toStamp(50, 40, bars[0], { id: "m", stamp: "p", color: "blue", fontPx: 32 }),
+      indexBars(bars)
+    )!;
+    const moved = moveStamp(placed, 80, 0, bars);
+    expect(moved).toMatchObject({ id: "m", stamp: "p", color: "blue", bar: 1 });
+    const again = placeStamp(moved, indexBars(bars))!;
+    expect(again.x).toBeCloseTo(130);
+    expect(again.fontPx).toBeCloseTo(32);
+  });
+
+  it("every stamp in the picker exists, once", () => {
+    const listed = STAMP_GROUPS.flatMap((g) => g.stamps);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect([...listed].sort()).toEqual(Object.keys(STAMPS).sort());
+    expect(isStampKind("mf")).toBe(true);
+    expect(isStampKind("toString")).toBe(false);
   });
 });

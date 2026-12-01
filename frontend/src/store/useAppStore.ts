@@ -7,7 +7,8 @@ import type {
   NoteEvent,
   Finger,
   InkColor,
-  InkStroke,
+  InkMark,
+  InkStampKind,
 } from "@bach-to-basics/shared";
 import type { InstrumentId } from "../engine/AudioEngine";
 import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks";
@@ -78,13 +79,13 @@ export interface SpeedTrainerSettings {
   currentPct: number; // current ramp position
 }
 
-export type InkToolChoice = "pen" | "highlighter" | "eraser";
+export type InkToolChoice = "pen" | "highlighter" | "stamp" | "eraser";
 
 /** Undo / redo of annotation changes, for the song that is open (not saved). */
 export interface InkHistory {
   docId: string | null;
-  past: InkStroke[][];
-  future: InkStroke[][];
+  past: InkMark[][];
+  future: InkMark[][];
 }
 
 const INK_HISTORY_LIMIT = 100;
@@ -158,6 +159,10 @@ export interface AppSettings {
   /** 0 = fine, 1 = medium, 2 = bold */
   penSize: number;
   highlighterSize: number;
+  /** The symbol the stamp tool places, its colour and size (0-2) */
+  stamp: InkStampKind;
+  stampColor: InkColor;
+  stampSize: number;
 }
 
 /** Test Mode: setup screen, a run in progress, or the results screen. */
@@ -224,7 +229,7 @@ export interface AppState {
   revertFingerEdits: () => void;
   setInkMode: (on: boolean) => void;
   /** Replace the song's annotations (one undoable step) */
-  setAnnotations: (next: InkStroke[]) => void;
+  setAnnotations: (next: InkMark[]) => void;
   undoInk: () => void;
   redoInk: () => void;
   exportMidi: () => void;
@@ -327,6 +332,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   highlighterColor: "yellow",
   penSize: 1,
   highlighterSize: 1,
+  stamp: "mf",
+  stampColor: "ink",
+  stampSize: 1,
 };
 
 /** Push every engine-relevant setting to the SyncEngine (startup and reset). */

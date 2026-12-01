@@ -77,6 +77,51 @@ export interface InkStroke {
   points: number[];
 }
 
+/** Ready-made music symbols that can be stamped on the score */
+export type InkStampKind =
+  | "pp"
+  | "p"
+  | "mp"
+  | "mf"
+  | "f"
+  | "ff"
+  | "sfz"
+  | "fp"
+  | "cresc"
+  | "dim"
+  | "accent"
+  | "staccato"
+  | "tenuto"
+  | "marcato"
+  | "fermata"
+  | "breath"
+  | "caesura"
+  | "ped"
+  | "pedUp"
+  | "finger1"
+  | "finger2"
+  | "finger3"
+  | "finger4"
+  | "finger5";
+
+/** A music symbol placed on the sheet music, anchored to a bar like a stroke */
+export interface InkStamp {
+  id: string;
+  tool: "stamp";
+  stamp: InkStampKind;
+  color: InkColor;
+  /** Bar index (0-based) the stamp is anchored to */
+  bar: number;
+  /** Centre of the symbol, as fractions of the bar's box (may fall outside 0-1) */
+  x: number;
+  y: number;
+  /** Font size as a fraction of the bar's height */
+  size: number;
+}
+
+/** Anything drawn or placed on the sheet music */
+export type InkMark = InkStroke | InkStamp;
+
 export interface MusicDocument {
   id: string;
   title: string;
@@ -105,8 +150,8 @@ export interface MusicDocument {
   /** Taken on the first hand edit, so edits can be reverted. Absent = no edits
    * since the fingers last came from the score or from Generate. */
   fingerSnapshot?: FingerSnapshot;
-  /** Hand-drawn annotations on the sheet music */
-  annotations?: InkStroke[];
+  /** Hand-drawn strokes and stamped symbols on the sheet music */
+  annotations?: InkMark[];
   /** Sustain pedal (CC64) on/off ranges, pre-converted to seconds */
   sustainRanges?: SustainRange[];
 }
