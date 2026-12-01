@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
+import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
 
 function formatTime(s: number): string {
   const m = Math.floor(s / 60);
@@ -29,7 +30,7 @@ export function TransportControls() {
     settings,
     loadMidiFile,
     loadMusicXmlFile,
-    loadPdfFile,
+    loadScanFile,
     loadAudioFile,
     isLoadingDocument,
     loadingMessage,
@@ -91,10 +92,12 @@ export function TransportControls() {
   }, [speedOpen]);
 
   const openFile = (file: File) => {
-    if (file.name.match(/\.midi?$/i)) loadMidiFile(file);
-    else if (file.name.match(/\.(xml|musicxml|mxl)$/i)) loadMusicXmlFile(file);
-    else if (file.name.match(/\.pdf$/i)) loadPdfFile(file);
-    else if (file.name.match(/\.(mp3|wav|m4a|ogg|flac|aac)$/i)) loadAudioFile(file);
+    const kind = fileKind(file.name);
+    if (kind === "midi") loadMidiFile(file);
+    else if (kind === "musicxml") loadMusicXmlFile(file);
+    else if (kind === "scan") loadScanFile(file);
+    else if (kind === "audio") loadAudioFile(file);
+    else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
   };
 
   const total = doc?.totalDuration ?? 0;
@@ -254,8 +257,8 @@ export function TransportControls() {
       >
         {/* ── Zone 1: File import - accent-styled to stand out ── */}
         <label
-          title="Open MIDI, MusicXML, PDF sheet music, or audio recording (MP3/WAV/etc.)"
-          aria-label="Import MIDI, MusicXML, PDF, or audio file"
+          title="Open MIDI, MusicXML, PDF or photo of sheet music (PNG/JPG), or an audio recording (MP3/WAV/etc.)"
+          aria-label="Import MIDI, MusicXML, PDF, image, or audio file"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -288,7 +291,7 @@ export function TransportControls() {
           )}
           <input
             type="file"
-            accept=".mid,.midi,.xml,.musicxml,.mxl,.pdf,.mp3,.wav,.m4a,.ogg,.flac,.aac"
+            accept={FILE_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];

@@ -14,5 +14,8 @@ yt-dlp>=2024.4.9
 # PDF processing (for Audiveris input prep)
 pdf2image>=1.17
 
+# Photo / screenshot import (orientation, transparency, upscaling)
+Pillow>=10
+
 # Fingering generation
 pianoplayer>=0.9

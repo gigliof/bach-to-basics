@@ -1,6 +1,7 @@
 """
 /omr/pdf   - PDF sheet music to MusicXML via Audiveris
 /omr/image - Image (PNG/JPG) sheet music to MusicXML via Audiveris
+/omr/pdf2midi, /omr/image2midi - the same, plus a MIDI file for playback
 """
 import logging
 from pathlib import Path
@@ -105,6 +106,19 @@ async def omr_image(file: UploadFile):
         raise HTTPException(status_code=500, detail="OMR processing failed. Please try again.")
 
 
+def _omr_to_midi_response(musicxml: str, midi_bytes: bytes) -> JSONResponse:
+    import base64
+
+    return JSONResponse(
+        {
+            "musicxml": musicxml,
+            "midi_b64": base64.b64encode(midi_bytes).decode("ascii"),
+            "filename": "score.mid",
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.post("/pdf2midi")
 async def omr_pdf_to_midi(file: UploadFile):
     """PDF sheet music, OMR to MusicXML + MIDI in one round-trip.
@@ -113,8 +127,6 @@ async def omr_pdf_to_midi(file: UploadFile):
     Both artifacts arrive together so the frontend can render sheet music
     AND enable playback without a second network request.
     """
-    import base64
-
     try:
         _check_ext(file.filename or "score.pdf", _PDF_EXTS)
         data = await _read_with_limit(file)
@@ -122,12 +134,7 @@ async def omr_pdf_to_midi(file: UploadFile):
 
         from services.audiveris import pdf_to_musicxml_and_midi
         musicxml, midi_bytes = await pdf_to_musicxml_and_midi(data, suffix=".pdf")
-        midi_b64 = base64.b64encode(midi_bytes).decode("ascii")
-
-        return JSONResponse(
-            {"musicxml": musicxml, "midi_b64": midi_b64, "filename": "score.mid"},
-            headers={"Cache-Control": "no-store"},
-        )
+        return _omr_to_midi_response(musicxml, midi_bytes)
 
     except HTTPException:
         raise
@@ -138,3 +145,30 @@ async def omr_pdf_to_midi(file: UploadFile):
     except Exception:
         logger.exception("omr_pdf_to_midi failed unexpectedly")
         raise HTTPException(status_code=500, detail="PDF processing failed. Please try again.")
+
+
+@router.post("/image2midi")
+async def omr_image_to_midi(file: UploadFile):
+    """A photo or scan (PNG/JPG/TIFF) of sheet music, OMR to MusicXML + MIDI.
+
+    Same response as /pdf2midi.
+    """
+    try:
+        filename = file.filename or "image.png"
+        _check_ext(filename, _IMAGE_EXTS)
+        data = await _read_with_limit(file)
+        ext = Path(filename).suffix.lower()
+        _check_image_magic(data, ext)
+
+        from services.audiveris import pdf_to_musicxml_and_midi
+        musicxml, midi_bytes = await pdf_to_musicxml_and_midi(data, suffix=ext)
+        return _omr_to_midi_response(musicxml, midi_bytes)
+
+    except HTTPException:
+        raise
+    except RuntimeError as exc:
+        logger.warning("omr_image_to_midi: %s", exc)
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception:
+        logger.exception("omr_image_to_midi failed unexpectedly")
+        raise HTTPException(status_code=500, detail="Image processing failed. Please try again.")

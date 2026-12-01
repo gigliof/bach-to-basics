@@ -11,9 +11,12 @@ Requires Java 17+ (already present on this machine).
 """
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
+from fractions import Fraction
 from pathlib import Path
 
 # ── Audiveris binary detection ────────────────────────────────────────────────
@@ -48,6 +51,12 @@ AUDIVERIS_TIMEOUT = int(os.environ.get("AUDIVERIS_TIMEOUT_S", "120"))
 # H4 - extension allowlist (defence-in-depth; routers also enforce this)
 _ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".tiff", ".tif"}
 
+# What the user sees when Audiveris finds no music it can use
+_UNREADABLE = (
+    "No sheet music could be read from this file. Use a sharp, well-lit, "
+    "straight image of whole staves (a PDF or a scan works best)."
+)
+
 
 # ── Public async entry points ─────────────────────────────────────────────────
 
@@ -81,7 +90,13 @@ def _run_omr_and_convert(file_bytes: bytes, suffix: str) -> tuple[str, bytes]:
     musicxml = _run_audiveris(file_bytes, suffix)
     # Import the private sync helper directly to avoid a second executor call.
     from services.music21_svc import _xml_to_midi  # noqa: PLC0415
-    midi_bytes = _xml_to_midi(musicxml.encode("utf-8"), "score.xml")
+    try:
+        midi_bytes = _xml_to_midi(musicxml.encode("utf-8"), "score.xml")
+    except Exception as exc:
+        # Audiveris read something, but too broken to play back
+        import logging as _log
+        _log.getLogger(__name__).warning("OMR output could not become MIDI: %r", exc)
+        raise RuntimeError(_UNREADABLE) from exc
     return musicxml, midi_bytes
 
 
@@ -92,6 +107,23 @@ def _run_audiveris(file_bytes: bytes, suffix: str) -> str:
     if suffix.lower() not in _ALLOWED_SUFFIXES:
         raise ValueError(f"Unsupported file type: {suffix!r}")
 
+    if suffix.lower() != ".pdf":
+        # Photos and screenshots: upright, opaque, large enough to read
+        from services.image_prep import prepare_scan_image  # noqa: PLC0415
+
+        try:
+            file_bytes = prepare_scan_image(file_bytes)
+        except ValueError as exc:
+            raise RuntimeError(
+                "This image couldn't be opened. Use a PNG or JPG photo or "
+                "screenshot of the page."
+            ) from exc
+        suffix = ".png"
+
+    return repair_divisions(_audiveris_musicxml(file_bytes, suffix))
+
+
+def _audiveris_musicxml(file_bytes: bytes, suffix: str) -> str:
     cmd_prefix = _find_audiveris()
     if cmd_prefix is None:
         # T3-2: generic message for the API consumer; full setup details are
@@ -109,27 +141,29 @@ def _run_audiveris(file_bytes: bytes, suffix: str) -> str:
         output_dir = Path(tmpdir) / "output"
         output_dir.mkdir()
 
-        result = subprocess.run(
-            cmd_prefix + [
-                "-batch",
-                "-export",
-                "-output", str(output_dir),
-                "--", str(input_path),
-            ],
-            capture_output=True,
-            timeout=AUDIVERIS_TIMEOUT,
-        )
+        try:
+            result = subprocess.run(
+                cmd_prefix + [
+                    "-batch",
+                    "-export",
+                    "-output", str(output_dir),
+                    "--", str(input_path),
+                ],
+                capture_output=True,
+                timeout=AUDIVERIS_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                "Reading the sheet music took too long. Try fewer pages at a time."
+            ) from exc
 
         if result.returncode != 0:
             # H3 - don't leak internal tool output in API response
-            raise RuntimeError("Audiveris OMR processing failed")
+            raise RuntimeError(_UNREADABLE)
 
         xml_files = list(output_dir.rglob("*.mxl")) + list(output_dir.rglob("*.xml"))
         if not xml_files:
-            raise RuntimeError(
-                "Audiveris produced no MusicXML output. "
-                "The PDF may be a text document or a poor-quality scan."
-            )
+            raise RuntimeError(_UNREADABLE)
 
         result_path = xml_files[0]
         if result_path.suffix.lower() == ".mxl":
@@ -181,3 +215,75 @@ def _run_audiveris(file_bytes: bytes, suffix: str) -> str:
                     return b"".join(chunks).decode("utf-8")
         else:
             return result_path.read_text(encoding="utf-8")
+
+
+# ── Repairing Audiveris output ───────────────────────────────────────────────
+
+# Length of each note type, in quarter notes
+_TYPE_QUARTERS = {
+    "maxima": Fraction(32), "long": Fraction(16), "breve": Fraction(8),
+    "whole": Fraction(4), "half": Fraction(2), "quarter": Fraction(1),
+    "eighth": Fraction(1, 2), "16th": Fraction(1, 4), "32nd": Fraction(1, 8),
+    "64th": Fraction(1, 16), "128th": Fraction(1, 32), "256th": Fraction(1, 64),
+}
+
+_ZERO_DIVISIONS = re.compile(r"<divisions>\s*0+(?:\.0*)?\s*</divisions>")
+
+
+def _fraction(text: str | None) -> Fraction | None:
+    try:
+        return Fraction(text.strip()) if text else None
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def repair_divisions(musicxml: str) -> str:
+    """Fix parts where Audiveris wrote ``<divisions>0</divisions>``.
+
+    On small or unclear images Audiveris sometimes leaves the divisions (the
+    duration units per quarter note) at zero, which no reader can parse. The
+    real value is recovered from the notes themselves: each note's written
+    type (half, quarter, ...) against its ``<duration>``. Durations are scaled
+    when needed so every value stays a whole number.
+    """
+    if not _ZERO_DIVISIONS.search(musicxml):
+        return musicxml
+
+    from defusedxml.ElementTree import fromstring  # noqa: PLC0415
+    import xml.etree.ElementTree as ET  # noqa: PLC0415
+
+    root = fromstring(musicxml.encode("utf-8"))
+    for part in root.iter("part"):
+        divisions = part.findall(".//attributes/divisions")
+        if not any((_fraction(d.text) or 0) <= 0 for d in divisions):
+            continue
+        votes: Counter[Fraction] = Counter()
+        for note in part.iter("note"):
+            if note.find("grace") is not None or note.find("chord") is not None:
+                continue
+            quarters = _TYPE_QUARTERS.get((note.findtext("type") or "").strip())
+            duration = _fraction(note.findtext("duration"))
+            if quarters is None or not duration or duration <= 0:
+                continue
+            dots = len(note.findall("dot"))
+            quarters *= 2 - Fraction(1, 2**dots)
+            mod = note.find("time-modification")
+            if mod is not None:
+                actual = _fraction(mod.findtext("actual-notes"))
+                normal = _fraction(mod.findtext("normal-notes"))
+                if actual and normal:
+                    quarters *= normal / actual
+            votes[duration / quarters] += 1
+        if not votes:
+            continue
+        per_quarter = votes.most_common(1)[0][0]
+        scale = per_quarter.denominator
+        if scale != 1:
+            for el in part.iter("duration"):
+                value = _fraction(el.text)
+                if value is not None:
+                    el.text = str(max(1, round(value * scale)))
+        for d in divisions:
+            d.text = str(per_quarter.numerator)
+
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")

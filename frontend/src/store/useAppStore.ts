@@ -30,6 +30,7 @@ import {
   songFingerprint,
   type BestScore,
 } from "../utils/bestScores";
+import { heicToJpeg, isHeic } from "../utils/fileKinds";
 export { computeMeasureSeconds, keySignatureToLabel } from "@bach-to-basics/shared";
 export type { InstrumentId } from "../engine/AudioEngine";
 export { INSTRUMENT_LABELS } from "../engine/AudioEngine";
@@ -228,7 +229,8 @@ export interface AppState {
   // ── Actions ──────────────────────────────────────────────────────────────
   loadMidiFile: (file: File) => Promise<void>;
   loadMusicXmlFile: (file: File) => Promise<void>;
-  loadPdfFile: (file: File) => Promise<void>;
+  /** Sheet music read by OMR: a PDF, or a photo / scan of a page */
+  loadScanFile: (file: File) => Promise<void>;
   loadAudioFile: (file: File) => Promise<void>;
   generateFingering: () => Promise<void>;
   /** Set (or clear, with null) the finger of one note, e.g. from the Pencil on the sheet */
@@ -501,11 +503,13 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
-    loadPdfFile: async (file: File) => {
+    loadScanFile: async (file: File) => {
       const id = newId();
       // M4 - strip path separators and control chars; cap length
-      const rawTitle = file.name.replace(/\.pdf$/i, "");
+      const rawTitle = file.name.replace(/\.(pdf|png|jpe?g|tiff?|heic|heif)$/i, "");
       const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
+      // A PDF, or a photo / scan of a page (PNG, JPG, TIFF, HEIC)
+      const isImage = !/\.pdf$/i.test(file.name);
 
       set({
         isLoadingDocument: true,
@@ -514,12 +518,17 @@ export const useAppStore = create<AppState>((set, get) => {
       });
 
       try {
+        // iPad photos are HEIC: the browser turns them into a JPEG first
+        const upload = isHeic(file) ? await heicToJpeg(file) : file;
         const form = new FormData();
-        form.append("file", file, file.name);
+        form.append("file", upload, upload.name);
 
         // OMR can take 10-120 s; no client-side fetch timeout -
         // the server's subprocess timeout is the effective limit.
-        const res = await fetch("/api/omr/pdf2midi", { method: "POST", body: form });
+        const res = await fetch(isImage ? "/api/omr/image2midi" : "/api/omr/pdf2midi", {
+          method: "POST",
+          body: form,
+        });
 
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
@@ -547,7 +556,7 @@ export const useAppStore = create<AppState>((set, get) => {
         doc.musicXml = musicxml;
         doc.sourceType = "musicxml";
 
-        // Preserve any printed fingerings Audiveris detected in the PDF
+        // Preserve any printed fingerings Audiveris detected on the page
         // (uncommon but possible for well-scanned editorial scores).
         let manualFingeringsFound = false;
         if (musicxml) {

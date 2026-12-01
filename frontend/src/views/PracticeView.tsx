@@ -12,6 +12,7 @@ import type { LayoutMode } from "../store/useAppStore";
 import bus from "../engine/EventBus";
 import { midiToPitch, keySignatureToLabel } from "@bach-to-basics/shared";
 import { syncEngine } from "../engine/SyncEngine";
+import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
   piano: "Piano",
@@ -33,7 +34,7 @@ export function PracticeView() {
   const {
     loadMidiFile,
     loadMusicXmlFile,
-    loadPdfFile,
+    loadScanFile,
     loadAudioFile,
     settings,
     updateSettings,
@@ -138,12 +139,14 @@ export function PracticeView() {
 
   const loadFile = useCallback(
     (file: File) => {
-      if (file.name.match(/\.midi?$/i)) loadMidiFile(file);
-      else if (file.name.match(/\.(xml|musicxml|mxl)$/i)) loadMusicXmlFile(file);
-      else if (file.name.match(/\.pdf$/i)) loadPdfFile(file);
-      else if (file.name.match(/\.(mp3|wav|m4a|ogg|flac|aac)$/i)) loadAudioFile(file);
+      const kind = fileKind(file.name);
+      if (kind === "midi") loadMidiFile(file);
+      else if (kind === "musicxml") loadMusicXmlFile(file);
+      else if (kind === "scan") loadScanFile(file);
+      else if (kind === "audio") loadAudioFile(file);
+      else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
     },
-    [loadMidiFile, loadMusicXmlFile, loadPdfFile, loadAudioFile]
+    [loadMidiFile, loadMusicXmlFile, loadScanFile, loadAudioFile]
   );
 
   const handleDrop = useCallback(
@@ -411,7 +414,8 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
           No file loaded
         </div>
         <div style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}>
-          Import a MIDI, MusicXML, PDF sheet music, or audio recording to start practicing
+          Import a MIDI, MusicXML, PDF or photo of sheet music, or an audio recording to start
+          practicing
         </div>
       </div>
 
@@ -455,7 +459,7 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".mid,.midi,.xml,.musicxml,.mxl,.pdf,.mp3,.wav,.m4a,.ogg,.flac,.aac"
+        accept={FILE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];

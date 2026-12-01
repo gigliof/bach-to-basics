@@ -389,7 +389,13 @@ def _xml_to_midi(xml_bytes: bytes, filename: str) -> bytes:
         midi_tmp = tempfile.NamedTemporaryFile(suffix=".mid", delete=False)
         midi_tmp.close()
         midi_tmp_name = midi_tmp.name
-        score.write("midi", fp=midi_tmp_name)
+        try:
+            score.write("midi", fp=midi_tmp_name)
+        except music21.repeat.ExpanderException:
+            # A repeat sign without its partner, usually an excerpt cut in
+            # the middle of a repeat: play it straight through instead
+            _drop_repeats(score)
+            score.write("midi", fp=midi_tmp_name)
 
         return Path(midi_tmp_name).read_bytes()
 
@@ -398,6 +404,27 @@ def _xml_to_midi(xml_bytes: bytes, filename: str) -> bytes:
             Path(xml_path).unlink(missing_ok=True)
         if midi_tmp_name:
             Path(midi_tmp_name).unlink(missing_ok=True)
+
+
+def _drop_repeats(score) -> None:
+    """Remove repeat barlines, endings and jumps (D.C., segno, ...) in place.
+
+    Used only when music21 can't expand the repeats because they don't pair
+    up; the sheet still shows them, since alphaTab renders the MusicXML.
+    """
+    from music21 import bar, repeat, spanner
+
+    for m in score.recurse().getElementsByClass("Measure"):
+        if isinstance(m.leftBarline, bar.Repeat):
+            m.leftBarline = None
+        if isinstance(m.rightBarline, bar.Repeat):
+            m.rightBarline = bar.Barline("regular")
+    for el in list(score.recurse().getElementsByClass(repeat.RepeatExpression)):
+        if el.activeSite is not None:
+            el.activeSite.remove(el)
+    for sp in list(score.recurse().getElementsByClass(spanner.RepeatBracket)):
+        if sp.activeSite is not None:
+            sp.activeSite.remove(sp)
 
 
 def _strip_chord_symbols(score) -> None:

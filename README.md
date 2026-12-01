@@ -28,14 +28,14 @@ A browser-based piano practice tool. Drop in a **MIDI file**, a **MusicXML score
 
 - **MIDI** (`.mid`, `.midi`): parsed in a Web Worker, converted to MusicXML on the backend for sheet rendering
 - **MusicXML** (`.xml`, `.mxl`): both uncompressed and compressed (zip-style) variants
-- **PDF sheet music** (`.pdf`): optical music recognition via [Audiveris](https://github.com/Audiveris/audiveris) to MusicXML, then to MIDI (optional setup, see below)
+- **PDF sheet music, or a photo or scan of a page** (`.pdf`, `.png`, `.jpg`, `.tiff`, and iPhone / iPad `.heic` photos): optical music recognition via [Audiveris](https://github.com/Audiveris/audiveris) to MusicXML, then to MIDI (optional setup, see below). Screenshots are fine: small images are enlarged before recognition
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`): audio-to-MIDI transcription via [Basic Pitch](https://github.com/spotify/basic-pitch) (optional setup, see below) - drop a recording of yourself improvising, get a playable piano roll
 
 Drag-and-drop anywhere on the window, or use the import button.
 
 > ⚠️ **A note on import accuracy.** PDF-to-MIDI (optical music recognition), MIDI-to-sheet-music (notation reconstruction), and audio-to-MIDI (pitch detection) are all inherently lossy conversions. Expect some inconsistencies:
 >
-> - **PDF imports** can mis-read notes, dynamics, ornaments, articulation, and voicing, especially with low-resolution scans, handwritten scores, or complex layouts. Audiveris is the best open-source OMR engine available, but no engine matches a careful human transcription.
+> - **PDF and photo imports** can mis-read notes, dynamics, ornaments, articulation, and voicing, especially with low-resolution scans, handwritten scores, or complex layouts. Audiveris is the best open-source OMR engine available, but no engine matches a careful human transcription.
 > - **MIDI imports** produce sheet music by re-deriving notation from raw note timings. MIDI doesn't encode key signatures, beaming, voicing, articulation, or enharmonic spelling, so the rendered sheet is an interpretation, not a faithful reproduction of the composer's original score.
 > - **Audio imports** detect pitches in the mixed signal - this is pitch-detection, not source separation. Quality is excellent on solo instruments (piano, voice, guitar) and degrades on complex mixes (full-band recordings with drums + bass + vocals). For multi-track sources, expect a rough sketch rather than a clean transcription. Solo piano recordings give the best results.
 >
@@ -117,7 +117,7 @@ You'll need:
 
 - **Node.js** 22+ and **pnpm** (`npm i -g pnpm`)
 - **Python** 3.11 or 3.12
-- **Java 17+**, only needed for PDF import via Audiveris
+- **Java 17+**, only needed for PDF / photo import via Audiveris
 
 ```bash
 pnpm install
@@ -136,15 +136,15 @@ Open `http://<your-computer's-IP>:5173` on the other device (on macOS: `ipconfig
 
 iPad browsers (Safari, and Chrome on iPad too) don't support Web MIDI. To use a MIDI keyboard there, open the app in a browser that adds it, such as **MIDIWeb Browser** or **Web MIDI Browser** from the App Store, and pair a Bluetooth MIDI piano from that app.
 
-### Optional: PDF import via Audiveris
+### Optional: PDF and photo import via Audiveris
 
-PDF to MusicXML uses [Audiveris](https://github.com/Audiveris/audiveris), an open-source OMR engine.
+PDF (or photo) to MusicXML uses [Audiveris](https://github.com/Audiveris/audiveris), an open-source OMR engine.
 
 1. Download `audiveris.jar` from [Audiveris releases](https://github.com/Audiveris/audiveris/releases)
 2. Place it at `backend/bin/audiveris.jar`
 3. Make sure Java 17+ is on `PATH` (Docker users: already included in the image)
 
-Without the JAR, MIDI / MusicXML import still works, only PDF import is unavailable.
+Without the JAR, MIDI / MusicXML import still works, only PDF and photo import are unavailable.
 
 ### Optional: PDF export via LilyPond
 
