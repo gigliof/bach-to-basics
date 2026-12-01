@@ -119,8 +119,44 @@ export interface InkStamp {
   size: number;
 }
 
+export type InkShapeKind = "line" | "arrow" | "ellipse" | "rect";
+
+/**
+ * A line, arrow, ellipse or rectangle on the sheet music, anchored to the bar
+ * it was started in. For an ellipse or rectangle the two points are opposite
+ * corners of its box; for a line or arrow, its ends (the arrow points at x2, y2).
+ */
+export interface InkShape {
+  id: string;
+  tool: "shape";
+  shape: InkShapeKind;
+  color: InkColor;
+  bar: number;
+  /** Fractions of the bar's box (may fall outside 0-1) */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Line width as a fraction of the bar's height */
+  size: number;
+}
+
+/** A short text note on the sheet music, anchored to a bar */
+export interface InkText {
+  id: string;
+  tool: "text";
+  text: string;
+  color: InkColor;
+  bar: number;
+  /** Left edge and vertical centre of the text, as fractions of the bar's box */
+  x: number;
+  y: number;
+  /** Font size as a fraction of the bar's height */
+  size: number;
+}
+
 /** Anything drawn or placed on the sheet music */
-export type InkMark = InkStroke | InkStamp;
+export type InkMark = InkStroke | InkStamp | InkShape | InkText;
 
 export interface MusicDocument {
   id: string;

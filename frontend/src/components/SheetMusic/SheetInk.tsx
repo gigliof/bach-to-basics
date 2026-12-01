@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { InkColor, InkStampKind, InkStroke, InkTool } from "@bach-to-basics/shared";
+import type {
+  InkColor,
+  InkMark,
+  InkShapeKind,
+  InkStampKind,
+  InkStroke,
+  InkTool,
+} from "@bach-to-basics/shared";
 import { useAppStore, type InkToolChoice } from "../../store/useAppStore";
 import type { SheetBarBox } from "../../utils/sheetEditing";
 import {
@@ -7,25 +14,41 @@ import {
   HIGHLIGHTER_SIZES,
   PEN_COLORS,
   PEN_SIZES,
+  SHAPE_KINDS,
+  SHAPE_SIZES,
   STAMPS,
   STAMP_COLORS,
   STAMP_GROUPS,
   STAMP_SIZES,
+  TEXT_FONT,
+  TEXT_SIZES,
   anchorBar,
+  arrowHead,
+  hitsShape,
   hitsStamp,
   hitsStroke,
+  hitsText,
   indexBars,
   inkCss,
+  isShape,
+  isShapeKind,
   isStamp,
   isStampKind,
+  isStroke,
+  isText,
+  moveShape,
   moveStamp,
+  moveText,
+  placeShape,
   placeStamp,
   placeStroke,
+  placeText,
   strokePath,
+  toShape,
   toStamp,
   toStroke,
+  toText,
   type InkPoint,
-  type PlacedStamp,
   type PlacedStroke,
 } from "../../utils/sheetInk";
 import { newId } from "../../utils/id";
@@ -39,7 +62,7 @@ const DRAG_SLOP = 4;
 /** The family alphaTab registers Bravura under; stamps use the same glyphs */
 const MUSIC_FONT = "alphaTab";
 
-/** The score's music font size in pixels, so stamps match the notation */
+/** The score's music font size in pixels, so stamps and text match the notation */
 function musicFontPx(host: HTMLElement | null): number {
   const glyph = host
     ? [...host.querySelectorAll("text")].find((t) =>
@@ -52,18 +75,55 @@ function musicFontPx(host: HTMLElement | null): number {
 
 /** The stamp the toolbar has selected (falls back if settings hold an old name) */
 const currentStamp = (stamp: string): InkStampKind => (isStampKind(stamp) ? stamp : "mf");
+const currentShape = (shape: string): InkShapeKind => (isShapeKind(shape) ? shape : "ellipse");
+
+/** Tools that place objects (stamps, text, shapes); with them, objects can be dragged */
+const OBJECT_TOOLS: InkToolChoice[] = ["stamp", "text", "shape"];
+
+/** A stamp, text or shape on the sheet, as the pointer handling sees it */
+interface PlacedObject {
+  id: string;
+  hit: (x: number, y: number, radius: number) => boolean;
+  moved: (dx: number, dy: number, bars: SheetBarBox[]) => InkMark;
+  /** For text: where it is, so a tap can open it for editing */
+  text?: { x: number; y: number; fontPx: number; value: string; color: InkColor };
+}
+
+/** A shape on screen, in host pixels */
+interface ShapeLayout {
+  shape: InkShapeKind;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  sizePx: number;
+  color: string;
+}
+
+/** The text being typed: a new one at (x, y), or an existing one (`id`) */
+interface TextEditing {
+  /** The song it belongs to: switching songs drops it */
+  docId: string;
+  id: string | null;
+  x: number;
+  y: number;
+  fontPx: number;
+  color: InkColor;
+}
 
 /**
  * Hand-drawn annotations on the sheet music.
  *
  * The ✎ button (bottom-right, just above the virtual piano) turns on ink
  * mode and shows the toolbar: pen (colours, three widths), highlighter,
- * stamps (music symbols: tap to place, drag to move), eraser (removes whole
- * strokes and stamps), undo / redo and clear. In ink mode the Apple Pencil and the mouse
- * draw; a finger still scrolls the score. Out of ink mode the Pencil keeps
- * its usual taps (finger picker, loop bars).
+ * stamps (music symbols), text, shapes (line, arrow, ellipse, rectangle),
+ * eraser (removes whole strokes and objects), undo / redo and clear. In ink
+ * mode the Apple Pencil and the mouse draw; a finger still scrolls the
+ * score. With the stamp, text or shape tool, dragging a stamp, text or shape
+ * moves it, and tapping a text edits it. Out of ink mode the Pencil keeps its
+ * usual taps (finger picker, loop bars).
  *
- * Strokes are anchored to bars (see utils/sheetInk) and saved with the song.
+ * Everything is anchored to bars (see utils/sheetInk) and saved with the song.
  */
 export function SheetInk({
   bars,
@@ -76,15 +136,15 @@ export function SheetInk({
   dockBelow,
 }: {
   bars: SheetBarBox[];
-  /** Element that receives the pointer events (the sheet's wrapper) */
+  /** The sheet's wrapper (takes the pointer when the visible area isn't known) */
   surfaceRef: RefObject<HTMLElement | null>;
   /** alphaTab's host: bars are in its pixel space */
   hostRef: RefObject<HTMLElement | null>;
-  /** The sheet's visible area: the button and toolbar dock to it */
+  /** The sheet's visible area: it takes the pointer, and the button and toolbar dock to it */
   areaRef: RefObject<HTMLElement | null>;
   offsetX: number;
   offsetY: number;
-  /** CSS colour of the notation, for "ink" strokes */
+  /** CSS colour of the notation, for "ink" marks */
   notation: string;
   /** All view: the toolbar sits under the strip rather than inside it */
   dockBelow: boolean;
@@ -95,26 +155,95 @@ export function SheetInk({
   const annotations = doc?.annotations;
 
   const barsByIndex = useMemo(() => indexBars(bars), [bars]);
-  const placed = useMemo(() => {
-    const out: PlacedStroke[] = [];
+  // Everything laid out on the current bars; marks whose bar isn't shown are skipped
+  const layout = useMemo(() => {
+    const strokes: PlacedStroke[] = [];
+    const objects: PlacedObject[] = [];
+    const items: { id: string; node: (dx: number, dy: number) => ReactNode }[] = [];
     for (const m of annotations ?? []) {
-      if (isStamp(m)) continue;
-      const p = placeStroke(m, barsByIndex);
-      if (p) out.push(p);
+      if (isStroke(m)) {
+        const p = placeStroke(m, barsByIndex);
+        if (p) strokes.push(p);
+      } else if (isStamp(m)) {
+        const p = placeStamp(m, barsByIndex);
+        if (!p) continue;
+        objects.push({
+          id: m.id,
+          hit: (x, y, r) => hitsStamp(p, x, y, r),
+          moved: (dx, dy, b) => moveStamp(p, dx, dy, b),
+        });
+        items.push({
+          id: m.id,
+          node: (dx, dy) => (
+            <StampGlyph
+              key={m.id}
+              id={m.id}
+              x={p.x + dx}
+              y={p.y + dy}
+              stamp={m.stamp}
+              color={m.color}
+              fontPx={p.fontPx}
+              notation={notation}
+            />
+          ),
+        });
+      } else if (isShape(m)) {
+        const p = placeShape(m, barsByIndex);
+        if (!p) continue;
+        objects.push({
+          id: m.id,
+          hit: (x, y, r) => hitsShape(p, x, y, r),
+          moved: (dx, dy, b) => moveShape(p, dx, dy, b),
+        });
+        items.push({
+          id: m.id,
+          node: (dx, dy) => (
+            <ShapeSvg
+              key={m.id}
+              id={m.id}
+              shape={m.shape}
+              x1={p.x1 + dx}
+              y1={p.y1 + dy}
+              x2={p.x2 + dx}
+              y2={p.y2 + dy}
+              sizePx={p.sizePx}
+              color={inkCss(m.color, "shape", notation)}
+            />
+          ),
+        });
+      } else if (isText(m)) {
+        const p = placeText(m, barsByIndex);
+        if (!p) continue;
+        objects.push({
+          id: m.id,
+          hit: (x, y, r) => hitsText(p, x, y, r),
+          moved: (dx, dy, b) => moveText(p, dx, dy, b),
+          text: { x: p.x, y: p.y, fontPx: p.fontPx, value: m.text, color: m.color },
+        });
+        items.push({
+          id: m.id,
+          node: (dx, dy) => (
+            <text
+              key={m.id}
+              data-ink-text={m.id}
+              x={p.x + dx}
+              y={p.y + dy}
+              dominantBaseline="central"
+              fontFamily={TEXT_FONT}
+              fontSize={p.fontPx}
+              fill={inkCss(m.color, "text", notation)}
+              style={{ whiteSpace: "pre" }}
+            >
+              {m.text}
+            </text>
+          ),
+        });
+      }
     }
-    return out;
-  }, [annotations, barsByIndex]);
-  const stamps = useMemo(() => {
-    const out: PlacedStamp[] = [];
-    for (const m of annotations ?? []) {
-      if (!isStamp(m)) continue;
-      const p = placeStamp(m, barsByIndex);
-      if (p) out.push(p);
-    }
-    return out;
-  }, [annotations, barsByIndex]);
+    return { strokes, objects, items };
+  }, [annotations, barsByIndex, notation]);
 
-  // The stroke being drawn, and strokes the eraser has touched in this gesture
+  // What the current gesture shows before it is committed
   const [draft, setDraft] = useState<{
     points: InkPoint[];
     tool: InkTool;
@@ -123,7 +252,7 @@ export function SheetInk({
     pressure: boolean;
   } | null>(null);
   const [erasing, setErasing] = useState<Set<string>>(() => new Set());
-  // A stamp about to be placed (follows the Pencil until it lifts), or one being dragged
+  // A stamp about to be placed (follows the Pencil until it lifts)
   const [ghost, setGhost] = useState<{
     x: number;
     y: number;
@@ -131,11 +260,16 @@ export function SheetInk({
     color: InkColor;
     fontPx: number;
   } | null>(null);
+  const [draftShape, setDraftShape] = useState<ShapeLayout | null>(null);
   const [dragging, setDragging] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const [editingState, setEditing] = useState<TextEditing | null>(null);
+  // Leaving ink mode or switching songs closes the text being typed
+  const editing = inkMode && editingState?.docId === doc?.id ? editingState : null;
+  const textInput = useRef<HTMLInputElement>(null);
 
-  const live = useRef({ bars, placed, stamps, inkMode });
+  const live = useRef({ bars, layout, inkMode, editing, notation });
   useEffect(() => {
-    live.current = { bars, placed, stamps, inkMode };
+    live.current = { bars, layout, inkMode, editing, notation };
   });
 
   // ── Input ──────────────────────────────────────────────────────────────────
@@ -151,8 +285,8 @@ export function SheetInk({
       sizePx: number;
       pressure: boolean;
       removed: Set<string>;
-      /** Stamp tool: the stamp under the first touch is being dragged */
-      drag: PlacedStamp | null;
+      /** Object tools: the stamp, text or shape under the first touch is being dragged */
+      drag: PlacedObject | null;
     } | null = null;
     let frame: number | null = null;
 
@@ -165,22 +299,31 @@ export function SheetInk({
     const flush = () => {
       frame = null;
       if (!active) return;
+      const [x0, y0] = active.points[0];
+      const [x, y] = active.points[active.points.length - 1];
       if (active.tool === "eraser") setErasing(new Set(active.removed));
+      else if (active.drag) setDragging({ id: active.drag.id, dx: x - x0, dy: y - y0 });
       else if (active.tool === "stamp") {
-        const [x0, y0] = active.points[0];
-        const [x, y] = active.points[active.points.length - 1];
-        if (active.drag) setDragging({ id: active.drag.stamp.id, dx: x - x0, dy: y - y0 });
-        else {
-          const st = useAppStore.getState().settings;
-          setGhost({
-            x,
-            y,
-            stamp: currentStamp(st.stamp),
-            color: st.stampColor,
-            fontPx: active.sizePx,
-          });
-        }
-      } else
+        const st = useAppStore.getState().settings;
+        setGhost({
+          x,
+          y,
+          stamp: currentStamp(st.stamp),
+          color: active.color,
+          fontPx: active.sizePx,
+        });
+      } else if (active.tool === "shape") {
+        if (Math.hypot(x - x0, y - y0) < DRAG_SLOP) return setDraftShape(null);
+        setDraftShape({
+          shape: currentShape(useAppStore.getState().settings.shape),
+          x1: x0,
+          y1: y0,
+          x2: x,
+          y2: y,
+          sizePx: active.sizePx,
+          color: inkCss(active.color, "shape", live.current.notation),
+        });
+      } else if (active.tool === "pen" || active.tool === "highlighter")
         setDraft({
           points: [...active.points],
           tool: active.tool,
@@ -194,12 +337,25 @@ export function SheetInk({
     };
     const erase = (p: InkPoint) => {
       if (!active) return;
-      for (const s of live.current.placed)
+      const { strokes, objects } = live.current.layout;
+      for (const s of strokes)
         if (!active.removed.has(s.stroke.id) && hitsStroke(s, p[0], p[1], ERASER_RADIUS))
           active.removed.add(s.stroke.id);
-      for (const s of live.current.stamps)
-        if (!active.removed.has(s.stamp.id) && hitsStamp(s, p[0], p[1], ERASER_RADIUS))
-          active.removed.add(s.stamp.id);
+      for (const o of objects)
+        if (!active.removed.has(o.id) && o.hit(p[0], p[1], ERASER_RADIUS)) active.removed.add(o.id);
+    };
+    /** Open the text box at (x, y). Focus right away: iPadOS only shows the
+     *  keyboard (or takes Scribble) when focus comes from the tap itself. */
+    const openText = (edit: TextEditing, value: string) => {
+      const input = textInput.current;
+      if (input) {
+        input.value = value;
+        input.style.left = `${offsetX + edit.x}px`;
+        input.style.top = `${offsetY + edit.y}px`;
+        input.style.fontSize = `${edit.fontPx}px`;
+        input.focus({ preventScroll: true });
+      }
+      setEditing(edit);
     };
 
     const onDown = (e: PointerEvent) => {
@@ -211,6 +367,8 @@ export function SheetInk({
       if (!p) return;
       e.preventDefault();
       e.stopPropagation();
+      // A text box being typed in closes (and keeps its text) on a tap elsewhere
+      textInput.current?.blur();
       try {
         surface.setPointerCapture(e.pointerId);
       } catch {
@@ -218,23 +376,35 @@ export function SheetInk({
       }
       const st = useAppStore.getState().settings;
       const tool = st.inkTool;
-      const isPen = tool === "pen";
-      // Stamp tool: pressing on a stamp drags it (the last one drawn is on top)
-      const drag =
-        tool === "stamp"
-          ? ([...live.current.stamps].reverse().find((s) => hitsStamp(s, p[0], p[1], 2)) ?? null)
-          : null;
+      // Object tools: pressing on a stamp, text or shape drags it (the last one is on top)
+      const drag = OBJECT_TOOLS.includes(tool)
+        ? ([...live.current.layout.objects].reverse().find((o) => o.hit(p[0], p[1], 2)) ?? null)
+        : null;
+      const font = musicFontPx(hostRef.current);
       active = {
         id: e.pointerId,
         tool,
         points: [p],
-        color: tool === "stamp" ? st.stampColor : isPen ? st.penColor : st.highlighterColor,
+        color:
+          tool === "stamp"
+            ? st.stampColor
+            : tool === "text"
+              ? st.textColor
+              : tool === "shape"
+                ? st.shapeColor
+                : tool === "pen"
+                  ? st.penColor
+                  : st.highlighterColor,
         sizePx:
           tool === "stamp"
-            ? musicFontPx(hostRef.current) * (STAMP_SIZES[st.stampSize] ?? 1)
-            : isPen
-              ? (PEN_SIZES[st.penSize] ?? PEN_SIZES[1])
-              : (HIGHLIGHTER_SIZES[st.highlighterSize] ?? HIGHLIGHTER_SIZES[1]),
+            ? font * (STAMP_SIZES[st.stampSize] ?? 1)
+            : tool === "text"
+              ? font * (TEXT_SIZES[st.textSize] ?? TEXT_SIZES[1])
+              : tool === "shape"
+                ? (SHAPE_SIZES[st.shapeSize] ?? SHAPE_SIZES[1])
+                : tool === "pen"
+                  ? (PEN_SIZES[st.penSize] ?? PEN_SIZES[1])
+                  : (HIGHLIGHTER_SIZES[st.highlighterSize] ?? HIGHLIGHTER_SIZES[1]),
         pressure: e.pointerType === "pen",
         removed: new Set(),
         drag,
@@ -251,8 +421,8 @@ export function SheetInk({
         const p = local(ev);
         if (!p) continue;
         if (active.tool === "eraser") erase(p);
-        else if (active.tool === "stamp") active.points = [active.points[0], p];
-        else active.points.push(p);
+        else if (active.tool === "pen" || active.tool === "highlighter") active.points.push(p);
+        else active.points = [active.points[0], p];
       }
       schedule();
     };
@@ -264,38 +434,69 @@ export function SheetInk({
       setDraft(null);
       setErasing(new Set());
       setGhost(null);
+      setDraftShape(null);
       setDragging(null);
       if (!done || !commit) return;
       const store = useAppStore.getState();
       const current = store.document?.annotations ?? [];
+      const docId = store.document?.id ?? "";
+      const bars = live.current.bars;
       if (done.tool === "eraser") {
         if (done.removed.size) store.setAnnotations(current.filter((s) => !done.removed.has(s.id)));
         return;
       }
       const first = done.points[0];
-      if (done.tool === "stamp") {
-        const [x, y] = done.points[done.points.length - 1];
-        if (done.drag) {
-          const dx = x - first[0];
-          const dy = y - first[1];
-          if (Math.hypot(dx, dy) < DRAG_SLOP) return; // a tap on a stamp leaves it alone
-          const moved = moveStamp(done.drag, dx, dy, live.current.bars);
-          store.setAnnotations(current.map((m) => (m.id === moved.id ? moved : m)));
-          return;
+      const [x, y] = done.points[done.points.length - 1];
+      const moved = Math.hypot(x - first[0], y - first[1]) >= DRAG_SLOP;
+      if (done.drag) {
+        if (moved) {
+          const next = done.drag.moved(x - first[0], y - first[1], bars);
+          store.setAnnotations(current.map((m) => (m.id === next.id ? next : m)));
+        } else if (done.tool === "text" && done.drag.text) {
+          // A tap on a text opens it for editing
+          const t = done.drag.text;
+          openText(
+            { docId, id: done.drag.id, x: t.x, y: t.y, fontPx: t.fontPx, color: t.color },
+            t.value
+          );
         }
-        const bar = anchorBar(live.current.bars, x, y);
-        if (!bar) return;
-        const stamp = toStamp(x, y, bar, {
-          id: newId(),
-          stamp: currentStamp(store.settings.stamp),
-          color: done.color,
-          fontPx: done.sizePx,
-        });
-        store.setAnnotations([...current, stamp]);
         return;
       }
-      const bar = anchorBar(live.current.bars, first[0], first[1]);
+      if (done.tool === "stamp") {
+        const bar = anchorBar(bars, x, y);
+        if (!bar) return;
+        store.setAnnotations([
+          ...current,
+          toStamp(x, y, bar, {
+            id: newId(),
+            stamp: currentStamp(store.settings.stamp),
+            color: done.color,
+            fontPx: done.sizePx,
+          }),
+        ]);
+        return;
+      }
+      if (done.tool === "text") {
+        if (moved) return;
+        openText({ docId, id: null, x, y, fontPx: done.sizePx, color: done.color }, "");
+        return;
+      }
+      const bar = anchorBar(bars, first[0], first[1]);
       if (!bar) return;
+      if (done.tool === "shape") {
+        if (!moved) return; // a tap draws nothing
+        store.setAnnotations([
+          ...current,
+          toShape(first[0], first[1], x, y, bar, {
+            id: newId(),
+            shape: currentShape(store.settings.shape),
+            color: done.color,
+            sizePx: done.sizePx,
+          }),
+        ]);
+        return;
+      }
+      if (done.tool !== "pen" && done.tool !== "highlighter") return;
       const stroke: InkStroke = toStroke(done.points, bar, {
         id: newId(),
         tool: done.tool,
@@ -333,7 +534,41 @@ export function SheetInk({
       surface.removeEventListener("pointercancel", onCancel, true);
       surface.removeEventListener("touchstart", onTouchStart, { capture: true });
     };
-  }, [areaRef, surfaceRef, hostRef]);
+  }, [areaRef, surfaceRef, hostRef, offsetX, offsetY]);
+
+  /** Save the text being typed (an empty text removes it) and close the box */
+  const commitText = () => {
+    const edit = live.current.editing;
+    const input = textInput.current;
+    if (!edit || !input) return;
+    setEditing(null);
+    const value = input.value.trim();
+    input.value = "";
+    const store = useAppStore.getState();
+    const current = store.document?.annotations ?? [];
+    if (edit.id) {
+      const old = current.find((m) => m.id === edit.id);
+      if (!old || !isText(old) || old.text === value) return;
+      store.setAnnotations(
+        value
+          ? current.map((m) => (m.id === edit.id ? { ...old, text: value } : m))
+          : current.filter((m) => m.id !== edit.id)
+      );
+      return;
+    }
+    if (!value) return;
+    const bar = anchorBar(live.current.bars, edit.x, edit.y);
+    if (!bar) return;
+    store.setAnnotations([
+      ...current,
+      toText(edit.x, edit.y, bar, {
+        id: newId(),
+        text: value,
+        color: edit.color,
+        fontPx: edit.fontPx,
+      }),
+    ]);
+  };
 
   // Undo / redo from the keyboard while drawing; Esc leaves ink mode
   useEffect(() => {
@@ -352,19 +587,20 @@ export function SheetInk({
     return () => window.removeEventListener("keydown", onKey);
   }, [inkMode]);
 
-  // ── Strokes ────────────────────────────────────────────────────────────────
+  // ── Drawing ────────────────────────────────────────────────────────────────
   const visible = show || inkMode;
-  const shown = placed.filter((p) => !erasing.has(p.stroke.id));
-  const shownStamps = stamps.filter((p) => !erasing.has(p.stamp.id));
-  // Highlighters underneath, pens on top
+  const shown = layout.strokes.filter((p) => !erasing.has(p.stroke.id));
+  // Highlighters underneath, pens on top, then stamps, text and shapes
   const ordered = [
     ...shown.filter((p) => p.stroke.tool === "highlighter"),
     ...shown.filter((p) => p.stroke.tool === "pen"),
   ];
+  const items = layout.items.filter((i) => !erasing.has(i.id) && i.id !== editing?.id);
+  const editColor = editing ? inkCss(editing.color, "text", notation) : undefined;
 
   return (
     <>
-      {visible && (ordered.length > 0 || shownStamps.length > 0 || draft || ghost) && (
+      {visible && (ordered.length > 0 || items.length > 0 || draft || ghost || draftShape) && (
         <svg
           data-testid="sheet-ink"
           style={{
@@ -400,30 +636,108 @@ export function SheetInk({
               opacity={draft.tool === "highlighter" ? HIGHLIGHTER_OPACITY : 1}
             />
           )}
-          {/* Stamps on top of the ink */}
-          {shownStamps.map((p) => {
-            const d = dragging?.id === p.stamp.id ? dragging : null;
-            return (
-              <text
-                key={p.stamp.id}
-                data-ink-stamp={p.stamp.id}
-                x={p.originX + (d?.dx ?? 0)}
-                y={p.originY + (d?.dy ?? 0)}
-                fontFamily={MUSIC_FONT}
-                fontSize={p.fontPx}
-                fill={inkCss(p.stamp.color, "stamp", notation)}
-                opacity={d ? 0.6 : 1}
-              >
-                {STAMPS[p.stamp.stamp].char}
-              </text>
+          {items.map((i) => {
+            const d = dragging?.id === i.id ? dragging : null;
+            return d ? (
+              <g key={i.id} opacity={0.6}>
+                {i.node(d.dx, d.dy)}
+              </g>
+            ) : (
+              i.node(0, 0)
             );
           })}
-          {ghost && <StampGlyph {...ghost} notation={notation} opacity={0.55} />}
+          {draftShape && <ShapeSvg {...draftShape} />}
+          {ghost && (
+            <g opacity={0.55}>
+              <StampGlyph {...ghost} notation={notation} />
+            </g>
+          )}
         </svg>
+      )}
+      {/* The text box: always there in ink mode, so a tap can focus it at once */}
+      {inkMode && (
+        <input
+          ref={textInput}
+          data-sheet-control
+          data-testid="ink-text-input"
+          aria-label="Annotation text"
+          enterKeyHint="done"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            else if (e.key === "Escape") {
+              e.currentTarget.value = live.current.editing?.id
+                ? (live.current.layout.objects.find((o) => o.id === live.current.editing?.id)?.text
+                    ?.value ?? "")
+                : "";
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={commitText}
+          style={{
+            position: "absolute",
+            zIndex: 5,
+            transform: "translateY(-50%)",
+            fontFamily: TEXT_FONT,
+            lineHeight: 1.25,
+            padding: "0 3px",
+            minWidth: 90,
+            width: editing ? "auto" : 1,
+            opacity: editing ? 1 : 0,
+            pointerEvents: editing ? "auto" : "none",
+            color: editColor,
+            background: "transparent",
+            border: "1px dashed var(--color-accent)",
+            borderRadius: 4,
+            outline: "none",
+          }}
+        />
       )}
       {bars.length > 0 && <InkDock areaRef={areaRef} dockBelow={dockBelow} />}
     </>
   );
+}
+
+/** A line, arrow, ellipse or rectangle */
+function ShapeSvg({ id, shape, x1, y1, x2, y2, sizePx, color }: ShapeLayout & { id?: string }) {
+  const common = {
+    "data-ink-shape": id,
+    stroke: color,
+    strokeWidth: sizePx,
+    fill: "none",
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  switch (shape) {
+    case "line":
+      return <line {...common} x1={x1} y1={y1} x2={x2} y2={y2} />;
+    case "arrow": {
+      const [ax, ay, bx, by] = arrowHead(x1, y1, x2, y2, sizePx);
+      return (
+        <path {...common} d={`M${x1},${y1}L${x2},${y2}M${ax},${ay}L${x2},${y2}L${bx},${by}`} />
+      );
+    }
+    case "ellipse":
+      return (
+        <ellipse
+          {...common}
+          cx={(x1 + x2) / 2}
+          cy={(y1 + y2) / 2}
+          rx={Math.abs(x2 - x1) / 2}
+          ry={Math.abs(y2 - y1) / 2}
+        />
+      );
+    case "rect":
+      return (
+        <rect
+          {...common}
+          x={Math.min(x1, x2)}
+          y={Math.min(y1, y2)}
+          width={Math.abs(x2 - x1)}
+          height={Math.abs(y2 - y1)}
+          rx={2}
+        />
+      );
+  }
 }
 
 // ── Button and toolbar ───────────────────────────────────────────────────────
@@ -531,28 +845,47 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
   }, [confirmClear]);
 
   const tool = settings.inkTool;
-  const isPen = tool === "pen";
   const isStampTool = tool === "stamp";
+  const isHighlighter = tool === "highlighter";
   const stamp = currentStamp(settings.stamp);
-  const colors = isStampTool ? STAMP_COLORS : isPen ? PEN_COLORS : HIGHLIGHTER_COLORS;
-  const color = isStampTool
-    ? settings.stampColor
-    : isPen
-      ? settings.penColor
-      : settings.highlighterColor;
-  const size = isStampTool
-    ? settings.stampSize
-    : isPen
-      ? settings.penSize
-      : settings.highlighterSize;
-  const sizeLabels = isStampTool ? ["Small", "Medium", "Large"] : ["Fine", "Medium", "Bold"];
+  const shape = currentShape(settings.shape);
+  // Each tool keeps its own colour and size
+  const options = {
+    pen: { colors: PEN_COLORS, color: settings.penColor, size: settings.penSize },
+    highlighter: {
+      colors: HIGHLIGHTER_COLORS,
+      color: settings.highlighterColor,
+      size: settings.highlighterSize,
+    },
+    stamp: { colors: STAMP_COLORS, color: settings.stampColor, size: settings.stampSize },
+    text: { colors: PEN_COLORS, color: settings.textColor, size: settings.textSize },
+    shape: { colors: PEN_COLORS, color: settings.shapeColor, size: settings.shapeSize },
+    eraser: { colors: [], color: "ink" as InkColor, size: 1 },
+  }[tool];
+  const { colors, color, size } = options;
+  const sizeLabels =
+    tool === "stamp" || tool === "text" ? ["Small", "Medium", "Large"] : ["Fine", "Medium", "Bold"];
   const setColor = (c: InkColor) =>
     updateSettings(
-      isStampTool ? { stampColor: c } : isPen ? { penColor: c } : { highlighterColor: c }
+      {
+        pen: { penColor: c },
+        highlighter: { highlighterColor: c },
+        stamp: { stampColor: c },
+        text: { textColor: c },
+        shape: { shapeColor: c },
+        eraser: {},
+      }[tool]
     );
   const setSize = (i: number) =>
     updateSettings(
-      isStampTool ? { stampSize: i } : isPen ? { penSize: i } : { highlighterSize: i }
+      {
+        pen: { penSize: i },
+        highlighter: { highlighterSize: i },
+        stamp: { stampSize: i },
+        text: { textSize: i },
+        shape: { shapeSize: i },
+        eraser: {},
+      }[tool]
     );
   const pickTool = (next: InkToolChoice) => {
     setPalette(null);
@@ -614,7 +947,21 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
           <StampIcon />
         </ToolButton>
         <ToolButton
-          label="Eraser (removes whole strokes and stamps)"
+          label="Text (tap to type, tap a text to edit)"
+          active={tool === "text"}
+          onClick={() => pickTool("text")}
+        >
+          <TextIcon />
+        </ToolButton>
+        <ToolButton
+          label="Shapes (line, arrow, ellipse, rectangle)"
+          active={tool === "shape"}
+          onClick={() => pickTool("shape")}
+        >
+          <ShapesIcon />
+        </ToolButton>
+        <ToolButton
+          label="Eraser (removes whole strokes and objects)"
           active={tool === "eraser"}
           onClick={() => pickTool("eraser")}
         >
@@ -653,6 +1000,18 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                 </span>
               </button>
             )}
+            {tool === "shape" &&
+              SHAPE_KINDS.map((k) => (
+                <ToolButton
+                  key={k}
+                  label={`Shape: ${SHAPE_LABELS[k]}`}
+                  active={k === shape}
+                  onClick={() => updateSettings({ shape: k })}
+                >
+                  <ShapeKindIcon kind={k} />
+                </ToolButton>
+              ))}
+            {tool === "shape" && <Divider />}
             {colors.map((c) => (
               <button
                 key={c}
@@ -681,10 +1040,10 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                     borderRadius: 999,
                     background: inkCss(
                       c,
-                      isPen || isStampTool ? "pen" : "highlighter",
+                      isHighlighter ? "highlighter" : "pen",
                       "var(--color-text)"
                     ),
-                    opacity: isPen || isStampTool ? 1 : 0.75,
+                    opacity: isHighlighter ? 0.75 : 1,
                     border: "1px solid rgba(0,0,0,0.12)",
                   }}
                 />
@@ -818,6 +1177,7 @@ function StampPreview({ kind, px }: { kind: InkStampKind; px: number }) {
 
 /** A stamp's glyph centred on (x, y) */
 function StampGlyph({
+  id,
   x,
   y,
   stamp,
@@ -826,6 +1186,7 @@ function StampGlyph({
   notation,
   opacity = 1,
 }: {
+  id?: string;
   x: number;
   y: number;
   stamp: InkStampKind;
@@ -838,6 +1199,7 @@ function StampGlyph({
   const [x0, y0, x1, y1] = def.box;
   return (
     <text
+      data-ink-stamp={id}
       x={x - ((x0 + x1) / 2) * fontPx}
       y={y + ((y0 + y1) / 2) * fontPx}
       fontFamily={MUSIC_FONT}
@@ -1006,6 +1368,37 @@ const StampIcon = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" {...iconProps}>
     <path d="M9 3h6v4l-1 5h4a2 2 0 012 2v2H4v-2a2 2 0 012-2h4L9 7V3z" />
     <path d="M5 20h14" />
+  </svg>
+);
+
+const SHAPE_LABELS: Record<InkShapeKind, string> = {
+  line: "line",
+  arrow: "arrow",
+  ellipse: "ellipse",
+  rect: "rectangle",
+};
+
+const TextIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" {...iconProps}>
+    <path d="M5 6V4h14v2" />
+    <path d="M12 4v16" />
+    <path d="M9 20h6" />
+  </svg>
+);
+
+const ShapesIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" {...iconProps}>
+    <circle cx="8" cy="9" r="5" />
+    <rect x="11" y="12" width="9" height="8" rx="1" />
+  </svg>
+);
+
+const ShapeKindIcon = ({ kind }: { kind: InkShapeKind }) => (
+  <svg width="17" height="17" viewBox="0 0 24 24" {...iconProps}>
+    {kind === "line" && <path d="M5 19L19 5" />}
+    {kind === "arrow" && <path d="M5 19L19 5M11 5h8v8" />}
+    {kind === "ellipse" && <ellipse cx="12" cy="12" rx="9" ry="6" />}
+    {kind === "rect" && <rect x="4" y="6" width="16" height="12" rx="1" />}
   </svg>
 );
 

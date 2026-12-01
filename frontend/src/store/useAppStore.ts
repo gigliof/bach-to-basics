@@ -8,6 +8,7 @@ import type {
   Finger,
   InkColor,
   InkMark,
+  InkShapeKind,
   InkStampKind,
 } from "@bach-to-basics/shared";
 import type { InstrumentId } from "../engine/AudioEngine";
@@ -79,7 +80,7 @@ export interface SpeedTrainerSettings {
   currentPct: number; // current ramp position
 }
 
-export type InkToolChoice = "pen" | "highlighter" | "stamp" | "eraser";
+export type InkToolChoice = "pen" | "highlighter" | "stamp" | "text" | "shape" | "eraser";
 
 /** Undo / redo of annotation changes, for the song that is open (not saved). */
 export interface InkHistory {
@@ -165,6 +166,11 @@ export interface AppSettings {
   stamp: InkStampKind;
   stampColor: InkColor;
   stampSize: number;
+  textColor: InkColor;
+  textSize: number;
+  shape: InkShapeKind;
+  shapeColor: InkColor;
+  shapeSize: number;
 }
 
 /** Test Mode: setup screen, a run in progress, or the results screen. */
@@ -338,6 +344,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stamp: "mf",
   stampColor: "ink",
   stampSize: 1,
+  textColor: "ink",
+  textSize: 1,
+  shape: "ellipse",
+  shapeColor: "red",
+  shapeSize: 1,
 };
 
 /** Push every engine-relevant setting to the SyncEngine (startup and reset). */

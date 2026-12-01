@@ -2,8 +2,17 @@ import { describe, it, expect, beforeEach } from "vitest";
 import type { InkStroke, MusicDocument } from "@bach-to-basics/shared";
 import {
   anchorBar,
+  arrowHead,
+  hitsShape,
   hitsStamp,
   hitsStroke,
+  hitsText,
+  moveShape,
+  moveText,
+  placeShape,
+  placeText,
+  toShape,
+  toText,
   indexBars,
   isStampKind,
   moveStamp,
@@ -203,5 +212,68 @@ describe("sheet stamps", () => {
     expect([...listed].sort()).toEqual(Object.keys(STAMPS).sort());
     expect(isStampKind("mf")).toBe(true);
     expect(isStampKind("toString")).toBe(false);
+  });
+});
+
+describe("sheet shapes and text", () => {
+  const bars = [bar(0, 0, 0), bar(1, 100, 0), bar(2, 0, 100)];
+  const idx = indexBars(bars);
+
+  it("a shape keeps its two points in its bar when the score is laid out again", () => {
+    const s = toShape(10, 20, 90, 60, bars[0], {
+      id: "s",
+      shape: "rect",
+      color: "red",
+      sizePx: 2.4,
+    });
+    expect(s).toMatchObject({ tool: "shape", bar: 0, x1: 0.1, y1: 0.25, x2: 0.9, y2: 0.75 });
+    const half = placeShape(s, indexBars([bar(0, 200, 100, 50, 40)]))!;
+    expect(half.x1).toBeCloseTo(205);
+    expect(half.y2).toBeCloseTo(130);
+    expect(half.sizePx).toBeCloseTo(1.2);
+  });
+
+  it("hits a shape on its outline, not inside or away from it", () => {
+    const opts = { id: "e", color: "red" as const, sizePx: 2 };
+    const ellipse = placeShape(toShape(0, 0, 80, 40, bars[0], { ...opts, shape: "ellipse" }), idx)!;
+    expect(hitsShape(ellipse, 40, 0, 0)).toBe(true); // top of the outline
+    expect(hitsShape(ellipse, 80, 20, 0)).toBe(true); // right end
+    expect(hitsShape(ellipse, 40, 20, 0)).toBe(false); // the middle
+    const rect = placeShape(toShape(0, 0, 80, 40, bars[0], { ...opts, shape: "rect" }), idx)!;
+    expect(hitsShape(rect, 0, 20, 0)).toBe(true);
+    expect(hitsShape(rect, 40, 20, 0)).toBe(false);
+    const arrow = placeShape(toShape(0, 0, 80, 0, bars[0], { ...opts, shape: "arrow" }), idx)!;
+    expect(hitsShape(arrow, 40, 1, 0)).toBe(true);
+    expect(hitsShape(arrow, 40, 20, 0)).toBe(false);
+  });
+
+  it("an arrowhead points back from the tip, on both sides", () => {
+    const [ax, ay, bx, by] = arrowHead(0, 0, 100, 0, 2);
+    expect(ax).toBeLessThan(100);
+    expect(bx).toBeLessThan(100);
+    expect(Math.sign(ay)).toBe(-Math.sign(by));
+  });
+
+  it("moving a shape into another bar re-anchors it and keeps its size", () => {
+    const placed = placeShape(
+      toShape(10, 10, 30, 30, bars[0], { id: "l", shape: "line", color: "ink", sizePx: 2 }),
+      idx
+    )!;
+    const moved = moveShape(placed, 100, 0, bars);
+    expect(moved.bar).toBe(1);
+    const again = placeShape(moved, idx)!;
+    expect(again.x1).toBeCloseTo(110);
+    expect(again.x2).toBeCloseTo(130);
+  });
+
+  it("a text follows its bar, can be hit on its words, and moves", () => {
+    const t = toText(20, 40, bars[0], { id: "t", text: "rit.", color: "blue", fontPx: 16 });
+    expect(t).toMatchObject({ tool: "text", text: "rit.", bar: 0, x: 0.2, y: 0.5, size: 0.2 });
+    const placed = placeText(t, idx)!;
+    expect(hitsText(placed, 25, 40, 0)).toBe(true);
+    expect(hitsText(placed, 90, 40, 0)).toBe(false);
+    expect(hitsText(placed, 25, 70, 0)).toBe(false);
+    const moved = moveText(placed, 0, 100, bars);
+    expect(moved).toMatchObject({ bar: 2, text: "rit." });
   });
 });

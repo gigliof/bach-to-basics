@@ -11,9 +11,12 @@ import { getStroke } from "perfect-freehand";
 import type {
   InkColor,
   InkMark,
+  InkShape,
+  InkShapeKind,
   InkStamp,
   InkStampKind,
   InkStroke,
+  InkText,
   InkTool,
 } from "@bach-to-basics/shared";
 import type { SheetBarBox } from "./sheetEditing";
@@ -38,7 +41,11 @@ const COLOR_HEX: Record<Exclude<InkColor, "ink">, { pen: string; highlighter: st
 };
 
 /** CSS colour of a stroke. "ink" is the score's own notation colour. */
-export function inkCss(color: InkColor, tool: InkTool | "stamp", notation: string): string {
+export function inkCss(
+  color: InkColor,
+  tool: InkTool | "stamp" | "text" | "shape",
+  notation: string
+): string {
   if (color === "ink") return notation;
   return COLOR_HEX[color][tool === "highlighter" ? "highlighter" : "pen"];
 }
@@ -305,6 +312,206 @@ export function moveStamp(
     id: placed.stamp.id,
     stamp: placed.stamp.stamp,
     color: placed.stamp.color,
+    fontPx: placed.fontPx,
+  });
+}
+
+// ── Shapes and text ──────────────────────────────────────────────────────────
+
+export const isStroke = (m: InkMark): m is InkStroke =>
+  m.tool === "pen" || m.tool === "highlighter";
+export const isShape = (m: InkMark): m is InkShape => m.tool === "shape";
+export const isText = (m: InkMark): m is InkText => m.tool === "text";
+
+export const SHAPE_KINDS: InkShapeKind[] = ["line", "arrow", "ellipse", "rect"];
+export const isShapeKind = (v: unknown): v is InkShapeKind =>
+  typeof v === "string" && (SHAPE_KINDS as string[]).includes(v);
+/** Shape line widths in pixels, fine to bold */
+export const SHAPE_SIZES = [1.5, 2.5, 4] as const;
+/** Text sizes as multiples of the score's music font size */
+export const TEXT_SIZES = [0.45, 0.6, 0.8] as const;
+/** Text annotations use the score's own text font */
+export const TEXT_FONT = "Georgia, 'Times New Roman', serif";
+/** Rough width of a text character, in ems (for hit-testing without the DOM) */
+const CHAR_EM = 0.52;
+
+/** A shape dragged from (x1, y1) to (x2, y2), anchored to `bar`. */
+export function toShape(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  bar: SheetBarBox,
+  opts: { id: string; shape: InkShapeKind; color: InkColor; sizePx: number }
+): InkShape {
+  return {
+    id: opts.id,
+    tool: "shape",
+    shape: opts.shape,
+    color: opts.color,
+    bar: bar.index,
+    x1: round((x1 - bar.x) / bar.w),
+    y1: round((y1 - bar.y) / bar.h),
+    x2: round((x2 - bar.x) / bar.w),
+    y2: round((y2 - bar.y) / bar.h),
+    size: round(opts.sizePx / bar.h),
+  };
+}
+
+export interface PlacedShape {
+  shape: InkShape;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  sizePx: number;
+}
+
+export function placeShape(
+  shape: InkShape,
+  barsByIndex: Map<number, SheetBarBox>
+): PlacedShape | null {
+  const bar = barsByIndex.get(shape.bar);
+  if (!bar) return null;
+  return {
+    shape,
+    x1: bar.x + shape.x1 * bar.w,
+    y1: bar.y + shape.y1 * bar.h,
+    x2: bar.x + shape.x2 * bar.w,
+    y2: bar.y + shape.y2 * bar.h,
+    sizePx: shape.size * bar.h,
+  };
+}
+
+/** The arrowhead of an arrow from (x1, y1) to (x2, y2): its two barbs' ends */
+export function arrowHead(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  sizePx: number
+): [number, number, number, number] {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const head = Math.min(len * 0.45, 8 + sizePx * 3);
+  const ux = (x2 - x1) / len;
+  const uy = (y2 - y1) / len;
+  const spread = 0.5; // radians either side
+  const cos = Math.cos(spread);
+  const sin = Math.sin(spread);
+  return [
+    x2 - head * (ux * cos - uy * sin),
+    y2 - head * (uy * cos + ux * sin),
+    x2 - head * (ux * cos + uy * sin),
+    y2 - head * (uy * cos - ux * sin),
+  ];
+}
+
+/** Did a point (with `radius`) touch the shape's line? */
+export function hitsShape(placed: PlacedShape, x: number, y: number, radius: number): boolean {
+  const reach = radius + placed.sizePx / 2 + 2;
+  const { x1, y1, x2, y2 } = placed;
+  const seg = (ax: number, ay: number, bx: number, by: number) =>
+    distToSegment(x, y, [ax, ay, 0], [bx, by, 0]) <= reach;
+  switch (placed.shape.shape) {
+    case "line":
+    case "arrow":
+      return seg(x1, y1, x2, y2);
+    case "rect":
+      return (
+        seg(x1, y1, x2, y1) || seg(x2, y1, x2, y2) || seg(x2, y2, x1, y2) || seg(x1, y2, x1, y1)
+      );
+    case "ellipse": {
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.abs(x2 - x1) / 2;
+      const ry = Math.abs(y2 - y1) / 2;
+      if (rx < 1 || ry < 1) return seg(x1, y1, x2, y2);
+      // Distance to the outline, measured along the ray from the centre
+      const k = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (k === 0) return Math.min(rx, ry) <= reach;
+      const ex = cx + (x - cx) / k;
+      const ey = cy + (y - cy) / k;
+      return Math.hypot(x - ex, y - ey) <= reach;
+    }
+  }
+}
+
+/** The shape moved by (dx, dy), re-anchored to the bar its first point lands on. */
+export function moveShape(
+  placed: PlacedShape,
+  dx: number,
+  dy: number,
+  bars: SheetBarBox[]
+): InkShape {
+  const bar = anchorBar(bars, placed.x1 + dx, placed.y1 + dy);
+  if (!bar) return placed.shape;
+  return toShape(placed.x1 + dx, placed.y1 + dy, placed.x2 + dx, placed.y2 + dy, bar, {
+    id: placed.shape.id,
+    shape: placed.shape.shape,
+    color: placed.shape.color,
+    sizePx: placed.sizePx,
+  });
+}
+
+/** A text whose left edge and vertical centre are at (x, y), anchored to `bar`. */
+export function toText(
+  x: number,
+  y: number,
+  bar: SheetBarBox,
+  opts: { id: string; text: string; color: InkColor; fontPx: number }
+): InkText {
+  return {
+    id: opts.id,
+    tool: "text",
+    text: opts.text,
+    color: opts.color,
+    bar: bar.index,
+    x: round((x - bar.x) / bar.w),
+    y: round((y - bar.y) / bar.h),
+    size: round(opts.fontPx / bar.h),
+  };
+}
+
+export interface PlacedText {
+  text: InkText;
+  /** Left edge, vertical centre */
+  x: number;
+  y: number;
+  fontPx: number;
+  /** Estimated width */
+  width: number;
+}
+
+export function placeText(text: InkText, barsByIndex: Map<number, SheetBarBox>): PlacedText | null {
+  const bar = barsByIndex.get(text.bar);
+  if (!bar) return null;
+  const fontPx = text.size * bar.h;
+  return {
+    text,
+    x: bar.x + text.x * bar.w,
+    y: bar.y + text.y * bar.h,
+    fontPx,
+    width: Math.max(1, text.text.length) * CHAR_EM * fontPx,
+  };
+}
+
+export function hitsText(placed: PlacedText, x: number, y: number, radius: number): boolean {
+  const halfH = Math.max(placed.fontPx * 0.6, 8) + radius;
+  return (
+    x >= placed.x - radius &&
+    x <= placed.x + placed.width + radius &&
+    Math.abs(y - placed.y) <= halfH
+  );
+}
+
+/** The text moved by (dx, dy), re-anchored to the bar its start lands on. */
+export function moveText(placed: PlacedText, dx: number, dy: number, bars: SheetBarBox[]): InkText {
+  const bar = anchorBar(bars, placed.x + dx, placed.y + dy);
+  if (!bar) return placed.text;
+  return toText(placed.x + dx, placed.y + dy, bar, {
+    id: placed.text.id,
+    text: placed.text.text,
+    color: placed.text.color,
     fontPx: placed.fontPx,
   });
 }
