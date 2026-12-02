@@ -4,6 +4,7 @@ import { syncEngine } from "../../engine/SyncEngine";
 import { useAppStore } from "../../store/useAppStore";
 import bus from "../../engine/EventBus";
 import { shortDeviceName } from "../../utils/deviceName";
+import { noWebMidiHelp } from "../../utils/midiHelp";
 
 /** Remembered so the app reconnects by itself (e.g. after a Bluetooth drop). */
 const LAST_DEVICE_KEY = "b2b-midi-device";
@@ -65,7 +66,7 @@ export function DevicePanel() {
         const msg = err instanceof Error ? err.message : String(err);
         setErrorMsg(
           !navigator.requestMIDIAccess
-            ? "Web MIDI not supported. Use Chrome or Edge."
+            ? noWebMidiHelp()
             : `MIDI access denied. Check browser permissions. (${msg})`
         );
         setMidiStatus("error");
@@ -224,8 +225,9 @@ export function DevicePanel() {
           }}
         >
           <div
-            className="px-3 py-2 text-xs font-semibold uppercase tracking-wide"
+            className="text-xs font-semibold uppercase tracking-wide"
             style={{
+              padding: "8px 12px",
               color: "var(--color-text-muted)",
               borderBottom: "1px solid var(--color-border)",
             }}
@@ -234,7 +236,11 @@ export function DevicePanel() {
           </div>
 
           {inputs.length === 0 ? (
-            <div className="px-3 py-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
+            <div
+              className="text-xs"
+              style={{ padding: "10px 12px", color: "var(--color-text-muted)" }}
+              data-testid="midi-no-device"
+            >
               No MIDI devices found.
             </div>
           ) : (
@@ -245,8 +251,9 @@ export function DevicePanel() {
                   <li key={name}>
                     <button
                       onClick={() => connectDevice(name)}
-                      className="w-full text-left px-3 py-2 text-xs transition-colors flex items-center gap-2"
+                      className="w-full text-left text-xs transition-colors flex items-center gap-2"
                       style={{
+                        padding: "8px 12px",
                         background: isActive ? "rgba(99,102,241,0.12)" : "transparent",
                         color: isActive ? "var(--color-accent)" : "var(--color-text)",
                         border: "none",
@@ -274,8 +281,9 @@ export function DevicePanel() {
             <div style={{ borderTop: "1px solid var(--color-border)", padding: "4px 0" }}>
               <button
                 onClick={disconnect}
-                className="w-full text-left px-3 py-2 text-xs transition-colors"
+                className="w-full text-left text-xs transition-colors"
                 style={{
+                  padding: "8px 12px",
                   background: "transparent",
                   color: "#f87171",
                   border: "none",
