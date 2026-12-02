@@ -849,9 +849,9 @@ export const useAppStore = create<AppState>((set, get) => {
             // v1: always render with SplendidGrandPiano regardless of the
             // currently-selected live instrument. 99% of users are on the
             // default "grand" anyway; we can extend per-instrument later.
-            const scheduler = new Scheduler(ctx, { lookaheadMs: 86_400_000 });
-            const player = new SplendidGrandPiano(ctx, { scheduler });
-            await player.load;
+            const scheduler = Scheduler(ctx, { lookaheadMs: 86_400_000 });
+            const player = SplendidGrandPiano(ctx, { scheduler });
+            await player.ready;
 
             // Schedule every note. velocity/duration straight from the doc;
             // we ignore current tempoMultiplier/transpose/hand-volume on

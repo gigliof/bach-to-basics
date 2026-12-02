@@ -1,4 +1,5 @@
 import type { NoteEvent } from "@bach-to-basics/shared";
+import { withSampleFallback } from "../utils/sampleStorage";
 
 // ── Instrument catalogue ──────────────────────────────────────────────────────
 
@@ -20,7 +21,8 @@ export const INSTRUMENT_LABELS: Record<InstrumentId, string> = {
 // Minimal common interface shared by all smplr players. Exported so the
 // MP3 export pipeline can type the offline-rendering player the same way.
 export type Player = {
-  load: Promise<unknown>;
+  /** Resolves once the samples are loaded and the instrument can play */
+  ready: Promise<void>;
   /** `time` (seconds, relative to ctx.currentTime) + `duration` enable
    *  offline batch rendering - if omitted, the note plays immediately. */
   start(opts: {
@@ -44,25 +46,23 @@ export type Player = {
  *
  * Accepts `BaseAudioContext` (the common parent of both AudioContext and
  * OfflineAudioContext) so callers can pass an offline context for batch
- * rendering. The smplr classes accept either.
+ * rendering. The smplr instruments accept either.
  */
 export async function createPlayer(id: InstrumentId, ctx: BaseAudioContext): Promise<Player> {
-  const { SplendidGrandPiano, Soundfont, ElectricPiano } = await import("smplr");
+  const { SplendidGrandPiano, Soundfont, ElectricPiano, HttpStorage } = await import("smplr");
+  // Missing or broken sample files fall back to a neighbouring sample
+  const storage = withSampleFallback(HttpStorage);
   switch (id) {
     case "grand":
-      return new SplendidGrandPiano(ctx as AudioContext) as unknown as Player;
+      return SplendidGrandPiano(ctx, { storage }) as unknown as Player;
     case "bright":
-      return new Soundfont(ctx as AudioContext, {
-        instrument: "bright_acoustic_piano",
-      }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "bright_acoustic_piano", storage }) as unknown as Player;
     case "electric":
-      return new ElectricPiano(ctx as AudioContext, { instrument: "CP80" }) as unknown as Player;
+      return ElectricPiano(ctx, { instrument: "CP80", storage }) as unknown as Player;
     case "harpsichord":
-      return new Soundfont(ctx as AudioContext, { instrument: "harpsichord" }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "harpsichord", storage }) as unknown as Player;
     case "honkytonk":
-      return new Soundfont(ctx as AudioContext, {
-        instrument: "honkytonk_piano",
-      }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "honkytonk_piano", storage }) as unknown as Player;
   }
 }
 
@@ -83,7 +83,7 @@ export class AudioEngine {
       try {
         if (!this.ctx) this.ctx = new AudioContext();
         this.player = await createPlayer(this._currentId, this.ctx);
-        await this.player.load;
+        await this.player.ready;
         this._loaded = true;
       } catch (err) {
         // Reset the cached promise so the next call can retry. Without this,
