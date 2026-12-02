@@ -6,6 +6,7 @@ import { TransportControls } from "../components/Transport/TransportControls";
 import { SettingsPanel } from "../components/Transport/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
 import { TestDialogs } from "../components/Test/TestDialogs";
+import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";
 import { ScorePill } from "../components/ScorePill/ScorePill";
 import { useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
@@ -34,7 +35,7 @@ export function PracticeView() {
   const {
     loadMidiFile,
     loadMusicXmlFile,
-    loadScanFile,
+    openScanFile,
     loadAudioFile,
     settings,
     updateSettings,
@@ -142,11 +143,11 @@ export function PracticeView() {
       const kind = fileKind(file.name);
       if (kind === "midi") loadMidiFile(file);
       else if (kind === "musicxml") loadMusicXmlFile(file);
-      else if (kind === "scan") loadScanFile(file);
+      else if (kind === "scan") openScanFile(file);
       else if (kind === "audio") loadAudioFile(file);
       else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
     },
-    [loadMidiFile, loadMusicXmlFile, loadScanFile, loadAudioFile]
+    [loadMidiFile, loadMusicXmlFile, openScanFile, loadAudioFile]
   );
 
   const handleDrop = useCallback(
@@ -367,6 +368,7 @@ export function PracticeView() {
 
       {/* ── Test Mode setup / results ──────────────────────────────────────── */}
       <TestDialogs />
+      <ScanCropDialog />
     </div>
   );
 }

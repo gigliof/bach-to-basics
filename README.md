@@ -27,7 +27,7 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 ### Open almost anything
 
 - **MIDI** (`.mid`) and **MusicXML** (`.musicxml`, `.xml`, `.mxl`).
-- **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). On the iPad you can pick a photo or take one with the camera.
+- **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
 - Drag and drop anywhere, or use **Import**. The app remembers your settings and reopens the last song.
 

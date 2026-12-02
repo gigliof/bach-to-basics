@@ -30,7 +30,7 @@ export function TransportControls() {
     settings,
     loadMidiFile,
     loadMusicXmlFile,
-    loadScanFile,
+    openScanFile,
     loadAudioFile,
     isLoadingDocument,
     loadingMessage,
@@ -95,7 +95,7 @@ export function TransportControls() {
     const kind = fileKind(file.name);
     if (kind === "midi") loadMidiFile(file);
     else if (kind === "musicxml") loadMusicXmlFile(file);
-    else if (kind === "scan") loadScanFile(file);
+    else if (kind === "scan") openScanFile(file);
     else if (kind === "audio") loadAudioFile(file);
     else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
   };

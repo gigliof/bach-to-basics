@@ -234,6 +234,12 @@ export interface AppState {
   loadMusicXmlFile: (file: File) => Promise<void>;
   /** Sheet music read by OMR: a PDF, or a photo / scan of a page */
   loadScanFile: (file: File) => Promise<void>;
+  /** A PDF is read straight away; a photo or screenshot first opens the crop dialog */
+  openScanFile: (file: File) => void;
+  /** The photo / screenshot waiting in the crop dialog, if any */
+  pendingScan: File | null;
+  /** Close the crop dialog; with a file, read it */
+  finishScanCrop: (file: File | null) => void;
   loadAudioFile: (file: File) => Promise<void>;
   generateFingering: () => Promise<void>;
   /** Set (or clear, with null) the finger of one note, e.g. from the Pencil on the sheet */
@@ -405,6 +411,7 @@ export const useAppStore = create<AppState>((set, get) => {
     isExportingMp3: false,
     loadError: null,
     loadingMessage: null,
+    pendingScan: null,
     status: "stopped",
     currentSeconds: 0,
     tempoMultiplier: 1.0,
@@ -505,6 +512,16 @@ export const useAppStore = create<AppState>((set, get) => {
       } finally {
         set({ isLoadingDocument: false });
       }
+    },
+
+    openScanFile: (file: File) => {
+      if (/\.pdf$/i.test(file.name)) void get().loadScanFile(file);
+      else set({ pendingScan: file, loadError: null });
+    },
+
+    finishScanCrop: (file: File | null) => {
+      set({ pendingScan: null });
+      if (file) void get().loadScanFile(file);
     },
 
     loadScanFile: async (file: File) => {
