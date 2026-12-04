@@ -4,6 +4,10 @@ fastapi>=0.111
 starlette>=1.3.1
 uvicorn[standard]>=0.30
 python-multipart>=0.0.31
+# FastAPI 0.165 calls opentelemetry's get_logger with arguments that
+# opentelemetry-api 1.46 no longer accepts, so every request fails.
+# Drop this once FastAPI supports 1.46.
+opentelemetry-api<1.46
 pydantic>=2.0
 defusedxml>=0.7
 
