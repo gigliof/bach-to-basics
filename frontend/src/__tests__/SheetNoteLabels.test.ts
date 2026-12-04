@@ -188,11 +188,12 @@ describe("hover preview", () => {
     expect(findHoveredNote([], 0, 0)).toBeNull();
   });
 
-  it("names the note with its octave, and the played note when transposed", () => {
+  it("names the note with its octave, as drawn on the (transposed) sheet", () => {
     expect(previewLabel({ midi: 61, accidentalMode: 0, keySignature: 0 }, 0, false)).toBe("C♯4");
     expect(previewLabel({ midi: 70, accidentalMode: 0, keySignature: -1 }, 0, false)).toBe("B♭4");
-    expect(previewLabel({ midi: 64, accidentalMode: 0, keySignature: 0 }, 2, false)).toBe(
-      "E4 → F♯4"
-    );
+    // E4 in C, transposed up a tone: the sheet is in D, the note is F♯4
+    expect(previewLabel({ midi: 64, accidentalMode: 0, keySignature: 2 }, 2, false)).toBe("F♯4");
+    // Down a semitone into B♭ major: E4 becomes E♭4
+    expect(previewLabel({ midi: 64, accidentalMode: 0, keySignature: -2 }, -1, false)).toBe("E♭4");
   });
 });

@@ -23,10 +23,15 @@ export function SheetChordLabels({
 }) {
   const enabled = useAppStore((s) => s.settings.sheetChordNames);
   const useFlats = useAppStore((s) => s.settings.useFlats);
-  const chords = useMemo(
-    () => (enabled && layout && !layout.fileHasChords ? detectChords(layout.notes, useFlats) : []),
-    [enabled, layout, useFlats]
-  );
+  const transpose = useAppStore((s) => s.settings.transposeSemitones);
+  const chords = useMemo(() => {
+    if (!enabled || !layout || layout.fileHasChords) return [];
+    // Named in the key the sheet is drawn in
+    const notes = transpose
+      ? layout.notes.map((n) => ({ ...n, midi: n.midi + transpose }))
+      : layout.notes;
+    return detectChords(notes, useFlats);
+  }, [enabled, layout, useFlats, transpose]);
   const size = compact ? 10 : 13;
   // Measure each name and nudge crowded ones right so neighbours never overlap
   const placed = useMemo(() => {

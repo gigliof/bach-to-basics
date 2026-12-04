@@ -14,6 +14,7 @@ import bus from "../engine/EventBus";
 import { midiToPitch, keySignatureToLabel } from "@bach-to-basics/shared";
 import { syncEngine } from "../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
+import { transposeKeyName } from "../utils/sheetTranspose";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
   piano: "Piano",
@@ -589,7 +590,7 @@ function PianoModeBackground() {
 // ── Status bar ────────────────────────────────────────────────────────────────
 
 function StatusBar() {
-  const { document: doc, currentSeconds, tempoMultiplier, status } = useAppStore();
+  const { document: doc, currentSeconds, tempoMultiplier, status, settings } = useAppStore();
   const [lastNote, setLastNote] = useState<string>("");
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -612,7 +613,17 @@ function StatusBar() {
     `${Math.floor(s / 60)}:${Math.floor(s % 60)
       .toString()
       .padStart(2, "0")}`;
-  const keySig = doc?.keySignature ? keySignatureToLabel(doc.keySignature) : null;
+  // With Transpose on, the key it's played (and drawn) in, and the written one
+  const keySig = doc?.keySignature
+    ? settings.transposeSemitones
+      ? `${transposeKeyName(
+          doc.keySignature.key,
+          doc.keySignature.scale,
+          settings.transposeSemitones,
+          settings.useFlats
+        )} ${doc.keySignature.scale} (from ${keySignatureToLabel(doc.keySignature)})`
+      : keySignatureToLabel(doc.keySignature)
+    : null;
   const isActive = status === "playing" || status === "paused";
 
   return (

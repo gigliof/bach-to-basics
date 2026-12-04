@@ -29,7 +29,9 @@ function forEachNote(score: Score, fn: (note: Note) => void) {
 export function applySheetPitchColors(
   at: AlphaTabModule,
   score: Score,
-  surface: SheetSurface | null
+  surface: SheetSurface | null,
+  /** Semitones the sheet is drawn transposed by: notes take the colour of the pitch shown */
+  transpose = 0
 ): void {
   const { NoteStyle, NoteSubElement, Color } = at.model;
   const parts = [
@@ -42,7 +44,7 @@ export function applySheetPitchColors(
       for (const p of parts) note.style?.colors.delete(p);
       return;
     }
-    const midi = note.realValue;
+    const midi = note.realValue + transpose;
     let color = cache.get(midi);
     if (!color) {
       const n = parseInt(sheetNoteColor(midi, surface).slice(1), 16);

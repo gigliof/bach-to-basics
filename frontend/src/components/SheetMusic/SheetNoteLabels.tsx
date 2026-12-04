@@ -32,10 +32,15 @@ export function SheetNoteLabels({
         .filter((b) => !b.tied) // a tie continues a note already named
         .map((b) => ({
           b,
-          text: sheetNoteLabel(b, settings.sheetNoteLabelMode, settings.useFlats),
+          // Named as drawn: transposed along with the sheet
+          text: sheetNoteLabel(
+            { ...b, midi: b.midi + settings.transposeSemitones },
+            settings.sheetNoteLabelMode,
+            settings.useFlats
+          ),
         }))
         .filter((l) => l.text),
-    [boxes, settings.sheetNoteLabelMode, settings.useFlats]
+    [boxes, settings.sheetNoteLabelMode, settings.useFlats, settings.transposeSemitones]
   );
   if (labels.length === 0) return null;
 

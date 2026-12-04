@@ -219,11 +219,12 @@ export function findHoveredNote(boxes: SheetNoteBox[], x: number, y: number): Sh
   return best;
 }
 
-/** "C♯4"; with transposition, the written note and the one played: "E4 → F♯4". */
+/**
+ * "C♯4": the note as drawn. With Transpose on, the sheet is drawn in the key
+ * it's played in, so `box.midi` (the written pitch) moves by `transpose`; the
+ * box already carries the transposed key signature.
+ */
 export function previewLabel(box: SheetNote, transpose: number, useFlats: boolean): string {
-  const named = (n: SheetNote) =>
-    `${sheetNoteLabel(n, "all", useFlats)}${Math.floor(n.midi / 12) - 1}`;
-  if (transpose === 0) return named(box);
-  // The played note has no written spelling: follow the key / app setting
-  return `${named(box)} → ${named({ ...box, midi: box.midi + transpose, accidentalMode: 0 })}`;
+  const n = { ...box, midi: box.midi + transpose };
+  return `${sheetNoteLabel(n, "all", useFlats)}${Math.floor(n.midi / 12) - 1}`;
 }

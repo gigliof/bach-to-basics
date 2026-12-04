@@ -19,6 +19,7 @@ import {
 import type * as AlphaTab from "@coderline/alphatab";
 import { pitchColorsOnSheet, type SheetSurface } from "../../utils/pitchColors";
 import { applySheetPitchColors } from "../../utils/sheetPitchColors";
+import { applySheetTranspose } from "../../utils/sheetTranspose";
 import type { AppSettings } from "../../store/useAppStore";
 
 /** How the notes should be coloured on the sheet, or null for black */
@@ -71,6 +72,8 @@ export function SheetMusicView() {
   const alphaTabRef = useRef<typeof AlphaTab | null>(null);
   // The pitch-colour surface the current score was coloured for
   const pitchSurfaceRef = useRef<SheetSurface | null>(null);
+  // The transposition the score on screen is drawn in ("semitones:flats")
+  const sheetKeyRef = useRef("0:false");
   const playerReady = useRef(false); // true once soundFont is loaded
   const scoreLoaded = useRef(false); // true once score SVG is rendered
   const lastScrollTop = useRef(-1);
@@ -205,10 +208,17 @@ export function SheetMusicView() {
       try {
         api.scoreLoaded.on((score) => {
           scoreLoaded.current = true;
-          // Pitch colours go on the model before alphaTab draws it
+          // Transposition and pitch colours go on the model before alphaTab draws it
+          const st = useAppStore.getState().settings;
           try {
-            const surface = sheetSurfaceFor(useAppStore.getState().settings);
-            applySheetPitchColors(alphaTab, score, surface);
+            applySheetTranspose(score, st.transposeSemitones, st.useFlats);
+            sheetKeyRef.current = `${st.transposeSemitones}:${st.useFlats}`;
+          } catch {
+            /* the score as written is still correct to show */
+          }
+          try {
+            const surface = sheetSurfaceFor(st);
+            applySheetPitchColors(alphaTab, score, surface, st.transposeSemitones);
             pitchSurfaceRef.current = surface;
           } catch {
             /* colours are optional; never block the score */
@@ -455,19 +465,26 @@ export function SheetMusicView() {
   // Recolour the notes when pitch colours are switched, or the theme changes
   // the paper (the dark theme draws the score inverted, so colours flip too)
   const pitchSurface = sheetSurfaceFor(settings);
+  // Draw the sheet in the key it's played in when Transpose changes. The flats
+  // setting only matters for F♯ / G♭, the one key it can spell either way.
+  const sheetKey = `${settings.transposeSemitones}:${settings.useFlats}`;
   useEffect(() => {
     const api = apiRef.current;
     const at = alphaTabRef.current;
     if (!api?.score || !at || !scoreLoaded.current) return;
-    if (pitchSurfaceRef.current === pitchSurface) return;
+    const keyChanged = sheetKeyRef.current !== sheetKey;
+    if (!keyChanged && pitchSurfaceRef.current === pitchSurface) return;
+    const { transposeSemitones, useFlats } = useAppStore.getState().settings;
     try {
-      applySheetPitchColors(at, api.score, pitchSurface);
+      if (keyChanged) applySheetTranspose(api.score, transposeSemitones, useFlats);
+      sheetKeyRef.current = sheetKey;
+      applySheetPitchColors(at, api.score, pitchSurface, transposeSemitones);
       pitchSurfaceRef.current = pitchSurface;
       api.render();
     } catch {
       /* ignore */
     }
-  }, [pitchSurface]);
+  }, [pitchSurface, sheetKey]);
 
   // ── stretchForce ──────────────────────────────────────────────────────────
   // Near-natural note spacing (0.1) for a printed-score look in both page mode
