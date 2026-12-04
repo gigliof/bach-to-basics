@@ -62,6 +62,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond) or MP3 (played with the instrument you chose).
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose).
 - **Installable** as an app (PWA) and usable offline once loaded. **Clear all data** erases everything the app keeps on the device.
+- **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected.
 
 ## Getting started
 

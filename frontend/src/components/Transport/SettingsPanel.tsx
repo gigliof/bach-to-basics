@@ -510,6 +510,20 @@ function ResetButton() {
         />
       </div>
 
+      <p
+        data-testid="privacy-note"
+        style={{
+          margin: 0,
+          fontSize: 11,
+          lineHeight: 1.5,
+          color: "var(--color-text-muted)",
+          textAlign: "center",
+        }}
+      >
+        Your songs, edits and scores stay on this device. Files are only sent to the app&apos;s own
+        server to be converted, and nothing is collected.
+      </p>
+
       {/* Logo mark - links to GitHub repo */}
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 8, paddingBottom: 4 }}>
         <a
