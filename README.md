@@ -29,7 +29,7 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 - **MIDI** (`.mid`) and **MusicXML** (`.musicxml`, `.xml`, `.mxl`).
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
-- Drag and drop anywhere, or use **Import**. The app remembers your settings and reopens the last song.
+- Drag and drop anywhere, or use **Import**; or open the demo piece from the start screen. The app remembers your settings and reopens the last song.
 
 > **Conversions aren't perfect.** Reading printed music (OMR), rebuilding notation from MIDI and detecting notes in audio all lose detail. Photos work best flat, sharp, well lit and in black and white; audio works best with solo piano. A **MusicXML** file gives the cleanest sheet music.
 
@@ -59,7 +59,6 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr). The file's **sustain pedal** is played as on a piano.
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
-- **Export** to MIDI, MusicXML, PDF (needs LilyPond) or MP3 (played with the instrument you chose).
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose).
 - **Installable** as an app (PWA) and usable offline once loaded. **Clear all data** erases everything the app keeps on the device.
 - **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected.

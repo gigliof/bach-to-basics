@@ -63,7 +63,7 @@ export default defineConfig({
 
       workbox: {
         // Precache built static assets so the shell loads instantly + works offline.
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,musicxml}"],
 
         // Don't try to precache the soundfont folder (large; fetched lazily by AlphaTab).
         // Bravura.svg is a legacy font format browsers never load (they use .woff2);

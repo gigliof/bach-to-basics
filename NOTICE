@@ -13,6 +13,13 @@ frontend/public/soundfont/sonivox.sf3
     as part of the Android Open Source Project under the Apache License 2.0.
     Used here as the AlphaTab playback soundfont.
 
+frontend/public/demo.musicxml
+    Minuet in G major, BWV Anh. 114 (Notebook for Anna Magdalena Bach, 1725;
+    attributed to Christian Petzold). Public domain. Transcribed to MusicXML
+    from the Mutopia Project edition by Allen Garvin (Mutopia-2017/01/19-75,
+    after the Bach-Gesellschaft edition), which its typesetter placed in the
+    public domain: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=75
+
 ────────────────────────────────────────────────────────────────────────────
 Frontend dependencies (selected - full list in frontend/package.json)
 ────────────────────────────────────────────────────────────────────────────

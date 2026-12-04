@@ -15,6 +15,7 @@ import { midiToPitch, keySignatureToLabel } from "@bach-to-basics/shared";
 import { syncEngine } from "../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
 import { transposeKeyName } from "../utils/sheetTranspose";
+import { keyboardHeightFor } from "../utils/keyboardSize";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
   piano: "Piano",
@@ -350,10 +351,10 @@ export function PracticeView() {
           {/* Piano keyboard: always the bottom singleton (keyed). */}
           <PianoKeyboardView key="kbd" />
         </div>
-      </main>
 
-      {/* ── Empty state overlay ────────────────────────────────────────────── */}
-      {!doc && !isLoadingDocument && <EmptyState onImport={loadFile} />}
+        {/* ── Empty state overlay (above the keyboard) ───────────────────── */}
+        {!doc && !isLoadingDocument && <EmptyState onImport={loadFile} />}
+      </main>
 
       {/* ── Error toast ────────────────────────────────────────────────────── */}
       {loadError && <ErrorToast message={loadError} onDismiss={clearLoadError} />}
@@ -376,13 +377,46 @@ export function PracticeView() {
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 
+/** The file types the app opens, shown on the empty screen: [label, tooltip] */
+const FORMAT_CHIPS: [string, string][] = [
+  ["MIDI", ".mid, .midi"],
+  ["MusicXML", ".musicxml, .xml, .mxl"],
+  ["PDF", "Printed sheet music, read by Audiveris"],
+  ["Photo", "PNG, JPG, TIFF or HEIC photo of sheet music, read by Audiveris"],
+  ["Audio", "MP3, WAV, M4A, OGG, FLAC or AAC, turned into notes by Basic Pitch"],
+];
+
+/** The demo piece bundled with the app (public domain; see NOTICE) */
+const DEMO_URL = "/demo.musicxml";
+const DEMO_NAME = "Minuet in G major, BWV Anh. 114.musicxml";
+
 function EmptyState({ onImport }: { onImport: (file: File) => void }) {
+  const onDemo = async () => {
+    try {
+      const res = await fetch(DEMO_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      onImport(new File([blob], DEMO_NAME, { type: "audio/midi" }));
+    } catch {
+      useAppStore.setState({ loadError: "Couldn't open the demo piece. Check your connection." });
+    }
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Centred in the space above the keyboard, so nothing lands on the keys
+  const [keyboardHeight, setKeyboardHeight] = useState(() => keyboardHeightFor(window.innerWidth));
+  useEffect(() => {
+    const onResize = () => setKeyboardHeight(keyboardHeightFor(window.innerWidth));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   return (
     <div
       style={{
         position: "absolute",
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: keyboardHeight,
         zIndex: 10,
         display: "flex",
         flexDirection: "column",
@@ -417,9 +451,39 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
           No file loaded
         </div>
         <div style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}>
-          Import a MIDI, MusicXML, PDF or photo of sheet music, or an audio recording to start
-          practicing
+          Open sheet music or a recording to start practicing
         </div>
+      </div>
+
+      {/* What the app opens */}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: 6,
+          maxWidth: 340,
+        }}
+      >
+        {FORMAT_CHIPS.map(([label, title]) => (
+          <span
+            key={label}
+            title={title}
+            style={{
+              pointerEvents: "all",
+              cursor: "default",
+              padding: "3px 9px",
+              borderRadius: 999,
+              fontSize: 11,
+              fontWeight: 500,
+              color: "var(--color-text-muted)",
+              border: "1px solid var(--color-border)",
+              background: "var(--color-surface-2)",
+            }}
+          >
+            {label}
+          </span>
+        ))}
       </div>
 
       {/* Primary CTA */}
@@ -456,7 +520,27 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
       </button>
 
       <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -10 }}>
-        or drag &amp; drop anywhere
+        or drag &amp; drop anywhere, or{" "}
+        <button
+          data-testid="try-demo"
+          onClick={onDemo}
+          title="Open the demo piece: Minuet in G major, BWV Anh. 114 (J. S. Bach, attr. C. Petzold)"
+          style={{
+            pointerEvents: "all",
+            padding: 0,
+            border: "none",
+            background: "none",
+            color: "var(--color-accent-text)",
+            fontSize: 11,
+            fontWeight: 600,
+            fontFamily: "inherit",
+            cursor: "pointer",
+            textDecoration: "underline",
+            textUnderlineOffset: 2,
+          }}
+        >
+          try a demo piece
+        </button>
       </span>
 
       <input
