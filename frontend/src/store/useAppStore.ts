@@ -11,7 +11,7 @@ import type {
   InkShapeKind,
   InkStampKind,
 } from "@bach-to-basics/shared";
-import type { InstrumentId } from "../engine/AudioEngine";
+import { createPlayer, type InstrumentId } from "../engine/AudioEngine";
 import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks";
 import {
   isRestorable,
@@ -838,7 +838,9 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         // Lazy-load smplr so this code path doesn't bloat the initial bundle
         // for users who never export.
-        const { renderOffline, Scheduler, SplendidGrandPiano } = await import("smplr");
+        const { renderOffline, Scheduler } = await import("smplr");
+        // Rendered with the instrument chosen for playback
+        const instrument = get().settings.instrument;
 
         // Tail buffer so the final note's release isn't cut off + small lead-in
         // so the first note isn't clipped at sample 0.
@@ -858,16 +860,10 @@ export const useAppStore = create<AppState>((set, get) => {
             //
             // Workaround: construct our own Scheduler with a huge lookahead
             // (effectively infinite) so EVERY note falls within the synchronous
-            // dispatch branch in Scheduler.schedule(). smplr 0.24's
-            // SplendidGrandPiano options now accept SmplrOptions (including
-            // `scheduler`), so we pass it directly to the wrapper rather than
-            // bypassing to the low-level Smplr class.
-            //
-            // v1: always render with SplendidGrandPiano regardless of the
-            // currently-selected live instrument. 99% of users are on the
-            // default "grand" anyway; we can extend per-instrument later.
+            // dispatch branch in Scheduler.schedule(). Every smplr instrument
+            // takes a `scheduler` option, so the chosen one gets it too.
             const scheduler = Scheduler(ctx, { lookaheadMs: 86_400_000 });
-            const player = SplendidGrandPiano(ctx, { scheduler });
+            const player = await createPlayer(instrument, ctx, { scheduler });
             await player.ready;
 
             // Schedule every note. velocity/duration straight from the doc;

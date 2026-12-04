@@ -59,7 +59,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr). The file's **sustain pedal** is played as on a piano.
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
-- **Export** to MIDI, MusicXML, PDF (needs LilyPond) or MP3.
+- **Export** to MIDI, MusicXML, PDF (needs LilyPond) or MP3 (played with the instrument you chose).
 - **Installable** as an app (PWA) and usable offline once loaded. **Clear all data** erases everything the app keeps on the device.
 
 ## Getting started

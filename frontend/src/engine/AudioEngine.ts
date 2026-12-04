@@ -1,6 +1,9 @@
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { withSampleFallback } from "../utils/sampleStorage";
 
+/** smplr's note scheduler (type only: smplr itself is loaded lazily) */
+type Scheduler = ReturnType<typeof import("smplr").Scheduler>;
+
 // ── Instrument catalogue ──────────────────────────────────────────────────────
 
 export type InstrumentId =
@@ -48,21 +51,28 @@ export type Player = {
  * OfflineAudioContext) so callers can pass an offline context for batch
  * rendering. The smplr instruments accept either.
  */
-export async function createPlayer(id: InstrumentId, ctx: BaseAudioContext): Promise<Player> {
+export async function createPlayer(
+  id: InstrumentId,
+  ctx: BaseAudioContext,
+  options: { scheduler?: Scheduler } = {}
+): Promise<Player> {
   const { SplendidGrandPiano, Soundfont, ElectricPiano, HttpStorage } = await import("smplr");
   // Missing or broken sample files fall back to a neighbouring sample
-  const storage = withSampleFallback(HttpStorage);
+  const common = { storage: withSampleFallback(HttpStorage), ...options };
   switch (id) {
     case "grand":
-      return SplendidGrandPiano(ctx, { storage }) as unknown as Player;
+      return SplendidGrandPiano(ctx, common) as unknown as Player;
     case "bright":
-      return Soundfont(ctx, { instrument: "bright_acoustic_piano", storage }) as unknown as Player;
+      return Soundfont(ctx, {
+        instrument: "bright_acoustic_piano",
+        ...common,
+      }) as unknown as Player;
     case "electric":
-      return ElectricPiano(ctx, { instrument: "CP80", storage }) as unknown as Player;
+      return ElectricPiano(ctx, { instrument: "CP80", ...common }) as unknown as Player;
     case "harpsichord":
-      return Soundfont(ctx, { instrument: "harpsichord", storage }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "harpsichord", ...common }) as unknown as Player;
     case "honkytonk":
-      return Soundfont(ctx, { instrument: "honkytonk_piano", storage }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "honkytonk_piano", ...common }) as unknown as Player;
   }
 }
 

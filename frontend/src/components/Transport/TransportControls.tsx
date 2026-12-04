@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAppStore } from "../../store/useAppStore";
+import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
 
@@ -391,7 +391,11 @@ export function TransportControls() {
               />
               <ExportMenuItem
                 label="MP3 audio"
-                sublabel={isExportingMp3 ? "rendering..." : ".mp3"}
+                sublabel={
+                  isExportingMp3
+                    ? "rendering..."
+                    : `.mp3 · ${INSTRUMENT_LABELS[settings.instrument] ?? INSTRUMENT_LABELS.grand}`
+                }
                 enabled={!!doc?.notes?.length && !isExportingMp3}
                 onClick={() => {
                   void exportMp3();
