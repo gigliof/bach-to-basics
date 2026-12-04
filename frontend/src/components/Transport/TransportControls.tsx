@@ -38,8 +38,10 @@ export function TransportControls() {
     exportMusicXml,
     exportPdf,
     exportMp3,
+    exportWav,
     isExportingPdf,
     isExportingMp3,
+    isExportingWav,
     testState,
     openTestSetup,
     cancelTest,
@@ -336,7 +338,11 @@ export function TransportControls() {
               if (doc) (e.currentTarget as HTMLElement).style.background = "rgba(147,51,234,0.14)";
             }}
           >
-            {isExportingPdf || isExportingMp3 ? <SpinnerIcon /> : <DownloadIcon />}
+            {isExportingPdf || isExportingMp3 || isExportingWav ? (
+              <SpinnerIcon />
+            ) : (
+              <DownloadIcon />
+            )}
           </button>
           {exportOpen && exportRect && (
             <div
@@ -403,6 +409,22 @@ export function TransportControls() {
                 }}
                 disabledReason={
                   !doc?.notes?.length ? "No notes to render" : "Already rendering an MP3"
+                }
+              />
+              <ExportMenuItem
+                label="WAV audio"
+                sublabel={
+                  isExportingWav
+                    ? "rendering..."
+                    : `.wav · ${INSTRUMENT_LABELS[settings.instrument] ?? INSTRUMENT_LABELS.grand}`
+                }
+                enabled={!!doc?.notes?.length && !isExportingWav}
+                onClick={() => {
+                  void exportWav();
+                  setExportOpen(false);
+                }}
+                disabledReason={
+                  !doc?.notes?.length ? "No notes to render" : "Already rendering a WAV"
                 }
               />
             </div>

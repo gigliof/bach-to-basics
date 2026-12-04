@@ -202,6 +202,7 @@ export interface AppState {
   isExportingPdf: boolean;
   /** True while MP3 export is in flight (frontend offline-render → backend FFmpeg) */
   isExportingMp3: boolean;
+  isExportingWav: boolean;
   loadError: string | null;
   /** Non-null during slow imports (e.g. OMR) to show a descriptive message */
   loadingMessage: string | null;
@@ -255,6 +256,7 @@ export interface AppState {
   exportMusicXml: () => void;
   exportPdf: () => Promise<void>;
   exportMp3: () => Promise<void>;
+  exportWav: () => Promise<void>;
   play: () => void;
   pause: () => void;
   stop: () => void;
@@ -409,6 +411,7 @@ export const useAppStore = create<AppState>((set, get) => {
     isGeneratingFingering: false,
     isExportingPdf: false,
     isExportingMp3: false,
+    isExportingWav: false,
     loadError: null,
     loadingMessage: null,
     pendingScan: null,
@@ -781,8 +784,8 @@ export const useAppStore = create<AppState>((set, get) => {
     // ── Export ──────────────────────────────────────────────────────────────
     // MIDI + MusicXML are blob-and-download from data we already have in memory.
     // PDF requires a backend round-trip (music21 + LilyPond / Audiveris).
-    // MP3 is intentionally NOT here yet - it needs an OfflineAudioContext WAV
-    // pipeline which is a separate feature.
+    // MP3 and WAV render the song offline with smplr (renderSongWav); MP3 is
+    // then encoded on the backend.
 
     exportMidi: () => {
       const { document: doc } = get();
@@ -836,61 +839,8 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({ isExportingMp3: true, loadError: null });
       try {
-        // Lazy-load smplr so this code path doesn't bloat the initial bundle
-        // for users who never export.
-        const { renderOffline, Scheduler } = await import("smplr");
         // Rendered with the instrument chosen for playback
-        const instrument = get().settings.instrument;
-
-        // Tail buffer so the final note's release isn't cut off + small lead-in
-        // so the first note isn't clipped at sample 0.
-        const RENDER_TAIL_SEC = 1.5;
-        const RENDER_LEAD_SEC = 0.05;
-
-        const renderResult = await renderOffline(
-          async (ctx) => {
-            // === Working around a real bug in smplr's offline rendering ===
-            //
-            // smplr's default Scheduler uses setInterval to drain queued notes
-            // whose `time` is outside its 200ms lookahead window. setInterval
-            // callbacks NEVER fire during synchronous OfflineAudioContext
-            // rendering, so any note past 200ms would be silently discarded
-            // (you'd get a long silent WAV with only the very first beats
-            // audible). The README's renderOffline example has the same bug.
-            //
-            // Workaround: construct our own Scheduler with a huge lookahead
-            // (effectively infinite) so EVERY note falls within the synchronous
-            // dispatch branch in Scheduler.schedule(). Every smplr instrument
-            // takes a `scheduler` option, so the chosen one gets it too.
-            const scheduler = Scheduler(ctx, { lookaheadMs: 86_400_000 });
-            const player = await createPlayer(instrument, ctx, { scheduler });
-            await player.ready;
-
-            // Schedule every note. velocity/duration straight from the doc;
-            // we ignore current tempoMultiplier/transpose/hand-volume on
-            // purpose - MP3 export is "render the score as-written", not
-            // "render my current practice settings".
-            for (const note of doc.notes) {
-              player.start({
-                note: note.midi,
-                velocity: note.velocity,
-                time: RENDER_LEAD_SEC + note.startSeconds,
-                duration: Math.max(0.05, note.endSeconds - note.startSeconds),
-              });
-            }
-          },
-          {
-            sampleRate: 44100,
-            channels: 2,
-            duration: RENDER_LEAD_SEC + doc.totalDuration + RENDER_TAIL_SEC,
-          }
-        );
-
-        // Encode the AudioBuffer as 16-bit WAV - half the size of float32, the
-        // codec FFmpeg expects, and well within the backend's 200 MB cap for
-        // any practical song length. smplr returns a Blob; we need raw bytes
-        // for base64 encoding.
-        const wavBlob = renderResult.toWav16();
+        const wavBlob = await renderSongWav(doc, get().settings.instrument);
         const wavBuffer = await wavBlob.arrayBuffer();
         const wavBase64 = arrayBufferToBase64(wavBuffer);
 
@@ -911,6 +861,23 @@ export const useAppStore = create<AppState>((set, get) => {
         set({ loadError: msg });
       } finally {
         set({ isExportingMp3: false });
+      }
+    },
+
+    exportWav: async () => {
+      const { document: doc } = get();
+      if (!doc?.notes || doc.notes.length === 0) return;
+
+      set({ isExportingWav: true, loadError: null });
+      try {
+        // Same render as the MP3, saved as is: no server needed
+        const wavBlob = await renderSongWav(doc, get().settings.instrument);
+        triggerDownload(wavBlob, `${safeFilename(doc.title)}.wav`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        set({ loadError: msg });
+      } finally {
+        set({ isExportingWav: false });
       }
     },
 
@@ -1173,6 +1140,88 @@ function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Prom
  *  and characters disallowed on Windows. Browsers further sanitize on download. */
 function safeFilename(name: string): string {
   return name.replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, "_").slice(0, 200) || "untitled";
+}
+
+/**
+ * The song rendered offline with a smplr instrument, as a 16-bit stereo WAV
+ * (used by the MP3 and WAV exports).
+ */
+async function renderSongWav(doc: MusicDocument, instrument: InstrumentId): Promise<Blob> {
+  // Lazy-load smplr so this code path doesn't bloat the initial bundle
+  // for users who never export.
+  const { renderOffline, Scheduler } = await import("smplr");
+
+  // Tail buffer so the final note's release isn't cut off + small lead-in
+  // so the first note isn't clipped at sample 0.
+  const RENDER_TAIL_SEC = 1.5;
+  const RENDER_LEAD_SEC = 0.05;
+  // Notes are scheduled in blocks this long, each a little before it starts
+  const RENDER_BLOCK_SEC = 10;
+  const RENDER_BLOCK_MARGIN_SEC = 1;
+
+  const renderResult = await renderOffline(
+    async (ctx) => {
+      // === Working around a real bug in smplr's offline rendering ===
+      //
+      // smplr's default Scheduler uses setInterval to drain queued notes
+      // whose `time` is outside its 200ms lookahead window. setInterval
+      // callbacks NEVER fire during synchronous OfflineAudioContext
+      // rendering, so any note past 200ms would be silently discarded
+      // (you'd get a long silent WAV with only the very first beats
+      // audible). The README's renderOffline example has the same bug.
+      //
+      // Workaround: construct our own Scheduler with a huge lookahead
+      // (effectively infinite) so EVERY note falls within the synchronous
+      // dispatch branch in Scheduler.schedule(). Every smplr instrument
+      // takes a `scheduler` option, so the chosen one gets it too.
+      const scheduler = Scheduler(ctx, { lookaheadMs: 86_400_000 });
+      const player = await createPlayer(instrument, ctx, { scheduler });
+      await player.ready;
+
+      // Velocity/duration straight from the doc; we ignore current
+      // tempoMultiplier/transpose/hand-volume on purpose - audio export is
+      // "render the score as-written", not "render my current practice settings".
+      const startNote = (note: NoteEvent) =>
+        player.start({
+          note: note.midi,
+          velocity: note.velocity,
+          time: RENDER_LEAD_SEC + note.startSeconds,
+          duration: Math.max(0.05, note.endSeconds - note.startSeconds),
+        });
+
+      // Schedule the notes a block at a time while rendering, not all up
+      // front: every note scheduled but not yet played is still processed on
+      // each slice of audio, so scheduling them all made the render time grow
+      // with the square of the length (a 7-minute piece took ~9 minutes). The
+      // render pauses a little before each block to schedule it.
+      const blocks: NoteEvent[][] = [];
+      for (const note of doc.notes) {
+        const i = Math.max(0, Math.floor(note.startSeconds / RENDER_BLOCK_SEC));
+        (blocks[i] ??= []).push(note);
+      }
+      blocks[0]?.forEach(startNote);
+      for (let i = 1; i < blocks.length; i++) {
+        const block = blocks[i];
+        if (!block) continue;
+        const at = RENDER_LEAD_SEC + i * RENDER_BLOCK_SEC - RENDER_BLOCK_MARGIN_SEC;
+        void ctx.suspend(at).then(() => {
+          block.forEach(startNote);
+          return ctx.resume();
+        });
+      }
+    },
+    {
+      sampleRate: 44100,
+      channels: 2,
+      duration: RENDER_LEAD_SEC + doc.totalDuration + RENDER_TAIL_SEC,
+    }
+  );
+
+  // Encode the AudioBuffer as 16-bit WAV - half the size of float32, the
+  // codec FFmpeg expects, and well within the backend's 200 MB cap for
+  // any practical song length. smplr returns a Blob; we need raw bytes
+  // for base64 encoding.
+  return renderResult.toWav16();
 }
 
 /** Encode a Uint8Array / ArrayBuffer as a standard base64 string.
