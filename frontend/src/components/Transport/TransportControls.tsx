@@ -47,7 +47,13 @@ export function TransportControls() {
     testState,
     openTestSetup,
     cancelTest,
+    inkMode,
+    setInkMode,
   } = useAppStore();
+  // Drawing on the score: offered while the sheet music is on screen
+  const sheetShown =
+    (settings.layoutMode === "sheet" || settings.layoutMode === "all") &&
+    !!(doc?.musicXml || doc?.mxlBuffer);
   const testRunning = testState?.phase === "running";
 
   const [speedOpen, setSpeedOpen] = useState(false);
@@ -586,6 +592,22 @@ export function TransportControls() {
 
         {/* ── Zone 5: Practice tools ──────────────────────────── */}
         <div className="flex items-center shrink-0" style={{ gap: 4 }}>
+          {/* In the toolbar, not floating over the score, so it never covers
+              the music; the drawing tools open on the sheet */}
+          {sheetShown && (
+            <ChipBtn
+              testId="ink-toggle"
+              active={inkMode}
+              onClick={() => setInkMode(!inkMode)}
+              title="Draw on the score with the Pencil or the mouse"
+              aria-label="Draw on the score"
+              aria-pressed={inkMode}
+            >
+              {/* Icons only below 900 px (iPad in portrait), as in the header,
+                  so the whole bar fits */}
+              <PenIcon /> <span className="hidden min-[900px]:inline">Draw</span>
+            </ChipBtn>
+          )}
           {/* A test is played straight through: Wait is switched off for the run
               (and restored afterwards), so the button can't be used meanwhile. */}
           <ChipBtn
@@ -707,7 +729,7 @@ export function TransportControls() {
             aria-label="Toggle metronome"
             aria-pressed={settings.metronomeEnabled}
           >
-            <MetronomeIcon /> Metronome
+            <MetronomeIcon /> <span className="hidden min-[900px]:inline">Metronome</span>
           </ChipBtn>
 
           {/* ── Speed chip with popover ─────────────────────────── */}
@@ -866,6 +888,7 @@ function Btn({
 }
 
 function ChipBtn({
+  testId,
   active,
   onClick,
   title,
@@ -874,6 +897,7 @@ function ChipBtn({
   children,
   disabled,
 }: {
+  testId?: string;
   active: boolean;
   onClick: () => void;
   title?: string;
@@ -884,6 +908,7 @@ function ChipBtn({
 }) {
   return (
     <button
+      data-testid={testId}
       onClick={onClick}
       title={title}
       aria-label={ariaLabel ?? title}
@@ -1028,6 +1053,22 @@ const SpinnerIcon = () => (
     style={{ animation: "spin 1s linear infinite" }}
   >
     <path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" />
+  </svg>
+);
+
+const PenIcon = () => (
+  <svg
+    width="11"
+    height="11"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.4"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M17 3l4 4L8 20l-5 1 1-5L17 3z" />
   </svg>
 );
 

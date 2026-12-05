@@ -18,6 +18,8 @@ import { transposeKeyName } from "../utils/sheetTranspose";
 import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
+import { StatsView } from "../components/Stats/StatsView";
+import { usePracticeTracker } from "../hooks/usePracticeTracker";
 import { relativeDay, visibleSongs } from "../store/library";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
@@ -49,10 +51,17 @@ const APP_MODES = [
     title: "Your songs on this device",
     Icon: () => <LibraryIcon />,
   },
+  {
+    mode: "stats",
+    label: "Stats",
+    title: "Your practice time: days in a row, per day and per song",
+    Icon: () => <StatsIcon />,
+  },
 ] as const;
 
 export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  usePracticeTracker();
 
   const {
     loadMidiFile,
@@ -71,8 +80,8 @@ export function PracticeView() {
     clearNotice,
     document: doc,
     isLoadingDocument,
-    libraryOpen,
-    setLibraryOpen,
+    appMode,
+    setAppMode,
   } = useAppStore();
 
   // Pre-warm sample loading so piano keys respond with minimal latency.
@@ -134,7 +143,7 @@ export function PracticeView() {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (e.code !== "Space" || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-      if (useAppStore.getState().libraryOpen) return;
+      if (useAppStore.getState().appMode !== "practice") return;
       e.preventDefault();
       if (status === "playing") pause();
       else play();
@@ -149,7 +158,7 @@ export function PracticeView() {
       if (e.code !== "ArrowLeft" && e.code !== "ArrowRight") return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-      if (useAppStore.getState().libraryOpen) return;
+      if (useAppStore.getState().appMode !== "practice") return;
       e.preventDefault();
       const { document: d, currentSeconds } = useAppStore.getState();
       if (!d?.notes.length) return;
@@ -190,7 +199,7 @@ export function PracticeView() {
   const { layoutMode } = settings;
   const setLayout = (mode: LayoutMode) => {
     updateSettings({ layoutMode: mode });
-    setLibraryOpen(false);
+    setAppMode("practice");
   };
 
   return (
@@ -273,7 +282,7 @@ export function PracticeView() {
           }}
         >
           {APP_MODES.map(({ mode, label, title, Icon }) => {
-            const active = (mode === "library") === libraryOpen;
+            const active = mode === appMode;
             return (
               <button
                 key={mode}
@@ -281,7 +290,7 @@ export function PracticeView() {
                 aria-selected={active}
                 data-testid={`mode-${mode}`}
                 aria-label={label}
-                onClick={() => setLibraryOpen(mode === "library")}
+                onClick={() => setAppMode(mode)}
                 title={title}
                 className="flex items-center gap-1.5 transition-all font-semibold touch-hit hit-mode"
                 style={{
@@ -311,7 +320,7 @@ export function PracticeView() {
             next to the mode switcher, a little further from it so the two
             groups don't read as one; centring there would collide with the
             right-hand group once it grows (device name, live score). */}
-        {!libraryOpen && (
+        {appMode === "practice" && (
           <div className="flex flex-none items-center min-[1024px]:absolute min-[1024px]:left-1/2 min-[1024px]:-translate-x-1/2">
             {/* Extra space from the mode switcher, only while they sit side by side */}
             <span aria-hidden="true" className="min-[1024px]:hidden" style={{ width: 8 }} />
@@ -403,7 +412,7 @@ export function PracticeView() {
           "all" mode = three full-width horizontal bands stacked vertically:
           sheet (top, horizontal strip) / falling notes (middle) / piano (bottom).
           The dedicated "sheet" mode keeps a full vertical page (better for reading). */}
-      <main className="flex flex-1 overflow-hidden min-h-0 relative" inert={libraryOpen}>
+      <main className="flex flex-1 overflow-hidden min-h-0 relative" inert={appMode !== "practice"}>
         <div
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
           style={{
@@ -449,17 +458,20 @@ export function PracticeView() {
         {!doc && !isLoadingDocument && <EmptyState onImport={loadFile} />}
       </main>
 
-      {/* ── Library (full screen under the header) ─────────────────────────── */}
-      {libraryOpen && <LibraryView onImport={loadFile} onDemo={() => void openDemo(loadFile)} />}
+      {/* ── Library and Stats (full screen under the header) ──────────────── */}
+      {appMode === "library" && (
+        <LibraryView onImport={loadFile} onDemo={() => void openDemo(loadFile)} />
+      )}
+      {appMode === "stats" && <StatsView />}
 
       {/* ── Error toast / notice ───────────────────────────────────────────── */}
       {loadError && <ErrorToast message={loadError} onDismiss={clearLoadError} />}
       {!loadError && notice && <ErrorToast tone="info" message={notice} onDismiss={clearNotice} />}
 
       {/* ── Transport bar and status bar ───────────────────────────────────── */}
-      {/* Under the Library they're covered, so they're inert there: out of the
+      {/* Under Library and Stats they're covered, so they're inert there: out of the
           Tab order and hidden from screen readers. */}
-      <div inert={libraryOpen} style={{ display: "contents" }}>
+      <div inert={appMode !== "practice"} style={{ display: "contents" }}>
         <TransportControls />
         <StatusBar />
       </div>
@@ -495,7 +507,7 @@ async function openDemo(onImport: (file: File) => void) {
     const res = await fetch(DEMO_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
-    useAppStore.getState().setLibraryOpen(false);
+    useAppStore.getState().setAppMode("practice");
     onImport(new File([blob], DEMO_NAME, { type: "application/vnd.recordare.musicxml+xml" }));
   } catch {
     useAppStore.setState({ loadError: "Couldn't open the demo piece. Check your connection." });
@@ -618,7 +630,7 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
           ))}
           {library.length > RECENT_COUNT && (
             <button
-              onClick={() => useAppStore.getState().setLibraryOpen(true)}
+              onClick={() => useAppStore.getState().setAppMode("library")}
               style={{
                 pointerEvents: "all",
                 alignSelf: "center",
@@ -1056,6 +1068,21 @@ const LibraryIcon = () => (
   >
     <path d="M4 4v16M9 4v16" />
     <path d="M14 5l4 15" />
+  </svg>
+);
+
+const StatsIcon = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M5 20V12M12 20V5M19 20v-9" />
   </svg>
 );
 

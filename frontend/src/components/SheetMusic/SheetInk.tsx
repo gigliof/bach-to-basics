@@ -742,7 +742,8 @@ function ShapeSvg({ id, shape, x1, y1, x2, y2, sizePx, color }: ShapeLayout & { 
 
 // ── Button and toolbar ───────────────────────────────────────────────────────
 
-/** Docks the ✎ button and the toolbar to the sheet's visible area. */
+/** Docks the drawing toolbar to the sheet's visible area while drawing (the
+ * Draw button that starts it is in the transport bar). */
 function InkDock({
   areaRef,
   dockBelow,
@@ -752,22 +753,14 @@ function InkDock({
 }) {
   const inkMode = useAppStore((s) => s.inkMode);
   const [area, setArea] = useState<DOMRect | null>(null);
-  // The ✎ button sits just above the virtual piano in every view, however
-  // short the score is (falls back to the sheet's own bottom-right corner)
-  const [keyboard, setKeyboard] = useState<DOMRect | null>(null);
 
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return;
-    const kbd = document.querySelector<HTMLElement>("[data-piano-keyboard]");
-    const update = () => {
-      setArea(el.getBoundingClientRect());
-      setKeyboard(kbd ? kbd.getBoundingClientRect() : null);
-    };
+    const update = () => setArea(el.getBoundingClientRect());
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    if (kbd) ro.observe(kbd);
     window.addEventListener("resize", update);
     return () => {
       ro.disconnect();
@@ -775,39 +768,7 @@ function InkDock({
     };
   }, [areaRef, dockBelow]);
 
-  if (!area || area.width === 0) return null;
-
-  if (!inkMode)
-    return (
-      <button
-        type="button"
-        data-sheet-control
-        data-testid="ink-toggle"
-        aria-label="Draw on the score"
-        title="Draw on the score with the Pencil or the mouse"
-        onClick={() => useAppStore.getState().setInkMode(true)}
-        style={{
-          position: "fixed",
-          left: (keyboard?.height ? keyboard.right : area.right) - 14,
-          top: (keyboard?.height ? keyboard.top : area.bottom) - 14,
-          transform: "translate(-100%, -100%)",
-          zIndex: 30,
-          width: 40,
-          height: 40,
-          borderRadius: 999,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          border: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-          color: "var(--color-accent-text)",
-          boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
-        }}
-      >
-        <PenIcon size={18} />
-      </button>
-    );
+  if (!inkMode || !area || area.width === 0) return null;
 
   return (
     <InkToolbar

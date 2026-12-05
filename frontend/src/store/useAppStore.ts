@@ -43,6 +43,9 @@ import { normalizePeak } from "../utils/audioLevel";
 import type { PitchColorMode } from "../utils/pitchColors";
 
 /** "unsupported": the browser has no Web MIDI; "blocked": it refused access */
+/** Practice: the player; Library: your songs; Stats: your practice time */
+export type AppMode = "practice" | "library" | "stats";
+
 export type MidiProblem = { kind: "unsupported" | "blocked"; message: string };
 export { computeMeasureSeconds, keySignatureToLabel } from "@bach-to-basics/shared";
 export type { InstrumentId } from "../engine/AudioEngine";
@@ -226,8 +229,8 @@ export interface AppState {
   // ── Library ──────────────────────────────────────────────────────────────
   /** Every song kept on this device (the cards; full songs load on open) */
   library: SongEntry[];
-  /** The library screen is showing */
-  libraryOpen: boolean;
+  /** The app's mode, in the header's switcher: Practice is where it opens */
+  appMode: AppMode;
 
   // ── Playback ─────────────────────────────────────────────────────────────
   status: PlaybackStatus;
@@ -296,13 +299,16 @@ export interface AppState {
   setMidiProblem: (problem: MidiProblem | null) => void;
   clearLoadError: () => void;
   clearNotice: () => void;
-  setLibraryOpen: (open: boolean) => void;
+  setAppMode: (mode: AppMode) => void;
   /** Re-read the library from storage */
   refreshLibrary: () => Promise<void>;
   /** Open a song from the library, with its practice settings */
   openSong: (id: string) => Promise<void>;
   /** Rename a song or (un)mark it as a favourite */
-  updateSong: (id: string, patch: Partial<Pick<SongEntry, "title" | "favorite">>) => Promise<void>;
+  updateSong: (
+    id: string,
+    patch: Partial<Pick<SongEntry, "title" | "favorite" | "thumbnail" | "level">>
+  ) => Promise<void>;
   /** Delete a song from the library (closing it if it is open) */
   removeSong: (id: string) => Promise<void>;
   syncEngineState: () => void;
@@ -452,7 +458,7 @@ export const useAppStore = create<AppState>((set, get) => {
     loadingMessage: null,
     notice: null,
     library: [],
-    libraryOpen: false,
+    appMode: "practice",
     pendingScan: null,
     status: "stopped",
     currentSeconds: 0,
@@ -1059,9 +1065,10 @@ export const useAppStore = create<AppState>((set, get) => {
     clearLoadError: () => set({ loadError: null }),
     clearNotice: () => set({ notice: null }),
 
-    setLibraryOpen: (open) => {
-      if (open) void get().refreshLibrary();
-      set({ libraryOpen: open });
+    setAppMode: (mode) => {
+      // Library and Stats show the songs' cards: bring them up to date
+      if (mode !== "practice") void get().refreshLibrary();
+      set({ appMode: mode });
     },
 
     refreshLibrary: async () => {
@@ -1075,7 +1082,7 @@ export const useAppStore = create<AppState>((set, get) => {
         await get().refreshLibrary();
         return;
       }
-      set({ document: doc, libraryOpen: false, loadError: null });
+      set({ document: doc, appMode: "practice", loadError: null });
       await syncEngine.loadDocument(doc);
       // A MIDI import whose sheet music hadn't arrived before it was closed
       if (doc.sourceType === "midi" && !doc.musicXml && doc.midiBuffer)

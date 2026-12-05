@@ -11,12 +11,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { keySignatureToLabel } from "@bach-to-basics/shared";
 import { useAppStore } from "../../store/useAppStore";
 import {
+  LEVEL_NAMES,
+  estimateLevel,
   formatDuration,
+  loadSong,
   relativeDay,
   visibleSongs,
   type LibrarySort,
   type SongEntry,
 } from "../../store/library";
+import { renderSheetThumbnail } from "../../utils/sheetThumbnail";
 import { bestForSong } from "../../utils/bestScores";
 import { FILE_ACCEPT } from "../../utils/fileKinds";
 import { ImportFileButton } from "../ImportFileButton/ImportFileButton";
@@ -25,6 +29,7 @@ const SORTS: [LibrarySort, string][] = [
   ["recent", "Recent"],
   ["title", "Title"],
   ["added", "Added"],
+  ["level", "Level"],
 ];
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -42,7 +47,7 @@ export function LibraryView({
   onImport: (file: File) => void;
   onDemo: () => void;
 }) {
-  const { library, setLibraryOpen, document: openDoc } = useAppStore();
+  const { library, setAppMode, document: openDoc } = useAppStore();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LibrarySort>("recent");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -64,11 +69,40 @@ export function LibraryView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || (e.target as HTMLElement).tagName === "INPUT") return;
-      setLibraryOpen(false);
+      setAppMode("practice");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setLibraryOpen]);
+  }, [setAppMode]);
+
+  // Cards made before they had a level or a thumbnail (or whose sheet music
+  // has only just been made, e.g. after a MIDI import): fill them in, one
+  // song at a time, in the background
+  const missing = library.filter((e) => e.level === undefined || e.thumbnail === undefined);
+  const missingKey = missing.map((e) => e.id).join(",");
+  useEffect(() => {
+    if (!missingKey) return;
+    let cancelled = false;
+    void (async () => {
+      for (const id of missingKey.split(",")) {
+        const doc = await loadSong(id);
+        if (cancelled) return;
+        const entry = useAppStore.getState().library.find((e) => e.id === id);
+        if (!doc || !entry) continue;
+        const patch: Partial<Pick<SongEntry, "level" | "thumbnail">> = {};
+        if (entry.level === undefined) patch.level = estimateLevel(doc);
+        // No sheet music yet: try again another time
+        if (entry.thumbnail === undefined && (doc.musicXml || doc.mxlBuffer)) {
+          patch.thumbnail = await renderSheetThumbnail(doc);
+          if (cancelled) return;
+        }
+        if (Object.keys(patch).length) await useAppStore.getState().updateSong(id, patch);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [missingKey]);
 
   return (
     <div
@@ -96,7 +130,7 @@ export function LibraryView({
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) {
-              setLibraryOpen(false);
+              setAppMode("practice");
               onImport(file);
             }
             e.target.value = "";
@@ -281,7 +315,7 @@ function SongCard({
   isOpen: boolean;
   onRemoved: () => void;
 }) {
-  const { openSong, updateSong, removeSong, setLibraryOpen } = useAppStore();
+  const { openSong, updateSong, removeSong, setAppMode } = useAppStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -293,10 +327,11 @@ function SongCard({
 
   const open = () => {
     if (renaming || menuOpen) return;
-    if (isOpen) setLibraryOpen(false);
+    if (isOpen) setAppMode("practice");
     else void openSong(song.id);
   };
   const meta = [
+    song.level ? `Level ${song.level}` : null,
     song.keySignature ? keySignatureToLabel(song.keySignature) : null,
     formatDuration(song.totalDuration),
     SOURCE_LABELS[song.sourceType] ?? null,
@@ -357,6 +392,9 @@ function SongCard({
         textAlign: "left",
       }}
     >
+      {/* The first bars of the sheet music, or an empty staff */}
+      <SheetThumb svg={song.thumbnail ?? null} />
+
       {/* Title + favourite */}
       <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
         {renaming ? (
@@ -441,7 +479,16 @@ function SongCard({
           {song.composer}
         </span>
       )}
-      <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{meta.join(" · ")}</span>
+      <span
+        style={{ fontSize: 11, color: "var(--color-text-muted)" }}
+        title={
+          song.level
+            ? `Level ${song.level}: ${LEVEL_NAMES[song.level - 1]}, estimated from the notes per second, chord size, range and key`
+            : undefined
+        }
+      >
+        {meta.join(" · ")}
+      </span>
 
       {/* Bottom row: best score, when, menu */}
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto" }}>
@@ -589,6 +636,30 @@ const linkStyle: React.CSSProperties = {
   textDecoration: "underline",
   textUnderlineOffset: 2,
 };
+
+/** The card's picture: the first system of the sheet, scaled to the card */
+function SheetThumb({ svg }: { svg: string | null }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="sheet-thumb"
+      style={{
+        height: 64,
+        marginBottom: 6,
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        borderRadius: 6,
+        // A song without sheet music shows five faint staff lines instead
+        background: svg
+          ? "transparent"
+          : "repeating-linear-gradient(to bottom, transparent 0 6px, var(--color-border) 6px 7px) 0 16px / 100% 35px no-repeat",
+      }}
+      // Made by alphaTab from the song's own sheet music (sanitised on import)
+      dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
+    />
+  );
+}
 
 function Pill({
   tone,

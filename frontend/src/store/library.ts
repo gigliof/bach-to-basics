@@ -55,6 +55,11 @@ export interface SongEntry {
   playedAt: string | null;
   favorite: boolean;
   practice: SongPractice;
+  /** The first system of the sheet music, as SVG markup; null: there's no
+   * sheet music to draw it from; absent: not made yet */
+  thumbnail?: string | null;
+  /** Estimated difficulty, 1 (beginner) to 5 (advanced); absent: not yet */
+  level?: number;
 }
 
 // ── Pure helpers (tested) ─────────────────────────────────────────────────────
@@ -105,10 +110,67 @@ export function entryFromDocument(
     playedAt: existing?.playedAt ?? null,
     favorite: existing?.favorite ?? false,
     practice: existing ? existing.practice : practice,
+    thumbnail: existing?.thumbnail,
+    level: estimateLevel(doc),
   };
 }
 
-export type LibrarySort = "recent" | "title" | "added";
+// ── Difficulty ────────────────────────────────────────────────────────────────
+
+export const LEVEL_NAMES = [
+  "Beginner",
+  "Elementary",
+  "Intermediate",
+  "Upper intermediate",
+  "Advanced",
+];
+
+/** Sharps or flats in the key signature (G major / E minor: 1) */
+export function keyAccidentals(key: KeySignature | null): number {
+  if (!key) return 0;
+  const major = ["C", "G", "D", "A", "E", "B", "F#", "C#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"];
+  const minor = ["A", "E", "B", "F#", "C#", "G#", "D#", "A#", "D", "G", "C", "F", "Bb", "Eb", "Ab"];
+  const name = key.key.replace("♯", "#").replace("♭", "b");
+  const i = (key.scale === "minor" ? minor : major).findIndex(
+    (k) => k.toLowerCase() === name.toLowerCase()
+  );
+  if (i < 0) return 0;
+  return i <= 7 ? i : i - 7;
+}
+
+/**
+ * A rough difficulty, 1 to 5, from what makes a piece hard to play: how many
+ * notes a second, the biggest chord in one hand, how far it ranges over the
+ * keyboard and how many sharps or flats. A hint for choosing what to practise,
+ * not a grade.
+ */
+export function estimateLevel(doc: Pick<MusicDocument, "notes" | "keySignature">): number {
+  const notes = doc.notes;
+  if (!notes.length) return 1;
+  const start = Math.min(...notes.map((n) => n.startSeconds));
+  const end = Math.max(...notes.map((n) => n.endSeconds));
+  // Moments a second when something is played: a chord, or both hands
+  // together, is one moment
+  const onsets = new Set(notes.map((n) => n.startSeconds.toFixed(2))).size;
+  const perSecond = onsets / Math.max(1, end - start);
+  const chords = new Map<string, number>();
+  for (const n of notes) {
+    const k = `${n.hand}:${n.startSeconds.toFixed(2)}`;
+    chords.set(k, (chords.get(k) ?? 0) + 1);
+  }
+  const biggestChord = Math.max(...chords.values());
+  const range = Math.max(...notes.map((n) => n.midi)) - Math.min(...notes.map((n) => n.midi));
+  const accidentals = keyAccidentals(doc.keySignature);
+
+  const points =
+    [3, 4.5, 6, 8].filter((t) => perSecond >= t).length +
+    (biggestChord >= 4 ? 2 : biggestChord === 3 ? 1 : biggestChord === 2 ? 0.5 : 0) +
+    (range >= 48 ? 1.5 : range >= 36 ? 1 : range >= 24 ? 0.5 : 0) +
+    (accidentals >= 4 ? 1 : accidentals >= 2 ? 0.5 : 0);
+  return Math.min(5, Math.max(1, 1 + Math.round(points / 2)));
+}
+
+export type LibrarySort = "recent" | "title" | "added" | "level";
 
 /** The library as shown: filtered by the search text and favourites, then sorted */
 export function visibleSongs(
@@ -124,6 +186,9 @@ export function visibleSongs(
   const byTitle = (a: SongEntry, b: SongEntry) =>
     a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true });
   if (sort === "title") return list.sort(byTitle);
+  // Easiest first; songs not estimated yet at the end
+  if (sort === "level")
+    return list.sort((a, b) => (a.level ?? 9) - (b.level ?? 9) || byTitle(a, b));
   const key: keyof SongEntry = sort === "added" ? "addedAt" : "openedAt";
   return list.sort((a, b) => String(b[key]).localeCompare(String(a[key])) || byTitle(a, b));
 }

@@ -4,12 +4,15 @@ import {
   DEFAULT_PRACTICE,
   composerFromMusicXml,
   entryFromDocument,
+  estimateLevel,
+  keyAccidentals,
   formatDuration,
   relativeDay,
   visibleSongs,
   type SongEntry,
 } from "../store/library";
 import { bestForSong, songFingerprint } from "../utils/bestScores";
+import { compactSvg } from "../utils/sheetThumbnail";
 
 const doc = (over: Partial<MusicDocument> = {}): MusicDocument => ({
   id: "song-1",
@@ -183,5 +186,55 @@ describe("bestForSong", () => {
     });
     expect(bestForSong("fp", s)).toMatchObject({ score: 89, tempoPct: 80 });
     expect(bestForSong("none", s)).toBeNull();
+  });
+});
+
+describe("difficulty level", () => {
+  const note = (midi: number, start: number, hand: "left" | "right" = "right", dur = 0.4) => ({
+    ...doc().notes[0],
+    id: `${hand}${midi}@${start}`,
+    midi,
+    hand,
+    startSeconds: start,
+    endSeconds: start + dur,
+  });
+
+  it("counts sharps and flats in the key", () => {
+    expect(keyAccidentals({ key: "G", scale: "major" })).toBe(1);
+    expect(keyAccidentals({ key: "E", scale: "minor" })).toBe(1);
+    expect(keyAccidentals({ key: "Bb", scale: "major" })).toBe(2);
+    expect(keyAccidentals({ key: "C#", scale: "minor" })).toBe(4);
+    expect(keyAccidentals({ key: "Db", scale: "major" })).toBe(5);
+    expect(keyAccidentals(null)).toBe(0);
+  });
+
+  it("rates a slow one-hand tune 1 and a fast, wide, chordal piece higher", () => {
+    const slow = Array.from({ length: 20 }, (_, i) => note(60 + (i % 5), i));
+    expect(estimateLevel({ notes: slow, keySignature: { key: "C", scale: "major" } })).toBe(1);
+    const busy = Array.from({ length: 160 }, (_, i) => [
+      note(36 + (i % 24), i * 0.12, "left"),
+      note(64 + (i % 30), i * 0.12),
+      note(67 + (i % 30), i * 0.12),
+      note(71 + (i % 30), i * 0.12),
+      note(74 + (i % 30), i * 0.12),
+    ]).flat();
+    expect(estimateLevel({ notes: busy, keySignature: { key: "Db", scale: "major" } })).toBe(5);
+    expect(estimateLevel({ notes: [], keySignature: null })).toBe(1);
+  });
+
+  it("sorts easiest first, songs not rated yet last", () => {
+    const list = [entry({ id: "a", level: 3 }), entry({ id: "b" }), entry({ id: "c", level: 1 })];
+    delete list[1].level;
+    expect(visibleSongs(list, { sort: "level" }).map((s) => s.id)).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("compactSvg", () => {
+  it("rounds coordinates and crops to the drawing with a viewBox", () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="867px" height="135px" class="at-surface-svg"><rect x="12.3456" y="7.0001"/></svg>';
+    expect(compactSvg(svg, { x: 10.2, y: 4.6, width: 300.4, height: 120 })).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="8 3 304 124"><rect x="12.3" y="7.0"/></svg>'
+    );
   });
 });
