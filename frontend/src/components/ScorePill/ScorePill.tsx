@@ -4,9 +4,9 @@ import { useAccuracy } from "../../hooks/useAccuracy";
 import bus from "../../engine/EventBus";
 
 function scoreColor(score: number): string {
-  if (score >= 80) return "#4ade80";
-  if (score >= 50) return "#eab308";
-  return "#ef4444";
+  if (score >= 80) return "var(--color-success-text)";
+  if (score >= 50) return "var(--color-caution-text)";
+  return "var(--color-danger-text)";
 }
 
 /**

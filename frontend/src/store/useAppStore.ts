@@ -13,13 +13,20 @@ import type {
 } from "@bach-to-basics/shared";
 import { createPlayer, type InstrumentId } from "../engine/AudioEngine";
 import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks";
+import { isRestorable, loadSettings, saveSettings } from "./persistence";
 import {
-  isRestorable,
-  loadLastDocument,
-  loadSettings,
-  saveLastDocument,
-  saveSettings,
-} from "./persistence";
+  DEFAULT_PRACTICE,
+  deleteSong,
+  entryFromDocument,
+  getLastSongId,
+  listSongs,
+  loadSong,
+  requestPersistentStorage,
+  saveSong,
+  setLastSongId,
+  type SongEntry,
+  type SongPractice,
+} from "./library";
 import { startTestRun } from "../engine/TestRun";
 import { newId } from "../utils/id";
 import { editFinger, revertFingerEdits as revertDocFingerEdits } from "../utils/fingerEdits";
@@ -34,6 +41,9 @@ import { heicToJpeg, isHeic } from "../utils/fileKinds";
 import { transposeMidiFile, transposedFileSuffix } from "../utils/exportTranspose";
 import { normalizePeak } from "../utils/audioLevel";
 import type { PitchColorMode } from "../utils/pitchColors";
+
+/** "unsupported": the browser has no Web MIDI; "blocked": it refused access */
+export type MidiProblem = { kind: "unsupported" | "blocked"; message: string };
 export { computeMeasureSeconds, keySignatureToLabel } from "@bach-to-basics/shared";
 export type { InstrumentId } from "../engine/AudioEngine";
 export { INSTRUMENT_LABELS } from "../engine/AudioEngine";
@@ -210,6 +220,14 @@ export interface AppState {
   loadError: string | null;
   /** Non-null during slow imports (e.g. OMR) to show a descriptive message */
   loadingMessage: string | null;
+  /** A short message that isn't an error (e.g. "already in your library") */
+  notice: string | null;
+
+  // ── Library ──────────────────────────────────────────────────────────────
+  /** Every song kept on this device (the cards; full songs load on open) */
+  library: SongEntry[];
+  /** The library screen is showing */
+  libraryOpen: boolean;
 
   // ── Playback ─────────────────────────────────────────────────────────────
   status: PlaybackStatus;
@@ -225,6 +243,8 @@ export interface AppState {
   // ── MIDI device ──────────────────────────────────────────────────────────
   midiDeviceName: string | null;
   midiEnabled: boolean;
+  /** Why there's no MIDI at all: the browser has none, or blocked access */
+  midiProblem: MidiProblem | null;
 
   // ── Test Mode ────────────────────────────────────────────────────────────
   testState: TestState | null;
@@ -273,7 +293,18 @@ export interface AppState {
   updateSettings: (patch: Partial<AppSettings>) => void;
   resetSettings: () => void;
   setMidiDevice: (name: string | null) => void;
+  setMidiProblem: (problem: MidiProblem | null) => void;
   clearLoadError: () => void;
+  clearNotice: () => void;
+  setLibraryOpen: (open: boolean) => void;
+  /** Re-read the library from storage */
+  refreshLibrary: () => Promise<void>;
+  /** Open a song from the library, with its practice settings */
+  openSong: (id: string) => Promise<void>;
+  /** Rename a song or (un)mark it as a favourite */
+  updateSong: (id: string, patch: Partial<Pick<SongEntry, "title" | "favorite">>) => Promise<void>;
+  /** Delete a song from the library (closing it if it is open) */
+  removeSong: (id: string) => Promise<void>;
   syncEngineState: () => void;
   openTestSetup: () => void;
   startTest: (hands: TestHand[]) => void;
@@ -419,6 +450,9 @@ export const useAppStore = create<AppState>((set, get) => {
     isExportingMusicXml: false,
     loadError: null,
     loadingMessage: null,
+    notice: null,
+    library: [],
+    libraryOpen: false,
     pendingScan: null,
     status: "stopped",
     currentSeconds: 0,
@@ -429,6 +463,7 @@ export const useAppStore = create<AppState>((set, get) => {
     settings: loadSettings(DEFAULT_SETTINGS),
     midiDeviceName: null,
     midiEnabled: false,
+    midiProblem: null,
     testState: null,
     inkMode: false,
     inkHistory: { docId: null, past: [], future: [] },
@@ -1019,8 +1054,66 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     setMidiDevice: (name) => set({ midiDeviceName: name, midiEnabled: name !== null }),
+    setMidiProblem: (problem) => set({ midiProblem: problem }),
 
     clearLoadError: () => set({ loadError: null }),
+    clearNotice: () => set({ notice: null }),
+
+    setLibraryOpen: (open) => {
+      if (open) void get().refreshLibrary();
+      set({ libraryOpen: open });
+    },
+
+    refreshLibrary: async () => {
+      set({ library: await listSongs() });
+    },
+
+    openSong: async (id) => {
+      const doc = await loadSong(id);
+      if (!doc) {
+        set({ loadError: "Couldn't open this song: it's no longer on this device." });
+        await get().refreshLibrary();
+        return;
+      }
+      set({ document: doc, libraryOpen: false, loadError: null });
+      await syncEngine.loadDocument(doc);
+      // A MIDI import whose sheet music hadn't arrived before it was closed
+      if (doc.sourceType === "midi" && !doc.musicXml && doc.midiBuffer)
+        fetchMusicXml(doc.midiBuffer.slice(0), doc, doc.id).catch(console.warn);
+    },
+
+    updateSong: async (id, patch) => {
+      const entry = get().library.find((e) => e.id === id);
+      if (!entry) return;
+      const title = patch.title
+        ?.replace(/[\x00-\x1f\x7f]/g, "")
+        .trim()
+        .slice(0, 200);
+      const updated: SongEntry = {
+        ...entry,
+        ...patch,
+        title: title || entry.title,
+      };
+      set((s) => ({ library: s.library.map((e) => (e.id === id ? updated : e)) }));
+      // The song's own title is shown in the status bar and used for exports
+      const open = get().document;
+      if (open?.id === id && open.title !== updated.title) {
+        set({ document: { ...open, title: updated.title } });
+        return; // saved with the document
+      }
+      const doc = updated.title !== entry.title ? await loadSong(id) : null;
+      await saveSong(updated, doc ? { ...doc, title: updated.title } : undefined);
+    },
+
+    removeSong: async (id) => {
+      if (get().document?.id === id) {
+        syncEngine.stop();
+        set({ document: null });
+        closePractice();
+      }
+      set((s) => ({ library: s.library.filter((e) => e.id !== id) }));
+      await deleteSong(id);
+    },
 
     openTestSetup: () => {
       if (get().testState?.phase === "running") return;
@@ -1123,31 +1216,136 @@ applySettingsToEngine(useAppStore.getState().settings);
 
 let settingsSaveTimer: ReturnType<typeof setTimeout> | undefined;
 let docSaveTimer: ReturnType<typeof setTimeout> | undefined;
+let practiceSaveTimer: ReturnType<typeof setTimeout> | undefined;
+/** The song whose practice settings are in effect (applied when it loaded) */
+let practiceSongId: string | null = null;
+
 useAppStore.subscribe((state, prev) => {
   if (state.settings !== prev.settings) {
     clearTimeout(settingsSaveTimer);
     settingsSaveTimer = setTimeout(() => saveSettings(useAppStore.getState().settings), 300);
   }
-  // Only fully imported songs; later updates (sheet music arriving from the
-  // backend, generated fingering) re-save the same song.
+  // Only fully imported songs go into the library; later updates (sheet music
+  // arriving from the backend, generated fingering, edits) re-save the song.
   if (state.document !== prev.document && isRestorable(state.document)) {
     clearTimeout(docSaveTimer);
-    docSaveTimer = setTimeout(() => {
-      const doc = useAppStore.getState().document;
-      if (isRestorable(doc)) saveLastDocument(doc).catch(() => {});
-    }, 500);
+    docSaveTimer = setTimeout(() => void keepDocumentInLibrary(), 500);
+  }
+  // The open song remembers its practice settings
+  if (
+    state.document &&
+    state.document.id === practiceSongId &&
+    (state.tempoMultiplier !== prev.tempoMultiplier ||
+      state.loopStart !== prev.loopStart ||
+      state.loopEnd !== prev.loopEnd ||
+      state.settings.transposeSemitones !== prev.settings.transposeSemitones)
+  ) {
+    clearTimeout(practiceSaveTimer);
+    practiceSaveTimer = setTimeout(() => void savePractice(), 500);
+  }
+  // Last practised: when it starts playing
+  if (state.status === "playing" && prev.status !== "playing" && state.document)
+    void touchSong(state.document.id, "playedAt");
+});
+
+function currentPractice(): SongPractice {
+  const s = useAppStore.getState();
+  return {
+    transposeSemitones: s.settings.transposeSemitones,
+    tempoMultiplier: s.tempoMultiplier,
+    loopStart: s.loopStart,
+    loopEnd: s.loopEnd,
+  };
+}
+
+/** Put the open song's practice settings in effect (a new song starts fresh) */
+function applyPractice(p: SongPractice) {
+  const st = useAppStore.getState();
+  if (st.settings.transposeSemitones !== p.transposeSemitones)
+    st.updateSettings({ transposeSemitones: p.transposeSemitones });
+  if (st.tempoMultiplier !== p.tempoMultiplier) st.setTempoMultiplier(p.tempoMultiplier);
+  if (st.loopStart !== p.loopStart || st.loopEnd !== p.loopEnd)
+    st.setLoopPoints(p.loopStart, p.loopEnd);
+}
+
+/** The open song was closed: its practice settings stop applying */
+function closePractice() {
+  practiceSongId = null;
+  applyPractice(DEFAULT_PRACTICE);
+}
+
+bus.on("document:loaded", ({ id }) => {
+  if (id === practiceSongId) return; // the same song again (e.g. its notes arrived)
+  practiceSongId = id;
+  const entry = useAppStore.getState().library.find((e) => e.id === id);
+  applyPractice(entry?.practice ?? DEFAULT_PRACTICE);
+  if (entry) {
+    void touchSong(id, "openedAt");
+    void setLastSongId(id);
   }
 });
 
-/** Reopen the song from the previous visit (no-op if none, or one is already open). */
+function putEntry(entry: SongEntry) {
+  useAppStore.setState((s) => ({
+    library: s.library.some((e) => e.id === entry.id)
+      ? s.library.map((e) => (e.id === entry.id ? entry : e))
+      : [...s.library, entry],
+  }));
+}
+
+async function touchSong(id: string, field: "openedAt" | "playedAt") {
+  const entry = useAppStore.getState().library.find((e) => e.id === id);
+  if (!entry) return;
+  const updated = { ...entry, [field]: new Date().toISOString() };
+  putEntry(updated);
+  await saveSong(updated);
+}
+
+async function savePractice() {
+  const { document: doc, library } = useAppStore.getState();
+  const entry = doc && library.find((e) => e.id === doc.id);
+  if (!entry || doc.id !== practiceSongId) return;
+  const updated = { ...entry, practice: currentPractice() };
+  putEntry(updated);
+  await saveSong(updated);
+}
+
+/**
+ * Save the open song in the library. A song imported again (same notes as a
+ * song already there) opens the library's copy instead, with its fingering
+ * edits, annotations and practice settings.
+ */
+async function keepDocumentInLibrary() {
+  const { document: doc, library } = useAppStore.getState();
+  if (!isRestorable(doc)) return;
+  const existing = library.find((e) => e.id === doc.id) ?? null;
+  if (!existing) {
+    const fingerprint = songFingerprint(doc.notes);
+    const copy = library.find((e) => e.fingerprint === fingerprint);
+    if (copy) {
+      await useAppStore.getState().openSong(copy.id);
+      useAppStore.setState({
+        notice: `"${copy.title}" is already in your library: opened it with your edits.`,
+      });
+      return;
+    }
+  }
+  const entry = entryFromDocument(doc, existing, currentPractice());
+  putEntry(entry);
+  await saveSong(entry, doc);
+  if (!existing) {
+    await setLastSongId(doc.id);
+    requestPersistentStorage();
+  }
+}
+
+/** At startup: read the library and reopen the song from the previous visit. */
 export async function restoreLastDocument(): Promise<void> {
-  const doc = await loadLastDocument();
-  if (!doc || useAppStore.getState().document) return;
-  useAppStore.setState({ document: doc });
-  await syncEngine.loadDocument(doc);
-  // A MIDI import whose sheet music hadn't arrived before the page closed
-  if (doc.sourceType === "midi" && !doc.musicXml && doc.midiBuffer)
-    fetchMusicXml(doc.midiBuffer.slice(0), doc, doc.id).catch(console.warn);
+  await useAppStore.getState().refreshLibrary();
+  const id = await getLastSongId();
+  const { document: open, library } = useAppStore.getState();
+  if (!id || open || !library.some((e) => e.id === id)) return;
+  await useAppStore.getState().openSong(id);
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

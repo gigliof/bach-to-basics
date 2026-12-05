@@ -27,35 +27,33 @@ const lastDevice = (): string | null => {
 export function DevicePanel() {
   const [inputs, setInputs] = useState<string[]>([]);
   const [midiStatus, setMidiStatus] = useState<"idle" | "enabled" | "error">("idle");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [open, setOpen] = useState(false);
   const chipRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const { midiDeviceName, setMidiDevice } = useAppStore();
+  const { midiDeviceName, setMidiDevice, midiProblem, setMidiProblem } = useAppStore();
   // Latest connectDevice, for the WebMidi listeners registered once on mount
   const connectRef = useRef<(name: string) => void>(() => {});
 
-  useEffect(() => {
-    // Reconnect the last used device when it's available and nothing is connected
-    // (on start-up, and when it comes back after a Bluetooth drop or unplug).
-    const tryAutoConnect = () => {
-      const last = lastDevice();
-      if (!last || useAppStore.getState().midiDeviceName) return;
-      if (WebMidi.inputs.some((i) => i.name === last)) connectRef.current(last);
-    };
+  // Ask the browser for MIDI: on start-up, and again from "Try again"
+  const enableMidi = () =>
     WebMidi.enable({ sysex: false })
       .then(() => {
+        setMidiProblem(null);
         setMidiStatus("enabled");
         setInputs(WebMidi.inputs.map((i) => i.name));
         tryAutoConnect();
+        // Once only, also after a retry
+        WebMidi.removeListener("connected");
+        WebMidi.removeListener("disconnected");
         WebMidi.addListener("connected", () => {
           setInputs(WebMidi.inputs.map((i) => i.name));
           tryAutoConnect();
         });
         WebMidi.addListener("disconnected", (e) => {
           setInputs(WebMidi.inputs.map((i) => i.name));
-          // Read the CURRENT device from the store: this effect runs once on mount,
-          // so the `midiDeviceName` captured here would always be the initial null.
+          // Read the CURRENT device from the store: this listener lives on,
+          // so a `midiDeviceName` captured here would go stale.
           if (e.port.name === useAppStore.getState().midiDeviceName) {
             syncEngine.resetLiveInput();
             setMidiDevice(null);
@@ -64,14 +62,27 @@ export function DevicePanel() {
       })
       .catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
-        setErrorMsg(
+        setMidiProblem(
           !navigator.requestMIDIAccess
-            ? noWebMidiHelp()
-            : `MIDI access denied. Check browser permissions. (${msg})`
+            ? { kind: "unsupported", message: noWebMidiHelp() }
+            : {
+                kind: "blocked",
+                message: `The browser blocked MIDI access. Allow MIDI for this site in the browser's site settings, then try again. (${msg})`,
+              }
         );
         setMidiStatus("error");
       });
 
+  // Reconnect the last used device when it's available and nothing is connected
+  // (on start-up, and when it comes back after a Bluetooth drop or unplug).
+  const tryAutoConnect = () => {
+    const last = lastDevice();
+    if (!last || useAppStore.getState().midiDeviceName) return;
+    if (WebMidi.inputs.some((i) => i.name === last)) connectRef.current(last);
+  };
+
+  useEffect(() => {
+    void enableMidi();
     return () => {
       try {
         WebMidi.removeListener("connected");
@@ -83,6 +94,11 @@ export function DevicePanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const retry = () => {
+    setRetrying(true);
+    void enableMidi().finally(() => setRetrying(false));
+  };
+
   // Close popover on outside click
   useEffect(() => {
     if (!open) return;
@@ -93,8 +109,18 @@ export function DevicePanel() {
       )
         setOpen(false);
     };
+    // Escape closes it and puts focus back on the chip
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      chipRef.current?.focus();
+    };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const connectDevice = (name: string) => {
@@ -138,22 +164,81 @@ export function DevicePanel() {
     setOpen(false);
   };
 
-  // Error state
+  // No MIDI at all: a chip that opens the reason, and "Try again" when the
+  // browser blocked it (one without Web MIDI won't change its mind)
   if (midiStatus === "error") {
     return (
-      <div
-        className="flex items-center gap-1.5 text-xs font-semibold cursor-help shrink-0"
-        title={errorMsg ?? "MIDI error"}
-        style={{
-          padding: "4px 10px",
-          borderRadius: 999,
-          fontSize: 12,
-          color: "var(--color-warning)",
-          background: "var(--color-warning-subtle)",
-          border: "1px solid var(--color-warning-border)",
-        }}
-      >
-        ⚠ MIDI
+      <div className="relative shrink-0">
+        <button
+          ref={chipRef}
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label="MIDI unavailable: show why"
+          title="MIDI unavailable"
+          className="flex items-center gap-1.5 text-xs font-semibold shrink-0"
+          style={{
+            padding: "4px 10px",
+            borderRadius: 999,
+            fontSize: 12,
+            cursor: "pointer",
+            fontFamily: "inherit",
+            color: "var(--color-warning-text)",
+            background: "var(--color-warning-subtle)",
+            border: "1px solid var(--color-warning-border)",
+          }}
+        >
+          ⚠ MIDI
+        </button>
+        {open && (
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label="MIDI unavailable"
+            style={{ ...popoverStyle, width: 280, padding: 12 }}
+          >
+            <div
+              style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)", marginBottom: 6 }}
+            >
+              {midiProblem?.kind === "unsupported" ? "No MIDI in this browser" : "MIDI is blocked"}
+            </div>
+            <div
+              data-testid="midi-problem"
+              style={{
+                fontSize: 12,
+                lineHeight: 1.5,
+                color: "var(--color-text-muted)",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {midiProblem?.message ?? "MIDI isn't available."}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--color-text-muted)", marginTop: 6 }}>
+              You can still play along on the on-screen keys.
+            </div>
+            {midiProblem?.kind === "blocked" && (
+              <button
+                onClick={retry}
+                disabled={retrying}
+                style={{
+                  marginTop: 10,
+                  padding: "6px 12px",
+                  borderRadius: 7,
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-surface-2)",
+                  color: "var(--color-text)",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  fontFamily: "inherit",
+                  cursor: retrying ? "wait" : "pointer",
+                  opacity: retrying ? 0.6 : 1,
+                }}
+              >
+                {retrying ? "Trying…" : "Try again"}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -173,11 +258,11 @@ export function DevicePanel() {
         title={connected ? `Connected: ${midiDeviceName}` : "Select MIDI input device"}
         className="flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
         style={{
-          background: connected ? "rgba(34,197,94,0.08)" : "var(--color-warning-subtle)",
+          background: connected ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
           border: connected
-            ? "1px solid rgba(34,197,94,0.5)"
+            ? "1px solid var(--color-success-border)"
             : "1px solid var(--color-warning-border)",
-          color: connected ? "#4ade80" : "var(--color-warning)",
+          color: connected ? "var(--color-success-text)" : "var(--color-warning-text)",
           cursor: "pointer",
           maxWidth: 200,
           borderRadius: 999,
@@ -188,7 +273,10 @@ export function DevicePanel() {
         {connected ? (
           <span
             className="w-1.5 h-1.5 rounded-full shrink-0"
-            style={{ background: "#4ade80", boxShadow: "0 0 6px #4ade80" }}
+            style={{
+              background: "var(--color-success)",
+              boxShadow: "0 0 6px var(--color-success)",
+            }}
           />
         ) : (
           <span style={{ fontSize: 11, lineHeight: 1, flexShrink: 0 }}>⚠</span>
@@ -209,21 +297,7 @@ export function DevicePanel() {
 
       {/* Popover */}
       {open && (
-        <div
-          ref={popoverRef}
-          style={{
-            position: "absolute",
-            top: "calc(100% + 6px)",
-            right: 0,
-            minWidth: 200,
-            background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 8,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
-            zIndex: 100,
-            overflow: "hidden",
-          }}
-        >
+        <div ref={popoverRef} style={{ ...popoverStyle, minWidth: 200, overflow: "hidden" }}>
           <div
             className="text-xs font-semibold uppercase tracking-wide"
             style={{
@@ -254,7 +328,7 @@ export function DevicePanel() {
                       className="w-full text-left text-xs transition-colors flex items-center gap-2"
                       style={{
                         padding: "8px 12px",
-                        background: isActive ? "rgba(99,102,241,0.12)" : "transparent",
+                        background: isActive ? "var(--color-accent-subtle)" : "transparent",
                         color: isActive ? "var(--color-accent)" : "var(--color-text)",
                         border: "none",
                         cursor: "pointer",
@@ -262,11 +336,16 @@ export function DevicePanel() {
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ background: isActive ? "#4ade80" : "var(--color-border)" }}
+                        style={{
+                          background: isActive ? "var(--color-success)" : "var(--color-border)",
+                        }}
                       />
                       <span className="truncate">{name}</span>
                       {isActive && (
-                        <span className="ml-auto text-xs" style={{ color: "#4ade80" }}>
+                        <span
+                          className="ml-auto text-xs"
+                          style={{ color: "var(--color-success-text)" }}
+                        >
                           ✓
                         </span>
                       )}
@@ -285,7 +364,7 @@ export function DevicePanel() {
                 style={{
                   padding: "8px 12px",
                   background: "transparent",
-                  color: "#f87171",
+                  color: "var(--color-danger-text)",
                   border: "none",
                   cursor: "pointer",
                 }}
@@ -299,6 +378,17 @@ export function DevicePanel() {
     </div>
   );
 }
+
+const popoverStyle: React.CSSProperties = {
+  position: "absolute",
+  top: "calc(100% + 6px)",
+  right: 0,
+  background: "var(--color-surface)",
+  border: "1px solid var(--color-border)",
+  borderRadius: 8,
+  boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+  zIndex: 100,
+};
 
 /** Lights up while the player's sustain pedal is down. */
 function PedalIndicator() {

@@ -204,7 +204,7 @@ export function PianoKeyboardView() {
           position: "absolute",
           inset: 0,
           background:
-            "radial-gradient(ellipse at 50% 0%, rgba(147,51,234,0.07) 0%, transparent 65%), " +
+            "radial-gradient(ellipse at 50% 0%, var(--color-accent-wash) 0%, transparent 65%), " +
             (settings.theme === "dark" ? "#141428" : "#eef1fa"),
           opacity: pianoReady ? 0 : 1,
           transition: "opacity 0.2s ease-out",

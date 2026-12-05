@@ -81,8 +81,18 @@ export function TransportControls() {
     const handler = (e: MouseEvent) => {
       if (!exportContainerRef.current?.contains(e.target as Node)) setExportOpen(false);
     };
+    // Escape closes it and puts focus back on the button that opened it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setExportOpen(false);
+      exportContainerRef.current?.querySelector("button")?.focus();
+    };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [exportOpen]);
 
   // Close speed popover on outside click
@@ -91,8 +101,18 @@ export function TransportControls() {
     const handler = (e: MouseEvent) => {
       if (!speedContainerRef.current?.contains(e.target as Node)) setSpeedOpen(false);
     };
+    // Escape closes it and puts focus back on the button that opened it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setSpeedOpen(false);
+      speedContainerRef.current?.querySelector("button")?.focus();
+    };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [speedOpen]);
 
   const openFile = (file: File) => {
@@ -257,10 +277,19 @@ export function TransportControls() {
       {/* ── Controls row ──────────────────────────────────────────────────── */}
       <div
         className="flex items-center min-w-0"
-        style={{ gap: 6, overflowX: "auto", scrollbarWidth: "none" }}
+        // The padding (cancelled by the margin) gives the buttons' touch areas
+        // room: this row scrolls sideways, so it clips anything outside its box
+        style={{
+          gap: 6,
+          overflowX: "auto",
+          scrollbarWidth: "none",
+          padding: "4px 0 8px",
+          margin: "-4px 0 -8px",
+        }}
       >
         {/* ── Zone 1: File import - accent-styled to stand out ── */}
         <label
+          className="touch-hit"
           title="Open MIDI, MusicXML, PDF or photo of sheet music (PNG/JPG), or an audio recording (MP3/WAV/etc.)"
           aria-label="Import MIDI, MusicXML, PDF, image, or audio file"
           style={{
@@ -275,16 +304,18 @@ export function TransportControls() {
             fontWeight: 600,
             fontFamily: "inherit",
             flexShrink: 0,
-            background: "rgba(147,51,234,0.14)",
-            border: "1px solid rgba(147,51,234,0.35)",
+            background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)",
             color: "var(--color-accent-text)",
             transition: "background 0.12s",
           }}
           onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLElement).style.background = "rgba(147,51,234,0.24)")
+            ((e.currentTarget as HTMLElement).style.background =
+              "color-mix(in srgb, var(--color-accent) 24%, transparent)")
           }
           onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLElement).style.background = "rgba(147,51,234,0.14)")
+            ((e.currentTarget as HTMLElement).style.background =
+              "color-mix(in srgb, var(--color-accent) 14%, transparent)")
           }
         >
           {isLoadingDocument ? <SpinnerIcon /> : <UploadIcon />}
@@ -313,6 +344,7 @@ export function TransportControls() {
               doc ? "Save the current score in another format" : "Load a file to enable export"
             }
             aria-label="Export current score"
+            className="touch-hit"
             aria-haspopup="menu"
             aria-expanded={exportOpen}
             disabled={!doc}
@@ -326,18 +358,26 @@ export function TransportControls() {
               borderRadius: 7,
               cursor: doc ? "pointer" : "not-allowed",
               flexShrink: 0,
-              background: doc ? "rgba(147,51,234,0.14)" : "var(--color-surface-2)",
-              border: doc ? "1px solid rgba(147,51,234,0.35)" : "1px solid var(--color-border)",
+              background: doc
+                ? "color-mix(in srgb, var(--color-accent) 14%, transparent)"
+                : "var(--color-surface-2)",
+              border: doc
+                ? "1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)"
+                : "1px solid var(--color-border)",
               color: doc ? "var(--color-accent-text)" : "var(--color-text-muted)",
               opacity: doc ? 1 : 0.55,
               transition: "background 0.12s",
               fontFamily: "inherit",
             }}
             onMouseEnter={(e) => {
-              if (doc) (e.currentTarget as HTMLElement).style.background = "rgba(147,51,234,0.24)";
+              if (doc)
+                (e.currentTarget as HTMLElement).style.background =
+                  "color-mix(in srgb, var(--color-accent) 24%, transparent)";
             }}
             onMouseLeave={(e) => {
-              if (doc) (e.currentTarget as HTMLElement).style.background = "rgba(147,51,234,0.14)";
+              if (doc)
+                (e.currentTarget as HTMLElement).style.background =
+                  "color-mix(in srgb, var(--color-accent) 14%, transparent)";
             }}
           >
             {isExportingPdf || isExportingMp3 || isExportingWav || isExportingMusicXml ? (
@@ -508,7 +548,7 @@ export function TransportControls() {
                 title={`${active ? "Mute" : "Unmute"} ${h} hand`}
                 aria-label={`${active ? "Mute" : "Unmute"} ${h} hand`}
                 aria-pressed={active}
-                className="text-xs font-bold transition-all"
+                className="text-xs font-bold transition-all touch-hit"
                 style={{
                   width: 32,
                   height: 32,
@@ -578,7 +618,6 @@ export function TransportControls() {
             style={{
               border: "1px solid var(--color-border)",
               borderRadius: 7,
-              overflow: "hidden",
               background: "var(--color-surface-2)",
             }}
           >
@@ -588,6 +627,7 @@ export function TransportControls() {
               disabled={!loopActive}
               title="Set loop start (A) to current position"
               aria-label="Set loop start to current position"
+              className="touch-hit loop-mark"
               style={{
                 height: 30,
                 padding: "0 8px",
@@ -612,6 +652,7 @@ export function TransportControls() {
               disabled={!doc}
               title={loopActive ? "Clear loop" : "Start A/B loop from current position"}
               aria-label={loopActive ? "Clear loop" : "Start loop"}
+              className="touch-hit hit-inner"
               aria-pressed={loopActive}
               style={{
                 height: 30,
@@ -639,6 +680,7 @@ export function TransportControls() {
               disabled={!loopActive}
               title="Set loop end (B) to current position"
               aria-label="Set loop end to current position"
+              className="touch-hit loop-mark"
               style={{
                 height: 30,
                 padding: "0 8px",
@@ -705,7 +747,7 @@ export function TransportControls() {
                   }}
                 >
                   <span style={{ fontSize: 12, fontWeight: 600, color: "var(--color-text)" }}>
-                    Playback Speed
+                    Playback speed
                   </span>
                   <span
                     style={{
@@ -770,7 +812,7 @@ export function TransportControls() {
         {status === "waiting" && (
           <span
             className="text-xs animate-pulse ml-1 shrink-0"
-            style={{ color: "var(--color-accent)" }}
+            style={{ color: "var(--color-accent-text)" }}
             aria-live="polite"
             aria-label="Waiting for you to play the correct note"
           >
@@ -847,7 +889,7 @@ function ChipBtn({
       aria-label={ariaLabel ?? title}
       aria-pressed={ariaPressed}
       disabled={disabled}
-      className="flex items-center gap-1 text-xs font-medium transition-all shrink-0"
+      className="flex items-center gap-1 text-xs font-medium transition-all shrink-0 touch-hit"
       style={{
         height: 32,
         borderRadius: 7,

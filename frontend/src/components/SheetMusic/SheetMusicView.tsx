@@ -537,12 +537,14 @@ export function SheetMusicView() {
     ? "#ffffff"
     : horizontalSheet
       ? "transparent"
-      : "radial-gradient(ellipse at 50% 100%, rgba(147,51,234,0.07) 0%, transparent 65%), var(--color-notes-bg)";
+      : "radial-gradient(ellipse at 50% 100%, var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)";
 
   return (
     <div
       ref={scrollRef}
-      className="flex-1"
+      // The horizontal strip follows the cursor on its own: no scrollbar across
+      // the middle of the screen (a finger or trackpad still scrolls it)
+      className={horizontalSheet ? "flex-1 no-scrollbar" : "flex-1"}
       style={{
         background: scrollBg,
         minHeight: 0,
@@ -568,6 +570,9 @@ export function SheetMusicView() {
           margin: horizontalSheet ? 0 : "0 auto",
           padding: "8px 16px",
           position: "relative",
+          // A song closed (deleted from the library) leaves its last render
+          // behind: hide it until the next song is loaded
+          visibility: doc ? "visible" : "hidden",
         }}
       >
         {/* isolate: alphaTab's cursor layer (z-index 1000) stays below our overlays */}

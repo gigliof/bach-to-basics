@@ -21,8 +21,16 @@ export function TestDialogs() {
 // ── Setup ─────────────────────────────────────────────────────────────────────
 
 function TestSetup() {
-  const { startTest, closeTest, midiEnabled, loopStart, loopEnd, tempoMultiplier, settings } =
-    useAppStore();
+  const {
+    startTest,
+    closeTest,
+    midiEnabled,
+    midiProblem,
+    loopStart,
+    loopEnd,
+    tempoMultiplier,
+    settings,
+  } = useAppStore();
   const [choice, setChoice] = useState<HandChoice>(lastChoice);
   const isLoop = loopStart !== null && loopEnd !== null && loopEnd > loopStart;
 
@@ -65,8 +73,12 @@ function TestSetup() {
       </ul>
 
       {!midiEnabled && (
-        <div style={{ fontSize: 12, color: "var(--color-warning)" }}>
-          No MIDI keyboard connected. Connect one from the top bar, or play on the on-screen keys.
+        <div style={{ fontSize: 12, color: "var(--color-warning-text)" }}>
+          {midiProblem?.kind === "blocked"
+            ? "MIDI access is blocked. Allow it in the browser's site settings, or play on the on-screen keys."
+            : midiProblem?.kind === "unsupported"
+              ? "This browser has no Web MIDI: play on the on-screen keys."
+              : "No MIDI keyboard connected. Connect one from the top bar, or play on the on-screen keys."}
         </div>
       )}
 
@@ -90,9 +102,9 @@ function verdict(score: number): string {
 }
 
 function scoreColor(score: number): string {
-  if (score >= 80) return "#22c55e";
-  if (score >= 50) return "#eab308";
-  return "#ef4444";
+  if (score >= 80) return "var(--color-success-text)";
+  if (score >= 50) return "var(--color-caution-text)";
+  return "var(--color-danger-text)";
 }
 
 function TestResults() {
@@ -122,9 +134,9 @@ function TestResults() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-        <Stat label="Correct" value={result.correct} color="#22c55e" />
-        <Stat label="Missed" value={result.missed} color="#eab308" />
-        <Stat label="Wrong" value={result.wrong} color="#ef4444" />
+        <Stat label="Correct" value={result.correct} color="var(--color-success-text)" />
+        <Stat label="Missed" value={result.missed} color="var(--color-caution-text)" />
+        <Stat label="Wrong" value={result.wrong} color="var(--color-danger-text)" />
       </div>
 
       {hands.length === 2 && (
@@ -170,7 +182,7 @@ function BestLine({
       style={{
         marginTop: 4,
         fontSize: 12,
-        color: isNewBest ? "#22c55e" : "var(--color-text-muted)",
+        color: isNewBest ? "var(--color-success-text)" : "var(--color-text-muted)",
         fontWeight: isNewBest ? 600 : 400,
       }}
     >
@@ -291,7 +303,7 @@ function DialogButton({
         cursor: "pointer",
         border: primary ? "none" : "1px solid var(--color-border)",
         background: primary ? "var(--color-accent)" : "var(--color-surface-2)",
-        color: primary ? "#fff" : "var(--color-text)",
+        color: primary ? "var(--color-on-accent)" : "var(--color-text)",
       }}
     >
       {children}
@@ -335,7 +347,7 @@ function Segmented<T extends string>({
               borderRadius: 5,
               border: "none",
               background: active ? "var(--color-accent)" : "transparent",
-              color: active ? "#fff" : "var(--color-text-muted)",
+              color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
               fontSize: 12,
               fontWeight: active ? 600 : 400,
               cursor: "pointer",

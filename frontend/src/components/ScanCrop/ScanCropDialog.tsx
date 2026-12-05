@@ -254,7 +254,7 @@ function CropView({
           </div>
         </div>
 
-        {error && <div style={{ color: "var(--color-error, #dc2626)", fontSize: 12 }}>{error}</div>}
+        {error && <div style={{ color: "var(--color-danger-text)", fontSize: 12 }}>{error}</div>}
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <CropButton onClick={() => finish(null)}>Cancel</CropButton>
@@ -294,7 +294,7 @@ function CropButton({
         opacity: disabled ? 0.6 : 1,
         border: primary ? "none" : "1px solid var(--color-border)",
         background: primary ? "var(--color-accent)" : "var(--color-surface-2)",
-        color: primary ? "#fff" : "var(--color-text)",
+        color: primary ? "var(--color-on-accent)" : "var(--color-text)",
       }}
     >
       {children}

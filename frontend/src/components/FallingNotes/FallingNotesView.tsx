@@ -6,11 +6,15 @@ import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/share
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { pitchPaletteFor } from "../../utils/pitchColors";
 
+// Playing, or held by Wait mode until the right keys are pressed
+const running = (status: string) => status === "playing" || status === "waiting";
+
 export function FallingNotesView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<FallingNotesRenderer | null>(null);
-  const lastSecondsRef = useRef(0);
+  const lastSecondsRef = useRef(useAppStore.getState().currentSeconds);
+  const showStillRef = useRef<(() => void) | null>(null);
   const { settings, document: doc, seek } = useAppStore();
 
   const measureStarts = useMemo(
@@ -61,20 +65,49 @@ export function FallingNotesView() {
       darkMode: settings.theme === "dark",
     });
     rendererRef.current = renderer;
-    renderer.init(canvasRef.current);
+    let alive = true;
+    void renderer.init(canvasRef.current).then(() => {
+      if (alive && !running(useAppStore.getState().status)) showStill(lastSecondsRef.current);
+    });
 
     const onUpcoming = (note: NoteEvent) => renderer.addNote(note, lastSecondsRef.current);
     const onTick = ({ seconds }: { seconds: number; tick: number }) => {
       lastSecondsRef.current = seconds;
       renderer.tick(seconds);
     };
+    // Not playing (stopped, paused, after a seek): a still frame of the notes
+    // coming up from there, so the stage isn't empty. Playback only sends the
+    // notes as they get near, and adds no copy of one already on the stage.
+    // `status`: the one just announced, when the store may not have it yet
+    const showStill = (seconds: number, status = useAppStore.getState().status) => {
+      const { document: d, settings: s } = useAppStore.getState();
+      renderer.reset();
+      lastSecondsRef.current = seconds;
+      if (!d || running(status)) return;
+      const until = seconds + s.viewportSeconds;
+      const shift = s.transposeSemitones;
+      const notes = d.notes
+        .filter((n) => n.startSeconds <= until && n.endSeconds >= seconds - 1)
+        .map((n) => (shift ? { ...n, midi: Math.max(21, Math.min(108, n.midi + shift)) } : n));
+      renderer.showStill(notes, seconds);
+    };
+    showStillRef.current = () => showStill(lastSecondsRef.current);
+
     let prevStatus = "stopped";
-    const onStateChange = ({ status }: { status: string }) => {
-      if (status === "stopped") renderer.reset();
-      if (status === "playing" && prevStatus === "stopped") renderer.fadeIn();
+    const onStateChange = ({ status, seconds }: { status: string; seconds: number }) => {
+      // Paused too: the same frame, without effects frozen mid-way
+      if (status === "stopped" || status === "paused") showStill(seconds, status);
+      if (status === "playing" && (prevStatus === "stopped" || prevStatus === "paused")) {
+        // Fade in from an empty stage only: over a still frame it would blink
+        if (prevStatus === "stopped" && renderer.noteCount === 0) renderer.fadeIn();
+        renderer.rearmImpacts(seconds);
+      }
       prevStatus = status;
     };
-    const onSeek = () => renderer.reset();
+    const onSeek = ({ seconds }: { seconds: number }) => {
+      if (running(useAppStore.getState().status)) renderer.reset();
+      else showStill(seconds);
+    };
 
     bus.on("note:upcoming", onUpcoming as never);
     bus.on("transport:tick", onTick as never);
@@ -84,11 +117,16 @@ export function FallingNotesView() {
     const ro = new ResizeObserver(() => {
       const w = container.clientWidth;
       const h = container.clientHeight;
-      if (w > 0 && h > 0 && rendererRef.current) rendererRef.current.resize(w, h);
+      if (w > 0 && h > 0 && rendererRef.current) {
+        rendererRef.current.resize(w, h);
+        if (!running(useAppStore.getState().status)) showStill(lastSecondsRef.current);
+      }
     });
     ro.observe(container);
 
     return () => {
+      alive = false;
+      showStillRef.current = null;
       bus.off("note:upcoming", onUpcoming as never);
       bus.off("transport:tick", onTick as never);
       bus.off("transport:stateChange", onStateChange as never);
@@ -153,6 +191,12 @@ export function FallingNotesView() {
     settings.theme,
   ]);
 
+  // A new song, or a change to which notes show and where, while not playing:
+  // draw the still frame again
+  useEffect(() => {
+    showStillRef.current?.();
+  }, [doc, settings.transposeSemitones, settings.viewportSeconds, settings.noteFilter]);
+
   const handleWheel = (e: React.WheelEvent) => {
     if (!doc || !settings.scrollToSeek) return;
     // Seek forward/backward by 30% of the viewport window per scroll tick
@@ -176,7 +220,7 @@ export function FallingNotesView() {
         background:
           settings.layoutMode === "all"
             ? "transparent"
-            : "radial-gradient(ellipse at 50% 100%, rgba(147,51,234,0.07) 0%, transparent 65%), var(--color-notes-bg)",
+            : "radial-gradient(ellipse at 50% 100%, var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)",
         borderTop: settings.layoutMode === "all" ? "none" : "1px solid var(--color-notes-border)",
       }}
     >

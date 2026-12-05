@@ -8,7 +8,7 @@ import type {
   ImpactStyle,
 } from "../../store/useAppStore";
 import { COLOR_PRESET_VALUES, INSTRUMENT_LABELS } from "../../store/useAppStore";
-import { useState, createContext, useContext } from "react";
+import { useState, createContext, useContext, useEffect, useRef } from "react";
 import { countFingerEdits } from "../../utils/fingerEdits";
 import { clearAllData } from "../../store/persistence";
 import { pitchColor, type PitchColorMode } from "../../utils/pitchColors";
@@ -279,7 +279,7 @@ function BtnGroup<T extends string | number>({
               borderRadius: 5,
               border: "none",
               background: active ? "var(--color-accent)" : "transparent",
-              color: active ? "#fff" : "var(--color-text-muted)",
+              color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
               fontSize: 12,
               fontWeight: active ? 600 : 400,
               cursor: "pointer",
@@ -373,7 +373,7 @@ function RevertFingerEditsButton({ disabled }: { disabled: boolean }) {
         borderRadius: 5,
         border: `1px solid ${confirmed ? "rgba(239,68,68,0.55)" : "var(--color-border)"}`,
         background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
-        color: confirmed ? "#f87171" : "var(--color-accent)",
+        color: confirmed ? "var(--color-danger-text)" : "var(--color-accent-text)",
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.45 : 1,
         whiteSpace: "nowrap",
@@ -440,7 +440,7 @@ function ConfirmButton({
             ? "1px solid rgba(239,68,68,0.35)"
             : "1px solid var(--color-border)",
         background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
-        color: red ? "#f87171" : "var(--color-text-muted)",
+        color: red ? "var(--color-danger-text)" : "var(--color-text-muted)",
         fontSize: 12,
         fontWeight: 500,
         fontFamily: "inherit",
@@ -580,6 +580,31 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
     }
   };
 
+  // A dialog while open: focus moves into it, Escape closes it, and focus goes
+  // back to whatever opened it (the gear). Closed, it is inert, so its controls
+  // aren't reachable with Tab while it waits off-screen.
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      opener?.focus();
+    };
+  }, [open]);
+
   return (
     <>
       {/* Backdrop */}
@@ -597,6 +622,10 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
       {/* Drawer */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        inert={!open}
         style={{
           position: "fixed",
           right: 0,
@@ -624,6 +653,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             Settings
           </span>
           <button
+            ref={closeRef}
             onClick={onClose}
             style={{
               width: 28,
@@ -653,7 +683,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             {/* Color theme - swatch grid */}
             <div style={{ padding: "10px 0 4px" }}>
               <span style={{ fontSize: 13.5, color: "var(--color-text)", fontWeight: 400 }}>
-                Color theme
+                Colour theme
               </span>
             </div>
             <div style={{ padding: "0 0 12px", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -715,7 +745,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                             />
                             <span
                               style={{
-                                fontSize: 8,
+                                fontSize: 10,
                                 fontWeight: 700,
                                 color: "var(--color-text-muted)",
                                 lineHeight: 1,
@@ -793,7 +823,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                       />
                       <span
                         style={{
-                          fontSize: 8,
+                          fontSize: 10,
                           fontWeight: 700,
                           color: "var(--color-text-muted)",
                           lineHeight: 1,
@@ -819,7 +849,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                 <span
                   style={{ fontSize: 11, color: "var(--color-text-muted)", marginLeft: "auto" }}
                 >
-                  pick your own colors
+                  pick your own colours
                 </span>
               </button>
 
@@ -962,7 +992,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             <SubHeader>Keyboard</SubHeader>
 
             {/* Key color - custom picker with mini piano-key previews */}
-            <Row label="Key color" title="Visual colour of the piano keyboard's white keys">
+            <Row label="Key colour" title="Visual colour of the piano keyboard's white keys">
               <div
                 role="radiogroup"
                 aria-label="Piano key colour"
@@ -1190,8 +1220,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
             <Row
               label="Note outline"
-              sublabel="colored border around note bars"
-              title="Draw a colored border stroke around each falling note bar using its hand color"
+              sublabel="coloured border around note bars"
+              title="Draw a coloured border around each falling note bar, in its hand colour"
             >
               <Toggle
                 active={settings.showNoteOutline}
@@ -1229,7 +1259,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                         height: 14,
                         borderRadius: 4,
                         background: pitchColor(60 + pc, settings.theme === "dark"),
-                        fontSize: 9,
+                        fontSize: 10,
                         lineHeight: "14px",
                         textAlign: "center",
                         fontWeight: 700,
@@ -1320,7 +1350,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                     background: "var(--color-surface-2)",
                     color: isGeneratingFingering
                       ? "var(--color-text-muted)"
-                      : "var(--color-accent)",
+                      : "var(--color-accent-text)",
                     cursor: isGeneratingFingering ? "wait" : "pointer",
                     whiteSpace: "nowrap",
                     flexShrink: 0,

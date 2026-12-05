@@ -535,7 +535,7 @@ export class FallingNotesRenderer {
           fontWeight: "600",
         },
       });
-      t.x = 3;
+      t.x = 10; // the header's gutter
       t.visible = false;
       this.measureLayer.addChild(t);
     }
@@ -737,6 +737,31 @@ export class FallingNotesRenderer {
       this.opts.showNoteOutline ?? false
     );
     this.active.set(note.id, bar);
+  }
+
+  /**
+   * Draw a still frame at `currentSeconds` (stopped, paused, after a seek):
+   * the notes in view, as they'll be when playback starts there. The notes
+   * already at the keys don't flash; rearmImpacts() lets them flash on play.
+   */
+  showStill(notes: NoteEvent[], currentSeconds: number) {
+    for (const note of notes) this.addNote(note, currentSeconds);
+    for (const bar of this.active.values()) {
+      if (bar.note && bar.note.startSeconds <= currentSeconds + 0.02) bar.impactFired = true;
+    }
+    this.tick(currentSeconds);
+  }
+
+  /** Playback starts at `currentSeconds`: the notes starting there flash again. */
+  rearmImpacts(currentSeconds: number) {
+    for (const bar of this.active.values()) {
+      if (bar.note && bar.note.startSeconds >= currentSeconds - 0.02) bar.impactFired = false;
+    }
+  }
+
+  /** How many notes are on the stage. */
+  get noteCount() {
+    return this.active.size;
   }
 
   tick(currentSeconds: number) {
@@ -972,6 +997,8 @@ export class FallingNotesRenderer {
       this.pool.push(bar);
     }
     this.active.clear();
+    // Impact flashes only advance while ticking: one left over would hang there
+    for (const f of this.flashes) if (f.active) f.reset();
     this.particles = [];
     this.particleLayer?.clear();
     this.sustainedNotes.clear();

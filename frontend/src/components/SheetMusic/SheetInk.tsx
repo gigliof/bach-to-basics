@@ -801,7 +801,7 @@ function InkDock({
           cursor: "pointer",
           border: "1px solid var(--color-border)",
           background: "var(--color-surface)",
-          color: "var(--color-accent)",
+          color: "var(--color-accent-text)",
           boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
         }}
       >
@@ -995,7 +995,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                 }}
               >
                 <StampPreview kind={stamp} px={26} />
-                <span aria-hidden style={{ fontSize: 9, opacity: 0.6 }}>
+                <span aria-hidden style={{ fontSize: 10, opacity: 0.6 }}>
                   ▾
                 </span>
               </button>
@@ -1121,7 +1121,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
             opacity: hasStrokes ? 1 : 0.4,
             border: `1px solid ${confirmClear ? "rgba(239,68,68,0.55)" : "var(--color-border)"}`,
             background: confirmClear ? "rgba(239,68,68,0.08)" : "transparent",
-            color: confirmClear ? "#f87171" : "var(--color-text-muted)",
+            color: confirmClear ? "var(--color-danger-text)" : "var(--color-text-muted)",
           }}
         >
           {confirmClear ? "Clear all?" : "Clear"}
@@ -1141,7 +1141,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
             cursor: "pointer",
             border: "none",
             background: "var(--color-accent)",
-            color: "#fff",
+            color: "var(--color-on-accent)",
           }}
         >
           Done

@@ -101,3 +101,21 @@ export function recordTestResult(
   }
   return { previousBest, isNewBest };
 }
+
+/**
+ * A song's best Test Mode score on the whole piece (either or both hands),
+ * for its library card. Null if it was never tested.
+ */
+export function bestForSong(
+  fingerprint: string,
+  store: KeyValueStore | null = defaultStore()
+): BestScore | null {
+  if (!store) return null;
+  let best: BestScore | null = null;
+  for (const [key, value] of Object.entries(readAll(store))) {
+    if (!key.startsWith(`${fingerprint}|`) || !key.endsWith("|piece")) continue;
+    if (typeof value?.score !== "number" || typeof value.tempoPct !== "number") continue;
+    if (isBetter(value, best)) best = value;
+  }
+  return best;
+}

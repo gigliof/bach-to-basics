@@ -7,6 +7,8 @@
   --color-surface: #1e1e38;
   --color-surface-2: #232348;
   --color-surface-3: #282858;
+  /* The selected segment of the header's mode switcher: raised, so lighter */
+  --color-segment-raised: #3a3a72;
   --color-border: #2d2d55;
   --color-border-subtle: #232348;
 
@@ -16,6 +18,9 @@
   --color-accent-subtle: rgba(147, 51, 234, 0.18);
   --color-accent-subtle-border: rgba(147, 51, 234, 0.35);
   --color-accent-text: #c084fc;
+  /* Glow around accent buttons and tabs, and the faint wash behind the canvases */
+  --color-accent-glow: rgba(147, 51, 234, 0.45);
+  --color-accent-wash: rgba(147, 51, 234, 0.07);
 
   /* Toggle switch inactive track */
   --color-toggle-off: #4a4f88;
@@ -23,7 +28,10 @@
   /* Text - muted bumped to #9ca3af for WCAG AA compliance on dark surfaces */
   --color-text: #e2e8f0;
   --color-text-muted: #9ca3af;
-  --color-text-dim: #3d4070;
+  /* Decoration only (the status bar's dots): too faint for text */
+  --color-separator: #3d4070;
+  /* Text and icons on an accent or danger fill */
+  --color-on-accent: #ffffff;
 
   /* Notes canvas - slightly deeper than bg so the practice area reads as distinct */
   --color-notes-bg: #141428;
@@ -33,6 +41,18 @@
   --color-warning: #f59e0b;
   --color-warning-subtle: rgba(245, 158, 11, 0.08);
   --color-warning-border: rgba(245, 158, 11, 0.22);
+  --color-warning-text: #f59e0b;
+
+  /* Destructive actions: a filled button (white text) and red text */
+  --color-danger: #dc2626;
+  --color-danger-text: #f87171;
+
+  /* Good / so-so results (scores, a connected device) */
+  --color-success: #4ade80;
+  --color-success-text: #4ade80;
+  --color-success-subtle: rgba(34, 197, 94, 0.08);
+  --color-success-border: rgba(34, 197, 94, 0.5);
+  --color-caution-text: #eab308;
 
   --color-left-hand: #9333ea;
   --color-left-hand-subtle: rgba(147, 51, 234, 0.18);
@@ -42,6 +62,25 @@
   --color-right-hand-subtle: rgba(34, 211, 238, 0.14);
   --color-right-hand-subtle-border: rgba(34, 211, 238, 0.32);
   --color-right-hand-text: #22d3ee;
+
+  /* ── Scale ── one set of steps for new and touched code. Text never below
+     10 px (the iPad is read from the piano bench). */
+  --fs-xs: 10px; /* tags, tiny legends */
+  --fs-sm: 11px; /* sublabels, status bar, meta */
+  --fs-md: 12px; /* buttons, segments, body in panels */
+  --fs-lg: 13px; /* inputs, menu items */
+  --fs-xl: 15px; /* section titles */
+  --fs-title: 18px;
+  --radius-sm: 5px; /* segments in panels, small buttons */
+  --radius-md: 8px; /* buttons, inputs, menus */
+  --radius-lg: 12px; /* popovers, cards, dialogs */
+  --radius-pill: 999px; /* bar-level navigation segments, chips */
+  /* Segmented controls: pills (--radius-pill, 34 px with the group's padding)
+     for navigation in a bar (modes, views, Library sort); squared
+     (--radius-sm) for form choices inside a panel or dialog (Settings, Test). */
+  --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.14); /* a raised segment */
+  --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.22); /* menus, popovers */
+  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.45); /* dialogs */
 }
 
 [data-theme="light"] {
@@ -50,6 +89,7 @@
   --color-surface: #ffffff;
   --color-surface-2: #f5f7fb;
   --color-surface-3: #eaecf4;
+  --color-segment-raised: #ffffff;
   --color-border: #dde1ea;
   --color-border-subtle: #eaecf4;
 
@@ -59,19 +99,32 @@
   --color-accent-subtle: rgba(94, 97, 240, 0.12);
   --color-accent-subtle-border: rgba(94, 97, 240, 0.3);
   --color-accent-text: #4f46e5;
+  --color-accent-glow: rgba(94, 97, 240, 0.35);
+  --color-accent-wash: rgba(94, 97, 240, 0.06);
 
   /* Toggle switch inactive track */
   --color-toggle-off: #c1c9d6;
 
   /* Text */
   --color-text: #0f172a;
-  --color-text-muted: #64748b;
-  --color-text-dim: #94a3b8;
+  --color-text-muted: #5b6577; /* was #64748b: 4.44:1 on surface-2, now above 4.5 */
+  --color-separator: #94a3b8;
+  --color-on-accent: #ffffff;
 
   /* Hands */
   --color-warning: #d97706;
   --color-warning-subtle: rgba(217, 119, 6, 0.08);
   --color-warning-border: rgba(217, 119, 6, 0.22);
+  --color-warning-text: #b45309;
+
+  --color-danger: #dc2626;
+  --color-danger-text: #dc2626;
+
+  --color-success: #16a34a;
+  --color-success-text: #15803d;
+  --color-success-subtle: rgba(22, 163, 74, 0.08);
+  --color-success-border: rgba(22, 163, 74, 0.45);
+  --color-caution-text: #a16207;
 
   --color-left-hand: #3b82f6;
   --color-left-hand-subtle: rgba(59, 130, 246, 0.12);
@@ -161,6 +214,12 @@ select {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-border);
 }
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 
 /* ── Range slider - fully custom ───────────────────────────────────────────── */
 /* Remove native appearance so our pseudo-element CSS actually takes effect.
@@ -231,6 +290,26 @@ input[type="range"]::-moz-range-progress {
   background: var(--color-accent);
 }
 
+/* ── Keyboard focus ────────────────────────────────────────────────────────── */
+/* One ring for everything reached with the keyboard, in the theme's accent
+   (the browser's default is off-palette). Mouse and touch clicks don't show it. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+/* Sliders have no box to ring: the thumb gets the same halo as on hover */
+input[type="range"]:focus-visible {
+  outline: none;
+}
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background: var(--color-accent-hover);
+  box-shadow: 0 0 0 4px var(--color-accent-subtle-border);
+}
+input[type="range"]:focus-visible::-moz-range-thumb {
+  background: var(--color-accent-hover);
+  box-shadow: 0 0 0 4px var(--color-accent-subtle-border);
+}
+
 /* ── Transport buttons ─────────────────────────────────────────────────────── */
 /* Shared base for all icon/action buttons in the transport bar */
 .t-btn {
@@ -272,11 +351,68 @@ input[type="range"]::-moz-range-progress {
   padding: 0;
   border-radius: 50%;
   color: white;
-  box-shadow: 0 0 18px rgba(147, 51, 234, 0.5);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 50%, transparent);
 }
 .t-btn.primary:hover:not(:disabled) {
   background: var(--color-accent-hover);
-  box-shadow: 0 0 24px rgba(147, 51, 234, 0.65);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent) 65%, transparent);
+}
+
+/* ── Touch targets ─────────────────────────────────────────────────────────── */
+/* On touch screens (the iPad) controls get a bigger tap area than they look:
+   an invisible ::after around them, so nothing moves or grows. Each one only
+   reaches into the free room around it (half the gap to a neighbour), so
+   neighbouring areas don't overlap. --hit-y / --hit-x: how far, per side. */
+@media (pointer: coarse) {
+  .t-btn,
+  .touch-hit {
+    position: relative;
+  }
+  .t-btn::after,
+  .touch-hit::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--hit-y, 8px)) calc(-1 * var(--hit-x, 2px));
+  }
+  /* Segments touch each other: up and down only, to the bar's edges */
+  .hit-seg {
+    --hit-y: 9px;
+    --hit-x: 0px;
+  }
+  .hit-mode {
+    --hit-y: 11px;
+    --hit-x: 0px;
+  }
+  .hit-inner {
+    --hit-x: 0px;
+  }
+  .hit-icon {
+    --hit-y: 7px;
+    --hit-x: 3px;
+  }
+  .hit-card {
+    --hit-y: 9px;
+    --hit-x: 4px;
+  }
+  .hit-link {
+    --hit-y: 12px;
+    --hit-x: 4px;
+  }
+  /* The loop's A and B are narrow letters: a little wider on touch */
+  .loop-mark {
+    --hit-x: 0px;
+    padding: 0 11px !important;
+  }
+  /* Slider thumbs big enough for a finger */
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -9.5px; /* center on 3px track: -(22-3)/2 */
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 @keyframes spin {
@@ -293,14 +429,14 @@ input[type="range"]::-moz-range-progress {
 /* ── AlphaTab playback cursor ─────────────────────────────────────────────── */
 /* Beat cursor - thin accent-colored vertical bar following playhead */
 .at-cursor-beat {
-  background: rgba(147, 51, 234, 0.65);
+  background: color-mix(in srgb, var(--color-accent) 65%, transparent);
   border-radius: 1px;
 }
 
 /* Bar cursor - the "spotlight" highlight on the current measure. Slightly more
    prominent than a hairline so it's easy to track while following along. */
 .at-cursor-bar {
-  background: rgba(147, 51, 234, 0.16);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   border-radius: 2px;
 }
 
@@ -312,7 +448,7 @@ input[type="range"]::-moz-range-progress {
 
 /* Selection overlay */
 .at-selection div {
-  background: rgba(147, 51, 234, 0.2);
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 
 /* ── Dark-mode sheet music inversion ──────────────────────────────────────── */

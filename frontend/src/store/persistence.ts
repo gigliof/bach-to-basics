@@ -1,9 +1,10 @@
 /**
- * Remembers the user's settings and the last loaded song between visits.
+ * Remembers the user's settings between visits, and clears everything on request.
  *
  * - Settings: localStorage (small, read synchronously at startup so the first
  *   paint already uses them).
- * - Last song: IndexedDB (can be several MB: MIDI bytes + MusicXML + notes).
+ * - Songs: IndexedDB (each can be several MB: MIDI bytes + MusicXML + notes),
+ *   managed by library.ts.
  *
  * Everything here is best-effort: private mode, full storage or a blocked
  * database just means nothing is remembered - never an error for the user.
@@ -90,69 +91,22 @@ export function saveSettings(settings: AppSettings): void {
   }
 }
 
-// ── Last song (IndexedDB) ─────────────────────────────────────────────────────
+// ── Songs (IndexedDB) ─────────────────────────────────────────────────────────
+// The song library lives in IndexedDB; see library.ts.
 
-const DB_NAME = "bach-to-basics";
-const STORE = "session";
-const LAST_DOC_KEY = "lastDocument";
+export const DB_NAME = "bach-to-basics";
 
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error("IndexedDB blocked"));
-  });
-}
-
-async function withStore<T>(
-  mode: IDBTransactionMode,
-  fn: (store: IDBObjectStore) => IDBRequest<T>
-): Promise<T> {
-  const db = await openDb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      const req = fn(tx.objectStore(STORE));
-      tx.oncomplete = () => resolve(req.result);
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
-
-/** A song worth restoring: fully imported (has notes to play). */
+/** A song worth keeping: fully imported (has notes to play). */
 export function isRestorable(doc: MusicDocument | null): doc is MusicDocument {
   return !!doc && Array.isArray(doc.notes) && doc.notes.length > 0;
-}
-
-export async function saveLastDocument(doc: MusicDocument): Promise<void> {
-  if (cleared) return;
-  try {
-    await withStore("readwrite", (s) => s.put(doc, LAST_DOC_KEY));
-  } catch {
-    /* quota exceeded / private mode - the song just won't be remembered */
-  }
-}
-
-export async function loadLastDocument(): Promise<MusicDocument | null> {
-  try {
-    if (typeof indexedDB === "undefined") return null;
-    const doc = await withStore<unknown>("readonly", (s) => s.get(LAST_DOC_KEY));
-    return isRestorable(doc as MusicDocument) ? (doc as MusicDocument) : null;
-  } catch {
-    return null;
-  }
 }
 
 // ── Clear everything ──────────────────────────────────────────────────────────
 
 /**
- * Forget everything the app keeps on this device: settings, theme, the last
- * song (with its finger edits), best scores and the last MIDI device. Also
+ * Forget everything the app keeps on this device: settings, theme, the song
+ * library (with finger edits and annotations), best scores and the last MIDI
+ * device. Also
  * drops the offline copy of the app, so the next load fetches the newest
  * version. The caller reloads the page afterwards.
  */

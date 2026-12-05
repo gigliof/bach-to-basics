@@ -230,9 +230,9 @@ export function SheetPencilTools({
           style={{
             ...rect(b),
             zIndex: 1,
-            background: "rgba(147, 51, 234, 0.08)",
-            borderTop: "2px solid rgba(147, 51, 234, 0.45)",
-            borderBottom: "2px solid rgba(147, 51, 234, 0.45)",
+            background: "color-mix(in srgb, var(--color-accent) 8%, transparent)",
+            borderTop: "2px solid var(--color-accent-glow)",
+            borderBottom: "2px solid var(--color-accent-glow)",
           }}
         />
       ))}
@@ -264,7 +264,7 @@ export function SheetPencilTools({
                 lineHeight: 1,
                 cursor: "pointer",
                 background: "var(--color-accent)",
-                color: "#fff",
+                color: "var(--color-on-accent)",
                 border: "2px solid var(--color-surface)",
                 boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
               }}
@@ -281,7 +281,7 @@ export function SheetPencilTools({
             style={{
               ...rect(pendingBar),
               zIndex: 2,
-              background: "rgba(147, 51, 234, 0.12)",
+              background: "color-mix(in srgb, var(--color-accent) 12%, transparent)",
               outline: "2px dashed var(--color-accent)",
               borderRadius: 4,
             }}
@@ -301,7 +301,7 @@ export function SheetPencilTools({
               fontWeight: 600,
               whiteSpace: "nowrap",
               background: "var(--color-accent)",
-              color: "#fff",
+              color: "var(--color-on-accent)",
               boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
             }}
           >
@@ -383,7 +383,7 @@ export function SheetPencilTools({
                     cursor: "pointer",
                     border: `1px solid ${on ? "var(--color-accent)" : "var(--color-border)"}`,
                     background: on ? "var(--color-accent)" : "var(--color-surface-2)",
-                    color: on ? "#fff" : "var(--color-text)",
+                    color: on ? "var(--color-on-accent)" : "var(--color-text)",
                   }}
                 >
                   {f}
