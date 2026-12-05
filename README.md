@@ -49,7 +49,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Wait mode**: stops until you play the right notes, for either or both hands; optionally only counts notes you hold.
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
-- **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music is shown in the new key), **volume per hand**.
+- **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
 - **Fingering**: generated with [pianoplayer](https://github.com/marcomusy/pianoplayer) when the score has none, kept when it has. Fingers show on the keys ahead of time and on the falling notes. Change any finger by tapping a note with the Pencil or right-clicking it, and revert your edits.
 
 ### Sheet music on the iPad
@@ -61,7 +61,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr). The file's **sustain pedal** is played as on a piano.
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
-- **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose).
+- **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose, at the same level whatever the instrument).
 - **Installable** as an app (PWA) and usable offline once loaded. **Clear all data** erases everything the app keeps on the device.
 - **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected.
 

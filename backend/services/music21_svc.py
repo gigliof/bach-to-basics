@@ -444,12 +444,89 @@ def _strip_chord_symbols(score) -> None:
             site.remove(cs)
 
 
-async def musicxml_to_pdf(musicxml: str) -> str:
+def transposed_key_fifths(fifths: int, semitones: int, use_flats: bool) -> int:
+    """
+    The key signature (sharps > 0, flats < 0) moved by `semitones`, spelled with
+    the fewest accidentals; F#/Gb major follows `use_flats`. Same rule as the
+    app's sheet view (frontend/src/utils/sheetTranspose.ts).
+    """
+    if semitones % 12 == 0:
+        return fifths
+    k = (fifths + 7 * semitones) % 12  # one semitone up = seven fifths
+    if k > 6:
+        k -= 12
+    if k == 6 and use_flats:
+        k = -6
+    return k
+
+
+def _transpose_score(score, semitones: int, use_flats: bool) -> None:
+    """
+    Transpose a music21 score in place by `semitones`, spelling it in the key
+    the app shows: the interval is taken between the old and new key's tonics,
+    so the key signatures and accidentals come out right.
+    """
+    from music21 import interval, key, pitch
+
+    if semitones == 0:
+        return
+    first_key = next(iter(score.recurse().getElementsByClass(key.KeySignature)), None)
+    if first_key is None:
+        intv = interval.Interval(semitones)  # no key: music21 picks the spelling
+    else:
+        fifths = first_key.sharps
+        old_tonic = key.KeySignature(fifths).asKey("major").tonic
+        new_tonic = key.KeySignature(
+            transposed_key_fifths(fifths, semitones, use_flats)
+        ).asKey("major").tonic
+        start = pitch.Pitch(old_tonic.name, octave=4)
+        end = pitch.Pitch(new_tonic.name, octave=4)
+        # Same pitch classes either way: pick the octave that matches the
+        # direction and size of the transposition
+        while end.ps - start.ps > semitones:
+            end.octave -= 1
+        while end.ps - start.ps < semitones:
+            end.octave += 1
+        intv = interval.Interval(start, end)
+    score.transpose(intv, inPlace=True)
+
+
+async def transpose_musicxml(musicxml: str, semitones: int, use_flats: bool) -> str:
+    """MusicXML moved by `semitones` (see _transpose_score)."""
+    return await _run_in_music21_pool(_transpose_xml, musicxml, semitones, use_flats)
+
+
+def _transpose_xml(musicxml: str, semitones: int, use_flats: bool) -> str:
+    import music21
+
+    xml_path = None
+    out_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            suffix=".xml", delete=False, mode="w", encoding="utf-8"
+        ) as f:
+            f.write(musicxml)
+            xml_path = f.name
+        score = music21.converter.parse(xml_path)
+        _transpose_score(score, semitones, use_flats)
+        out = tempfile.NamedTemporaryFile(suffix=".musicxml", delete=False)
+        out.close()
+        out_path = out.name
+        score.write("musicxml", fp=out_path)
+        return Path(out_path).read_text(encoding="utf-8")
+    finally:
+        if xml_path:
+            Path(xml_path).unlink(missing_ok=True)
+        if out_path:
+            Path(out_path).unlink(missing_ok=True)
+
+
+async def musicxml_to_pdf(musicxml: str, semitones: int = 0, use_flats: bool = False) -> str:
     """Render MusicXML to PDF using music21 + LilyPond. Returns path to PDF file."""
-    return await _run_in_music21_pool(_to_pdf, musicxml)
+    return await _run_in_music21_pool(_to_pdf, musicxml, semitones, use_flats)
 
 
-def _to_pdf(musicxml: str) -> str:
+def _to_pdf(musicxml: str, semitones: int = 0, use_flats: bool = False) -> str:
     import music21
     import shutil
     import subprocess
@@ -465,6 +542,7 @@ def _to_pdf(musicxml: str) -> str:
             xml_path = f.name
 
         score = music21.converter.parse(xml_path)
+        _transpose_score(score, semitones, use_flats)
 
         # M2: Generate LilyPond source via music21, then invoke lilypond
         # manually with a restricted environment.  This prevents a crafted

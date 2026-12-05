@@ -31,6 +31,8 @@ import {
   type BestScore,
 } from "../utils/bestScores";
 import { heicToJpeg, isHeic } from "../utils/fileKinds";
+import { transposeMidiFile, transposedFileSuffix } from "../utils/exportTranspose";
+import { normalizePeak } from "../utils/audioLevel";
 import type { PitchColorMode } from "../utils/pitchColors";
 export { computeMeasureSeconds, keySignatureToLabel } from "@bach-to-basics/shared";
 export type { InstrumentId } from "../engine/AudioEngine";
@@ -203,6 +205,8 @@ export interface AppState {
   /** True while MP3 export is in flight (frontend offline-render → backend FFmpeg) */
   isExportingMp3: boolean;
   isExportingWav: boolean;
+  /** True while a transposed MusicXML is made on the backend */
+  isExportingMusicXml: boolean;
   loadError: string | null;
   /** Non-null during slow imports (e.g. OMR) to show a descriptive message */
   loadingMessage: string | null;
@@ -253,7 +257,7 @@ export interface AppState {
   undoInk: () => void;
   redoInk: () => void;
   exportMidi: () => void;
-  exportMusicXml: () => void;
+  exportMusicXml: () => Promise<void>;
   exportPdf: () => Promise<void>;
   exportMp3: () => Promise<void>;
   exportWav: () => Promise<void>;
@@ -412,6 +416,7 @@ export const useAppStore = create<AppState>((set, get) => {
     isExportingPdf: false,
     isExportingMp3: false,
     isExportingWav: false,
+    isExportingMusicXml: false,
     loadError: null,
     loadingMessage: null,
     pendingScan: null,
@@ -786,27 +791,61 @@ export const useAppStore = create<AppState>((set, get) => {
     // PDF requires a backend round-trip (music21 + LilyPond / Audiveris).
     // MP3 and WAV render the song offline with smplr (renderSongWav); MP3 is
     // then encoded on the backend.
+    // With Transpose on, every export is in the key the song is played in:
+    // MIDI and audio are moved here, MusicXML and PDF by music21 on the backend
+    // (it respells the notes for the new key).
 
     exportMidi: () => {
-      const { document: doc } = get();
+      const { document: doc, settings } = get();
       if (!doc?.midiBuffer) return;
+      const { transposeSemitones: t, useFlats } = settings;
+      const midi = t ? transposeMidiFile(doc.midiBuffer, t, useFlats) : doc.midiBuffer;
       triggerDownload(
-        new Blob([doc.midiBuffer], { type: "audio/midi" }),
-        `${safeFilename(doc.title)}.midi`
+        new Blob([midi as BlobPart], { type: "audio/midi" }),
+        `${exportName(doc, settings)}.midi`
       );
     },
 
-    exportMusicXml: () => {
-      const { document: doc } = get();
+    exportMusicXml: async () => {
+      const { document: doc, settings } = get();
       if (!doc?.musicXml) return;
-      triggerDownload(
-        new Blob([doc.musicXml], { type: "application/vnd.recordare.musicxml+xml" }),
-        `${safeFilename(doc.title)}.musicxml`
-      );
+      const type = "application/vnd.recordare.musicxml+xml";
+      if (!settings.transposeSemitones) {
+        triggerDownload(
+          new Blob([doc.musicXml], { type }),
+          `${exportName(doc, settings)}.musicxml`
+        );
+        return;
+      }
+      set({ isExportingMusicXml: true, loadError: null });
+      try {
+        const res = await fetch("/api/export/musicxml", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            musicxml: doc.musicXml,
+            transpose_semitones: settings.transposeSemitones,
+            use_flats: settings.useFlats,
+          }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { detail?: string };
+          throw new Error(body.detail ?? `Server error ${res.status}`);
+        }
+        triggerDownload(
+          new Blob([await res.text()], { type }),
+          `${exportName(doc, settings)}.musicxml`
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        set({ loadError: msg });
+      } finally {
+        set({ isExportingMusicXml: false });
+      }
     },
 
     exportPdf: async () => {
-      const { document: doc } = get();
+      const { document: doc, settings } = get();
       if (!doc?.musicXml) return;
 
       set({ isExportingPdf: true, loadError: null });
@@ -814,14 +853,18 @@ export const useAppStore = create<AppState>((set, get) => {
         const res = await fetch("/api/export/pdf", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ musicxml: doc.musicXml }),
+          body: JSON.stringify({
+            musicxml: doc.musicXml,
+            transpose_semitones: settings.transposeSemitones,
+            use_flats: settings.useFlats,
+          }),
         });
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { detail?: string };
           throw new Error(body.detail ?? `Server error ${res.status}`);
         }
         const blob = await res.blob();
-        triggerDownload(blob, `${safeFilename(doc.title)}.pdf`);
+        triggerDownload(blob, `${exportName(doc, settings)}.pdf`);
       } catch (err) {
         // Use the backend's detail verbatim - it's already worded for the user.
         // Don't prefix with "PDF export failed:" because the toast's warning icon
@@ -839,8 +882,9 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({ isExportingMp3: true, loadError: null });
       try {
-        // Rendered with the instrument chosen for playback
-        const wavBlob = await renderSongWav(doc, get().settings.instrument);
+        // Rendered with the instrument chosen for playback, in the key played
+        const { settings } = get();
+        const wavBlob = await renderSongWav(doc, settings.instrument, settings.transposeSemitones);
         const wavBuffer = await wavBlob.arrayBuffer();
         const wavBase64 = arrayBufferToBase64(wavBuffer);
 
@@ -855,7 +899,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }
 
         const blob = await res.blob();
-        triggerDownload(blob, `${safeFilename(doc.title)}.mp3`);
+        triggerDownload(blob, `${exportName(doc, settings)}.mp3`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
@@ -871,8 +915,9 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ isExportingWav: true, loadError: null });
       try {
         // Same render as the MP3, saved as is: no server needed
-        const wavBlob = await renderSongWav(doc, get().settings.instrument);
-        triggerDownload(wavBlob, `${safeFilename(doc.title)}.wav`);
+        const { settings } = get();
+        const wavBlob = await renderSongWav(doc, settings.instrument, settings.transposeSemitones);
+        triggerDownload(wavBlob, `${exportName(doc, settings)}.wav`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
@@ -1142,11 +1187,23 @@ function safeFilename(name: string): string {
   return name.replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, "_").slice(0, 200) || "untitled";
 }
 
+/** An export's file name (no extension): the title, plus the key when transposed */
+function exportName(doc: MusicDocument, settings: AppSettings): string {
+  return safeFilename(
+    doc.title +
+      transposedFileSuffix(doc.keySignature, settings.transposeSemitones, settings.useFlats)
+  );
+}
+
 /**
  * The song rendered offline with a smplr instrument, as a 16-bit stereo WAV
  * (used by the MP3 and WAV exports).
  */
-async function renderSongWav(doc: MusicDocument, instrument: InstrumentId): Promise<Blob> {
+async function renderSongWav(
+  doc: MusicDocument,
+  instrument: InstrumentId,
+  transpose: number
+): Promise<Blob> {
   // Lazy-load smplr so this code path doesn't bloat the initial bundle
   // for users who never export.
   const { renderOffline, Scheduler } = await import("smplr");
@@ -1178,12 +1235,12 @@ async function renderSongWav(doc: MusicDocument, instrument: InstrumentId): Prom
       const player = await createPlayer(instrument, ctx, { scheduler });
       await player.ready;
 
-      // Velocity/duration straight from the doc; we ignore current
-      // tempoMultiplier/transpose/hand-volume on purpose - audio export is
-      // "render the score as-written", not "render my current practice settings".
+      // Velocity/duration straight from the doc, in the key it's played in
+      // (Transpose), like every export. Tempo and hand volumes are practice
+      // settings, so they're left out: the song is rendered as written.
       const startNote = (note: NoteEvent) =>
         player.start({
-          note: note.midi,
+          note: Math.max(0, Math.min(127, note.midi + transpose)),
           velocity: note.velocity,
           time: RENDER_LEAD_SEC + note.startSeconds,
           duration: Math.max(0.05, note.endSeconds - note.startSeconds),
@@ -1216,6 +1273,10 @@ async function renderSongWav(doc: MusicDocument, instrument: InstrumentId): Prom
       duration: RENDER_LEAD_SEC + doc.totalDuration + RENDER_TAIL_SEC,
     }
   );
+
+  // Same peak level for every instrument (no clipping, none much quieter)
+  const audio = renderResult.audioBuffer;
+  normalizePeak(Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c)));
 
   // Encode the AudioBuffer as 16-bit WAV - half the size of float32, the
   // codec FFmpeg expects, and well within the backend's 200 MB cap for

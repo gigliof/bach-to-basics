@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
+import { transposeKeyName } from "../../utils/sheetTranspose";
 
 function formatTime(s: number): string {
   const m = Math.floor(s / 60);
@@ -42,6 +43,7 @@ export function TransportControls() {
     isExportingPdf,
     isExportingMp3,
     isExportingWav,
+    isExportingMusicXml,
     testState,
     openTestSetup,
     cancelTest,
@@ -338,7 +340,7 @@ export function TransportControls() {
               if (doc) (e.currentTarget as HTMLElement).style.background = "rgba(147,51,234,0.14)";
             }}
           >
-            {isExportingPdf || isExportingMp3 || isExportingWav ? (
+            {isExportingPdf || isExportingMp3 || isExportingWav || isExportingMusicXml ? (
               <SpinnerIcon />
             ) : (
               <DownloadIcon />
@@ -363,6 +365,24 @@ export function TransportControls() {
                 gap: 2,
               }}
             >
+              {settings.transposeSemitones !== 0 && (
+                <div
+                  data-testid="export-transposed"
+                  style={{
+                    padding: "4px 10px 6px",
+                    fontSize: 11,
+                    color: "var(--color-text-muted)",
+                    borderBottom: "1px solid var(--color-border)",
+                    marginBottom: 2,
+                  }}
+                >
+                  {transposedLabel(
+                    doc?.keySignature,
+                    settings.transposeSemitones,
+                    settings.useFlats
+                  )}
+                </div>
+              )}
               <ExportMenuItem
                 label="MIDI"
                 sublabel=".midi"
@@ -375,13 +395,17 @@ export function TransportControls() {
               />
               <ExportMenuItem
                 label="MusicXML"
-                sublabel=".musicxml"
-                enabled={!!doc?.musicXml}
+                sublabel={isExportingMusicXml ? "converting..." : ".musicxml"}
+                enabled={!!doc?.musicXml && !isExportingMusicXml}
                 onClick={() => {
-                  exportMusicXml();
+                  void exportMusicXml();
                   setExportOpen(false);
                 }}
-                disabledReason="No MusicXML data in this document"
+                disabledReason={
+                  !doc?.musicXml
+                    ? "No MusicXML data in this document"
+                    : "Already converting the MusicXML"
+                }
               />
               <ExportMenuItem
                 label="PDF sheet music"
@@ -756,6 +780,17 @@ export function TransportControls() {
       </div>
     </div>
   );
+}
+
+/** The Export menu's note when Transpose is on: every format is in the new key */
+function transposedLabel(
+  keySignature: { key: string; scale: "major" | "minor" } | null | undefined,
+  semitones: number,
+  useFlats: boolean
+): string {
+  if (keySignature)
+    return `In ${transposeKeyName(keySignature.key, keySignature.scale, semitones, useFlats)} ${keySignature.scale} (transposed)`;
+  return `Transposed ${semitones > 0 ? "+" : ""}${semitones} semitones`;
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────

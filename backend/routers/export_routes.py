@@ -1,6 +1,7 @@
 """
 /export/pdf  - MusicXML to PDF via music21 + LilyPond (or Audiveris)
 /export/mp3  - WAV buffer to MP3 via FFmpeg
+/export/musicxml - MusicXML transposed by music21 (Transpose on in the app)
 """
 import base64
 import binascii
@@ -10,8 +11,8 @@ import subprocess
 import tempfile
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -30,6 +31,15 @@ _WAV_WAVE  = b"WAVE"
 
 class ExportPdfRequest(BaseModel):
     musicxml: str
+    # The app's Transpose setting: the PDF is drawn in the key it's played in
+    transpose_semitones: int = Field(0, ge=-12, le=12)
+    use_flats: bool = False
+
+
+class ExportMusicXmlRequest(BaseModel):
+    musicxml: str
+    transpose_semitones: int = Field(..., ge=-12, le=12)
+    use_flats: bool = False
 
 
 class ExportMp3Request(BaseModel):
@@ -50,7 +60,7 @@ async def export_pdf(req: ExportPdfRequest, background_tasks: BackgroundTasks):
         raise HTTPException(status_code=413, detail="MusicXML payload too large (max 10 MB)")
     try:
         from services.music21_svc import musicxml_to_pdf
-        pdf_path = await musicxml_to_pdf(req.musicxml)
+        pdf_path = await musicxml_to_pdf(req.musicxml, req.transpose_semitones, req.use_flats)
         background_tasks.add_task(_rm, pdf_path)   # H5
 
         return FileResponse(
@@ -83,6 +93,28 @@ async def export_pdf(req: ExportPdfRequest, background_tasks: BackgroundTasks):
                 ),
             )
         raise HTTPException(status_code=500, detail=f"PDF export failed: {msg or 'Unknown error'}")
+
+
+@router.post("/musicxml")
+async def export_musicxml(req: ExportMusicXmlRequest):
+    """MusicXML in another key (the app saves untransposed MusicXML by itself)."""
+    if len(req.musicxml.encode()) > MAX_MUSICXML_BYTES:
+        raise HTTPException(status_code=413, detail="MusicXML payload too large (max 10 MB)")
+    try:
+        from services.music21_svc import transpose_musicxml
+        xml = await transpose_musicxml(req.musicxml, req.transpose_semitones, req.use_flats)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("export_musicxml failed")
+        raise HTTPException(
+            status_code=500, detail=f"MusicXML export failed: {str(e) or 'Unknown error'}"
+        )
+    return Response(
+        content=xml,
+        media_type="application/vnd.recordare.musicxml+xml",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.post("/mp3")
