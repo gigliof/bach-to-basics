@@ -28,11 +28,11 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 
 ### Open almost anything
 
-- **MIDI** (`.mid`) and **MusicXML** (`.musicxml`, `.xml`, `.mxl`).
-- **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera.
+- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). You can also paste ABC or MusicXML text anywhere in the app.
+- **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera. Afterwards the **original** can be shown next to the sheet music, to spot what the reading got wrong.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
 - Drag and drop anywhere, or use **Import**; or open the demo piece from the start screen.
-- **Library**: every piece you import is kept on your device, with its fingering edits, annotations and practice settings (key, tempo, loop). Search, sort, favourites, rename and delete; the start screen offers the songs you practised last, and importing a piece that's already there opens your copy.
+- **Library**: every piece you import is kept on your device, with its fingering edits, annotations and practice settings (key, tempo, loop). Each card shows the first bars of the sheet music and an estimated level from 1 to 5. Search, sort (by level too), favourites, rename and delete; the start screen offers the songs you practised last, and importing a piece that's already there opens your copy.
 
 > **Conversions aren't perfect.** Reading printed music (OMR), rebuilding notation from MIDI and detecting notes in audio all lose detail. Photos work best flat, sharp, well lit and in black and white; audio works best with solo piano. A **MusicXML** file gives the cleanest sheet music.
 
@@ -43,7 +43,7 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 - **88-key piano** that lights up what's playing and what you play; tap or drag across it to play.
 - **All**: the three together.
 
-Light and dark themes, five colour themes (or your own), and **Colour by pitch** (each note name its own colour, as in MuseScore) on the sheet, or on the falling notes and keys too.
+Light and dark themes, five colour themes (or your own), and **Colour by pitch** (each note name its own colour, as in MuseScore) on the sheet, or on the falling notes and keys too. **Focus mode** (F) hides everything but the music, full screen.
 
 ### Practice
 
@@ -51,18 +51,19 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
+- **Stats**: days in a row, minutes per day, a practice calendar and your most practised songs. Time counts while a song plays and while you play with it paused, and stays on your device.
 - **Fingering**: generated with [pianoplayer](https://github.com/marcomusy/pianoplayer) when the score has none, kept when it has. Fingers show on the keys ahead of time and on the falling notes. Change any finger by tapping a note with the Pencil or right-clicking it, and revert your edits.
 
 ### Sheet music on the iPad
 
 - **Apple Pencil**: hover a note to see its name and light up its key, tap it to set its finger, tap two bars to loop them.
-- **Annotations** (✎ button): pen and highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text, and shapes. They follow their bar in every view and are saved with the song. Works with the mouse too.
+- **Annotations** (**Draw** in the bottom bar): pen and highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text, and shapes. They follow their bar in every view and are saved with the song. Works with the mouse too.
 
 ### Sound, MIDI and export
 
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr). The file's **sustain pedal** is played as on a piano.
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
-- **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose, at the same level whatever the instrument).
+- **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose, at the same level whatever the instrument). **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog, no LilyPond needed.
 - **Installable** as an app (PWA) and usable offline once loaded. **Clear all data** erases everything the app keeps on the device.
 - **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected.
 

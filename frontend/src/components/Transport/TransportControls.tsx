@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { printScore } from "../../utils/printScore";
 import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
@@ -125,6 +126,7 @@ export function TransportControls() {
     const kind = fileKind(file.name);
     if (kind === "midi") loadMidiFile(file);
     else if (kind === "musicxml") loadMusicXmlFile(file);
+    else if (kind === "abc") void useAppStore.getState().loadAbcFile(file);
     else if (kind === "scan") openScanFile(file);
     else if (kind === "audio") loadAudioFile(file);
     else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
@@ -296,7 +298,7 @@ export function TransportControls() {
         {/* ── Zone 1: File import - accent-styled to stand out ── */}
         <label
           className="touch-hit"
-          title="Open MIDI, MusicXML, PDF or photo of sheet music (PNG/JPG), or an audio recording (MP3/WAV/etc.)"
+          title="Open MIDI, MusicXML, ABC, PDF or photo of sheet music (PNG/JPG), or an audio recording (MP3/WAV/etc.). You can also paste ABC or MusicXML text."
           aria-label="Import MIDI, MusicXML, PDF, image, or audio file"
           style={{
             display: "inline-flex",
@@ -464,6 +466,17 @@ export function TransportControls() {
                 disabledReason={
                   !doc?.musicXml ? "No MusicXML data in this document" : "Already rendering a PDF"
                 }
+              />
+              <ExportMenuItem
+                label="Print"
+                sublabel="with annotations"
+                title="Print the sheet music as it is on screen, with your annotations (or save it as a PDF from the print dialog)"
+                enabled={!!(doc?.musicXml || doc?.mxlBuffer)}
+                onClick={() => {
+                  setExportOpen(false);
+                  void printScore();
+                }}
+                disabledReason="No sheet music in this document"
               />
               <ExportMenuItem
                 label="MP3 audio"
@@ -957,19 +970,22 @@ function ExportMenuItem({
   enabled,
   onClick,
   disabledReason,
+  title,
 }: {
   label: string;
   sublabel: string;
   enabled: boolean;
   onClick: () => void;
   disabledReason: string;
+  /** In place of "Save as <sublabel>" */
+  title?: string;
 }) {
   return (
     <button
       role="menuitem"
       onClick={enabled ? onClick : undefined}
       disabled={!enabled}
-      title={enabled ? `Save as ${sublabel}` : disabledReason}
+      title={enabled ? (title ?? `Save as ${sublabel}`) : disabledReason}
       style={{
         display: "flex",
         alignItems: "baseline",

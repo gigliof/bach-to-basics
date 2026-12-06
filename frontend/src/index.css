@@ -366,6 +366,70 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   background: var(--color-accent-hover) !important;
 }
 
+/* ── Printing the score (utils/printScore.ts) ────────────────────────────── */
+/* Only while printing from Export > Print: the print-only copy of the sheet,
+   nothing else. A plain Ctrl/Cmd+P prints the screen as before. */
+#print-root {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  html.printing-score,
+  html.printing-score body,
+  html.printing-score #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  html.printing-score body > :not(#print-root) {
+    display: none !important;
+  }
+  html.printing-score #print-root {
+    display: block;
+    background: #ffffff;
+  }
+  /* A system is never cut by a page break */
+  .print-system {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* ── Original next to the score (Sheet view) ────────────────────────────── */
+.original-split {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.original-split > .original-panel {
+  flex: 0 0 42%;
+  border-bottom: 1px solid var(--color-border);
+}
+@media (min-width: 900px) {
+  .original-split {
+    flex-direction: row;
+  }
+  .original-split > .original-panel {
+    flex: 0 0 44%;
+    border-bottom: none;
+    border-right: 1px solid var(--color-border);
+  }
+}
+
+/* ── Focus mode ──────────────────────────────────────────────────────────── */
+/* The corner pill steps back while you play; full again under the pointer */
+.focus-controls {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.focus-controls:hover,
+.focus-controls:focus-within {
+  opacity: 1;
+}
+
 /* ── Touch targets ─────────────────────────────────────────────────────────── */
 /* On touch screens (the iPad) controls get a bigger tap area than they look:
    an invisible ::after around them, so nothing moves or grows. Each one only

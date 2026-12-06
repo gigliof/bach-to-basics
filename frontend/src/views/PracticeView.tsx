@@ -20,6 +20,10 @@ import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
 import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
+import { scoreFromText } from "../utils/pasteScore";
+import { OriginalPanel } from "../components/Original/OriginalPanel";
+import { FocusControls, FocusIcon } from "../components/Focus/FocusMode";
+import { useFocusMode } from "../hooks/useFocusMode";
 import { relativeDay, visibleSongs } from "../store/library";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
@@ -62,6 +66,9 @@ const APP_MODES = [
 export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   usePracticeTracker();
+  const [focus, setFocus] = useFocusMode();
+  // The photo / PDF a score was read from, next to it (Sheet view)
+  const [originalShown, setOriginalShown] = useState(false);
 
   const {
     loadMidiFile,
@@ -180,12 +187,27 @@ export function PracticeView() {
       const kind = fileKind(file.name);
       if (kind === "midi") loadMidiFile(file);
       else if (kind === "musicxml") loadMusicXmlFile(file);
+      else if (kind === "abc") void useAppStore.getState().loadAbcFile(file);
       else if (kind === "scan") openScanFile(file);
       else if (kind === "audio") loadAudioFile(file);
       else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
     },
     [loadMidiFile, loadMusicXmlFile, openScanFile, loadAudioFile]
   );
+
+  // Pasting ABC or MusicXML text anywhere (not into a text field) opens it
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName))) return;
+      const pasted = scoreFromText(e.clipboardData?.getData("text") ?? "");
+      if (!pasted) return;
+      e.preventDefault();
+      loadFile(new File([pasted.text], pasted.fileName, { type: "text/plain" }));
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [loadFile]);
 
   const handleDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
@@ -219,6 +241,8 @@ export function PracticeView() {
       <header
         className="flex-shrink-0 flex items-center gap-1.5 min-[900px]:gap-3"
         style={{
+          // Hidden, not removed, in focus mode: everything keeps its state
+          display: focus ? "none" : undefined,
           position: "relative",
           height: 44,
           background: "var(--color-surface)",
@@ -363,6 +387,61 @@ export function PracticeView() {
                 </button>
               ))}
             </div>
+            {/* The photo or PDF this score was read from, beside it */}
+            {doc?.original && (
+              <>
+                <span aria-hidden="true" style={{ width: 6 }} />
+                <button
+                  onClick={() => {
+                    const show = !(originalShown && layoutMode === "sheet");
+                    if (show && layoutMode !== "sheet") setLayout("sheet");
+                    setOriginalShown(show);
+                  }}
+                  title="The photo or PDF this was read from, next to the sheet music"
+                  aria-label="Show the original next to the sheet music"
+                  aria-pressed={originalShown && layoutMode === "sheet"}
+                  data-testid="original-toggle"
+                  className="flex items-center justify-center rounded transition-colors shrink-0 touch-hit hit-icon"
+                  style={{
+                    width: 30,
+                    height: 30,
+                    background:
+                      originalShown && layoutMode === "sheet"
+                        ? "var(--color-accent-subtle)"
+                        : "var(--color-surface-2)",
+                    border: `1px solid ${originalShown && layoutMode === "sheet" ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+                    color:
+                      originalShown && layoutMode === "sheet"
+                        ? "var(--color-accent-text)"
+                        : "var(--color-text-muted)",
+                  }}
+                >
+                  <OriginalIcon />
+                </button>
+              </>
+            )}
+            {/* Focus: only the music, full screen */}
+            {doc && (
+              <>
+                <span aria-hidden="true" style={{ width: 6 }} />
+                <button
+                  onClick={() => setFocus(true)}
+                  title="Focus: only the music, full screen (F)"
+                  aria-label="Focus mode: show only the music"
+                  data-testid="focus-enter"
+                  className="flex items-center justify-center rounded transition-colors shrink-0 touch-hit hit-icon"
+                  style={{
+                    width: 30,
+                    height: 30,
+                    background: "var(--color-surface-2)",
+                    border: "1px solid var(--color-border)",
+                    color: "var(--color-text-muted)",
+                  }}
+                >
+                  <FocusIcon />
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -433,7 +512,16 @@ export function PracticeView() {
           {layoutMode === "piano" && <PianoModeBackground key="piano-bg" />}
 
           {/* Dedicated Sheet mode: full-height vertical page */}
-          {layoutMode === "sheet" && <SheetMusicView key="sheet-full" />}
+          {layoutMode === "sheet" &&
+            (originalShown && doc?.original ? (
+              // Side by side from 900 px, one above the other below (iPad upright)
+              <div key="sheet-split" className="original-split">
+                <OriginalPanel original={doc.original} onClose={() => setOriginalShown(false)} />
+                <SheetMusicView key="sheet-full" />
+              </div>
+            ) : (
+              <SheetMusicView key="sheet-full" />
+            ))}
 
           {/* All mode: sheet as a full-width horizontal band at the top */}
           {layoutMode === "all" && (
@@ -471,10 +559,12 @@ export function PracticeView() {
       {/* ── Transport bar and status bar ───────────────────────────────────── */}
       {/* Under Library and Stats they're covered, so they're inert there: out of the
           Tab order and hidden from screen readers. */}
-      <div inert={appMode !== "practice"} style={{ display: "contents" }}>
+      <div inert={appMode !== "practice"} style={{ display: focus ? "none" : "contents" }}>
         <TransportControls />
         <StatusBar />
       </div>
+
+      {focus && <FocusControls onExit={() => setFocus(false)} />}
 
       {/* ── Settings panel (managed here, gear is in header) ───────────────── */}
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
@@ -491,7 +581,8 @@ export function PracticeView() {
 /** The file types the app opens, shown on the empty screen: [label, tooltip] */
 const FORMAT_CHIPS: [string, string][] = [
   ["MIDI", ".mid, .midi"],
-  ["MusicXML", ".musicxml, .xml, .mxl"],
+  ["MusicXML", ".musicxml, .xml, .mxl, or paste MusicXML text"],
+  ["ABC", ".abc notation, or paste ABC text"],
   ["PDF", "Printed sheet music, read by Audiveris"],
   ["Photo", "PNG, JPG, TIFF or HEIC photo of sheet music, read by Audiveris"],
   ["Audio", "MP3, WAV, M4A, OGG, FLAC or AAC, turned into notes by Basic Pitch"],
@@ -1068,6 +1159,25 @@ const LibraryIcon = () => (
   >
     <path d="M4 4v16M9 4v16" />
     <path d="M14 5l4 15" />
+  </svg>
+);
+
+/** A picture: the photo or page the score was read from */
+const OriginalIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-9 9" />
   </svg>
 );
 

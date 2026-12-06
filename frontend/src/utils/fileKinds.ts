@@ -5,17 +5,18 @@
  * music recognition, like a PDF. Listing image types in `accept` is also what
  * makes the iPad picker offer the photo library and the camera.
  */
-export type FileKind = "midi" | "musicxml" | "scan" | "audio";
+export type FileKind = "midi" | "musicxml" | "abc" | "scan" | "audio";
 
 const KINDS: [FileKind, RegExp][] = [
   ["midi", /\.midi?$/i],
   ["musicxml", /\.(xml|musicxml|mxl)$/i],
+  ["abc", /\.abc$/i],
   ["scan", /\.(pdf|png|jpe?g|tiff?|heic|heif)$/i],
   ["audio", /\.(mp3|wav|m4a|ogg|flac|aac)$/i],
 ];
 
 export const FILE_ACCEPT =
-  ".mid,.midi,.xml,.musicxml,.mxl,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.heic,.heif," +
+  ".mid,.midi,.xml,.musicxml,.mxl,.abc,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.heic,.heif," +
   ".mp3,.wav,.m4a,.ogg,.flac,.aac";
 
 export function fileKind(name: string): FileKind | null {
@@ -23,7 +24,7 @@ export function fileKind(name: string): FileKind | null {
 }
 
 export function unsupportedFileMessage(name: string): string {
-  return `Can't open "${name}". Use a MIDI, MusicXML, PDF, image (PNG, JPG, HEIC) or audio file.`;
+  return `Can't open "${name}". Use a MIDI, MusicXML, ABC, PDF, image (PNG, JPG, HEIC) or audio file.`;
 }
 
 const HEIC = /\.(heic|heif)$/i;

@@ -260,6 +260,8 @@ export interface AppState {
   // ── Actions ──────────────────────────────────────────────────────────────
   loadMidiFile: (file: File) => Promise<void>;
   loadMusicXmlFile: (file: File) => Promise<void>;
+  /** ABC notation: made into MusicXML by the server, then opened like one */
+  loadAbcFile: (file: File) => Promise<void>;
   /** Sheet music read by OMR: a PDF, or a photo / scan of a page */
   loadScanFile: (file: File) => Promise<void>;
   /** A PDF is read straight away; a photo or screenshot first opens the crop dialog */
@@ -320,6 +322,9 @@ export interface AppState {
 
 /** Cancels the test run in progress, if any. */
 let cancelTestRun: (() => void) | null = null;
+
+/** The photo or PDF a score was read from is kept with it up to this size */
+const MAX_ORIGINAL_BYTES = 25 * 1024 * 1024;
 
 /** localStorage key for persisting the user's theme choice across reloads. */
 const THEME_STORAGE_KEY = "b2b-theme";
@@ -501,6 +506,42 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
+    loadAbcFile: async (file: File) => {
+      set({
+        isLoadingDocument: true,
+        loadingMessage: "Reading the ABC notation…",
+        loadError: null,
+      });
+      try {
+        const abc = await file.text();
+        const res = await fetch("/api/transcribe/abc2musicxml", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ abc }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+          throw new Error(
+            typeof body.detail === "string"
+              ? body.detail
+              : "Couldn't read the ABC notation. Is the server running?"
+          );
+        }
+        const { musicxml } = (await res.json()) as { musicxml: string };
+        // Named by the tune's own title (T:), else the file's
+        const titled = abc.match(/^T:(.*)$/m)?.[1]?.trim();
+        const name = (titled || file.name.replace(/\.abc$/i, "")) + ".musicxml";
+        await get().loadMusicXmlFile(new File([musicxml], name, { type: "application/xml" }));
+        set({ loadingMessage: null });
+      } catch (err) {
+        set({
+          isLoadingDocument: false,
+          loadingMessage: null,
+          loadError: err instanceof Error ? err.message : "Couldn't read the ABC notation.",
+        });
+      }
+    },
+
     loadMusicXmlFile: async (file: File) => {
       set({ isLoadingDocument: true, loadError: null });
       try {
@@ -638,7 +679,16 @@ export const useAppStore = create<AppState>((set, get) => {
           }
         }
 
-        const finalDoc = { ...doc, midiBuffer: bufferForDoc };
+        // Keep what was read, to check the sheet music against (not huge PDFs)
+        const original =
+          upload.size <= MAX_ORIGINAL_BYTES
+            ? {
+                name: upload.name,
+                type: upload.type || (isImage ? "image/jpeg" : "application/pdf"),
+                data: await upload.arrayBuffer(),
+              }
+            : undefined;
+        const finalDoc = { ...doc, midiBuffer: bufferForDoc, original };
         set((s) => ({
           document: finalDoc,
           settings: manualFingeringsFound ? { ...s.settings, showFingering: true } : s.settings,

@@ -2,6 +2,7 @@
 /transcribe/midi2musicxml  - MIDI to MusicXML via music21
 /transcribe/musicxml2midi  - MusicXML to MIDI via music21
 /transcribe/mp3            - MP3 to MIDI via Basic Pitch (Spotify)
+/transcribe/abc2musicxml   - ABC notation (text) to MusicXML via music21
 """
 import logging
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -130,6 +132,27 @@ async def musicxml_to_midi(file: UploadFile, background_tasks: BackgroundTasks):
     except Exception:
         logger.exception("musicxml_to_midi failed")
         raise HTTPException(status_code=500, detail="Conversion failed. Please try again.")
+
+
+class AbcRequest(BaseModel):
+    # ABC is plain text: even a long piece is a few hundred KB
+    abc: str = Field(min_length=1, max_length=1_000_000)
+
+
+@router.post("/abc2musicxml")
+async def abc_to_musicxml(body: AbcRequest):
+    """Convert ABC notation (a file's text, or pasted) to MusicXML."""
+    from services.music21_svc import abc_to_musicxml as convert
+
+    try:
+        musicxml = await convert(body.abc)
+    except Exception:
+        logger.exception("abc_to_musicxml failed")
+        raise HTTPException(
+            status_code=422,
+            detail="Couldn't read the ABC notation. Check that it has a K: (key) line and notes.",
+        )
+    return JSONResponse({"musicxml": musicxml}, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/mp3")

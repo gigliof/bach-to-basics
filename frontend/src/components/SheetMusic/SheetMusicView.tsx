@@ -565,6 +565,7 @@ export function SheetMusicView() {
       */}
       <div
         ref={surfaceRef}
+        data-sheet-surface
         style={{
           maxWidth: horizontalSheet ? "none" : 900,
           margin: horizontalSheet ? 0 : "0 auto",
@@ -578,6 +579,7 @@ export function SheetMusicView() {
         {/* isolate: alphaTab's cursor layer (z-index 1000) stays below our overlays */}
         <div
           ref={containerRef}
+          data-sheet-host
           className={invertSheet ? "sheet-dark-invert" : ""}
           style={{ isolation: "isolate" }}
         />

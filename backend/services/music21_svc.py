@@ -521,6 +521,96 @@ def _transpose_xml(musicxml: str, semitones: int, use_flats: bool) -> str:
             Path(out_path).unlink(missing_ok=True)
 
 
+async def abc_to_musicxml(abc: str) -> str:
+    """ABC notation (text) to MusicXML. A file with several tunes gives the first."""
+    return await _run_in_music21_pool(_abc_to_xml, abc)
+
+
+def with_default_note_length(abc: str) -> str:
+    """Add the L: (default note length) line a tune leaves out.
+
+    The ABC standard lets a tune skip it: it's 1/8, or 1/16 when the metre is
+    under 3/4. music21 can't read a tune without one, so it's written in, just
+    before the tune's K: line (which ends the header).
+    """
+    out: list[str] = []
+    seen_length = False
+    metre = None
+    in_header = True
+    for line in abc.splitlines():
+        field = line[:2]
+        if field == "X:":
+            seen_length, metre, in_header = False, None, True
+        elif in_header and field == "L:":
+            seen_length = True
+        elif in_header and field == "M:":
+            metre = line[2:].strip()
+        elif in_header and field == "K:":
+            if not seen_length:
+                out.append(f"L:{_default_length(metre)}")
+            in_header = False
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def _default_length(metre: str | None) -> str:
+    if not metre or metre in ("none", "C", "C|"):
+        return "1/8"
+    try:
+        num, den = metre.split("/")
+        return "1/16" if int(num) / int(den) < 0.75 else "1/8"
+    except ValueError:
+        return "1/8"
+
+
+def _abc_to_xml(abc: str) -> str:
+    import music21
+
+    parsed = music21.converter.parse(with_default_note_length(abc), format="abc")
+    if isinstance(parsed, music21.stream.Opus):
+        if not parsed.scores:
+            raise ValueError("no tune in the ABC text")
+        parsed = parsed.scores[0]
+    if not parsed.recurse().notes:
+        raise ValueError("no notes in the ABC text")
+    _number_bars_from_one(parsed)
+    out = tempfile.NamedTemporaryFile(suffix=".musicxml", delete=False)
+    out.close()
+    try:
+        parsed.write("musicxml", fp=out.name)
+        return tidy_abc_musicxml(Path(out.name).read_text(encoding="utf-8"))
+    finally:
+        Path(out.name).unlink(missing_ok=True)
+
+
+def _number_bars_from_one(score) -> None:
+    """music21 numbers an ABC tune's bars from 0. That's right for a pickup
+    (a short first bar); a full first bar is bar 1, as in printed music."""
+    for part in score.parts:
+        measures = list(part.getElementsByClass("Measure"))
+        if not measures or measures[0].number != 0:
+            continue
+        first = measures[0]
+        try:
+            pickup = first.duration.quarterLength < first.barDuration.quarterLength - 1e-6
+        except Exception:
+            pickup = False
+        if not pickup:
+            for m in measures:
+                m.number += 1
+
+
+def tidy_abc_musicxml(xml: str) -> str:
+    """What music21 adds that the tune didn't say: "Music21" as the composer
+    (when there's no C: line), and the title again as the movement title."""
+    xml = re.sub(r"\s*<creator type=\"composer\">Music21</creator>", "", xml)
+    work = re.search(r"<work-title>(.*?)</work-title>", xml)
+    movement = re.search(r"<movement-title>(.*?)</movement-title>", xml)
+    if work and movement and work.group(1) == movement.group(1):
+        xml = re.sub(r"\s*<movement-title>.*?</movement-title>", "", xml, count=1)
+    return xml
+
+
 async def musicxml_to_pdf(musicxml: str, semitones: int = 0, use_flats: bool = False) -> str:
     """Render MusicXML to PDF using music21 + LilyPond. Returns path to PDF file."""
     return await _run_in_music21_pool(_to_pdf, musicxml, semitones, use_flats)

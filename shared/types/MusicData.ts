@@ -190,6 +190,16 @@ export interface MusicDocument {
   annotations?: InkMark[];
   /** Sustain pedal (CC64) on/off ranges, pre-converted to seconds */
   sustainRanges?: SustainRange[];
+  /** The photo or PDF the sheet music was read from, to check it against */
+  original?: OriginalSource;
+}
+
+/** A photo (after cropping) or PDF, as it was sent to be read */
+export interface OriginalSource {
+  name: string;
+  /** MIME type: image/jpeg, image/png, application/pdf, ... */
+  type: string;
+  data: ArrayBuffer;
 }
 
 export interface PlaybackState {

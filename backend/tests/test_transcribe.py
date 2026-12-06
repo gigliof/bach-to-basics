@@ -1,9 +1,11 @@
 """MusicXML <-> MIDI conversion endpoints (music21)."""
 import io
+import re
 import zipfile
 
 import pytest
 
+from services.music21_svc import with_default_note_length
 from tests.conftest import midi_pitches, note_xml, score_xml
 
 SCALE = score_xml(
@@ -131,3 +133,75 @@ def test_upload_size_cap(client, monkeypatch):
     monkeypatch.setattr(transcribe._read_with_limit, "__defaults__", (10,))
     r = to_midi(client, SCALE.encode(), "big.xml")
     assert r.status_code == 413
+
+
+# ── ABC ───────────────────────────────────────────────────────────────────────
+
+TWINKLE_ABC = """X:1
+T:Twinkle
+M:4/4
+L:1/4
+K:G
+GGdd|eed2|ccBB|AAG2|]
+"""
+
+
+def test_abc_becomes_musicxml(client):
+    r = client.post("/transcribe/abc2musicxml", json={"abc": TWINKLE_ABC})
+    assert r.status_code == 200, r.text
+    xml = r.json()["musicxml"]
+    assert "<score-partwise" in xml
+    assert "<fifths>1</fifths>" in xml  # K:G
+    assert xml.count("<note") >= 14
+
+
+def test_abc_with_several_tunes_gives_the_first(client):
+    two = TWINKLE_ABC + "\nX:2\nT:Other\nK:C\nCDEF|\n"
+    r = client.post("/transcribe/abc2musicxml", json={"abc": two})
+    assert r.status_code == 200, r.text
+    assert "<fifths>1</fifths>" in r.json()["musicxml"]
+
+
+def test_text_that_isnt_abc_is_refused(client):
+    r = client.post("/transcribe/abc2musicxml", json={"abc": "hello, not music"})
+    assert r.status_code == 422
+    assert client.post("/transcribe/abc2musicxml", json={"abc": ""}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "abc, length",
+    [
+        ("X:1\nK:C\nCDEF|", "1/8"),  # no metre
+        ("X:1\nM:4/4\nK:C\nCDEF|", "1/8"),
+        ("X:1\nM:2/4\nK:C\nCDEF|", "1/16"),  # under 3/4
+        ("X:1\nM:C\nK:C\nCDEF|", "1/8"),
+    ],
+)
+def test_a_missing_note_length_gets_the_standard_default(abc, length):
+    out = with_default_note_length(abc)
+    assert f"L:{length}\nK:C" in out
+    assert with_default_note_length("X:1\nL:1/4\nK:C\nC|").count("L:") == 1
+
+
+def test_abc_without_a_note_length_still_opens(client):
+    r = client.post("/transcribe/abc2musicxml", json={"abc": "X:1\nT:Scale\nK:C\nCDEF GABc|"})
+    assert r.status_code == 200, r.text
+    assert r.json()["musicxml"].count("<note") >= 8
+
+
+def test_abc_keeps_only_what_the_tune_says(client):
+    xml = client.post("/transcribe/abc2musicxml", json={"abc": TWINKLE_ABC}).json()["musicxml"]
+    assert "Music21" not in xml
+    assert xml.count("Twinkle") == 1
+    with_composer = TWINKLE_ABC.replace("M:4/4", "C:Trad.\nM:4/4")
+    xml = client.post("/transcribe/abc2musicxml", json={"abc": with_composer}).json()["musicxml"]
+    assert '<creator type="composer">Trad.</creator>' in xml
+
+
+def test_abc_bars_count_from_one_unless_the_first_is_a_pickup(client):
+    def numbers(abc):
+        xml = client.post("/transcribe/abc2musicxml", json={"abc": abc}).json()["musicxml"]
+        return re.findall(r'<measure[^>]*number="(\d+)"', xml)
+
+    assert numbers("X:1\nM:4/4\nL:1/4\nK:D\nFFGA|AGFE|]")[:2] == ["1", "2"]
+    assert numbers("X:1\nM:4/4\nL:1/4\nK:D\nA|FFGA|AGFE|]")[:2] == ["0", "1"]
