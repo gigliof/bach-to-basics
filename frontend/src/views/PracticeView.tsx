@@ -579,13 +579,17 @@ export function PracticeView() {
 // ── Empty state ───────────────────────────────────────────────────────────────
 
 /** The file types the app opens, shown on the empty screen: [label, tooltip] */
+/** What the app opens: a name, and on hover what it is and what's done with it */
 const FORMAT_CHIPS: [string, string][] = [
-  ["MIDI", ".mid, .midi"],
-  ["MusicXML", ".musicxml, .xml, .mxl, or paste MusicXML text"],
-  ["ABC", ".abc notation, or paste ABC text"],
-  ["PDF", "Printed sheet music, read by Audiveris"],
-  ["Photo", "PNG, JPG, TIFF or HEIC photo of sheet music, read by Audiveris"],
-  ["Audio", "MP3, WAV, M4A, OGG, FLAC or AAC, turned into notes by Basic Pitch"],
+  ["MIDI", "MIDI file (.mid, .midi): played as it is, with its sheet music made from it"],
+  [
+    "MusicXML",
+    "MusicXML (.musicxml, .xml, .mxl), or MusicXML text pasted: the cleanest sheet music",
+  ],
+  ["ABC", "ABC notation (.abc), or ABC text pasted: made into sheet music"],
+  ["PDF", "PDF of printed sheet music (.pdf): read by Audiveris"],
+  ["Photo", "Photo or screenshot of sheet music (PNG, JPG, TIFF, HEIC): read by Audiveris"],
+  ["Audio", "Recording (MP3, WAV, M4A, OGG, FLAC, AAC): turned into notes by Basic Pitch"],
 ];
 
 /** The demo piece bundled with the app (public domain; see NOTICE) */
@@ -756,9 +760,10 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
               <span
                 key={label}
                 title={title}
+                className="format-chip"
                 style={{
                   pointerEvents: "all",
-                  cursor: "default",
+                  cursor: "help",
                   padding: "3px 9px",
                   borderRadius: 999,
                   fontSize: 11,
