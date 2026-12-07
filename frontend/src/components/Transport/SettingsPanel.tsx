@@ -11,6 +11,14 @@ import { COLOR_PRESET_VALUES, INSTRUMENT_LABELS } from "../../store/useAppStore"
 import { useState, createContext, useContext, useEffect, useRef } from "react";
 import { countFingerEdits } from "../../utils/fingerEdits";
 import { clearAllData } from "../../store/persistence";
+import {
+  backupFileName,
+  backupFromJson,
+  backupToJson,
+  makeBackup,
+  restoreBackup,
+  type Backup,
+} from "../../store/backup";
 import { pitchColor, type PitchColorMode } from "../../utils/pitchColors";
 
 /** Provides the Row's label to child Toggle buttons for aria-label. */
@@ -457,6 +465,171 @@ function ConfirmButton({
   );
 }
 
+// ── Back up / restore ────────────────────────────────────────────────────────
+
+const neutralButton: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  padding: "8px 4px",
+  borderRadius: 8,
+  border: "1px solid var(--color-border)",
+  background: "var(--color-surface-2)",
+  color: "var(--color-text-muted)",
+  fontSize: 12,
+  fontWeight: 500,
+  fontFamily: "inherit",
+  whiteSpace: "nowrap",
+  cursor: "pointer",
+};
+
+/** Save everything to a file, or bring a saved file back (store/backup.ts) */
+function BackupRow() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState<Backup | null>(null);
+
+  const backUp = async () => {
+    setBusy("backup");
+    setMessage(null);
+    try {
+      const backup = await makeBackup();
+      const file = new File([backupToJson(backup)], backupFileName(), {
+        type: "application/json",
+      });
+      const n = backup.songs.length;
+      // On a touch screen (the iPad) the share sheet: Save to Files, AirDrop
+      const share = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (matchMedia("(pointer: coarse)").matches && share.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] }).catch(() => {});
+      } else {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+      setMessage(`Backed up ${n} ${n === 1 ? "song" : "songs"}, with your settings and stats.`);
+    } catch {
+      setMessage("Couldn't make the backup.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const choose = async (file: File) => {
+    setMessage(null);
+    try {
+      setPending(backupFromJson(await file.text()));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Couldn't read the backup.");
+    }
+  };
+
+  const restore = async () => {
+    if (!pending) return;
+    setBusy("restore");
+    try {
+      await restoreBackup(pending);
+      window.location.reload();
+    } catch {
+      setBusy(null);
+      setPending(null);
+      setMessage("Couldn't restore the backup.");
+    }
+  };
+
+  const when = pending ? new Date(pending.exportedAt).toLocaleDateString() : "";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {pending ? (
+        <div
+          role="alertdialog"
+          aria-label="Restore backup"
+          style={{
+            padding: "10px 12px",
+            borderRadius: 8,
+            border: "1px solid var(--color-accent-subtle-border)",
+            background: "var(--color-accent-subtle)",
+            fontSize: 12,
+            lineHeight: 1.5,
+            color: "var(--color-text)",
+          }}
+        >
+          Restore {pending.songs.length} {pending.songs.length === 1 ? "song" : "songs"} from {when}
+          ? They're added to the library here (a song already here is replaced), and your settings
+          are replaced. Stats and best scores are merged.
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button type="button" style={neutralButton} onClick={() => setPending(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-testid="restore-confirm"
+              autoFocus
+              disabled={busy === "restore"}
+              onClick={() => void restore()}
+              style={{
+                ...neutralButton,
+                border: "none",
+                background: "var(--color-accent)",
+                color: "var(--color-on-accent)",
+                fontWeight: 600,
+              }}
+            >
+              {busy === "restore" ? "Restoring…" : "Restore"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            data-testid="backup"
+            title="Save your songs (with finger edits and annotations), settings, best scores and stats to a file, to keep or to move to another device"
+            disabled={busy !== null}
+            onClick={() => void backUp()}
+            style={{ ...neutralButton, cursor: busy ? "wait" : "pointer" }}
+          >
+            {busy === "backup" ? "Backing up…" : "Back up"}
+          </button>
+          <button
+            type="button"
+            data-testid="restore"
+            title="Bring back a backup file: its songs are added to this library"
+            disabled={busy !== null}
+            onClick={() => fileRef.current?.click()}
+            style={neutralButton}
+          >
+            Restore
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            data-testid="restore-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void choose(f);
+              e.target.value = "";
+            }}
+          />
+        </div>
+      )}
+      {message && (
+        <p
+          role="status"
+          style={{ margin: 0, fontSize: 11, color: "var(--color-text-muted)", textAlign: "center" }}
+        >
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ── Reset button ─────────────────────────────────────────────────────────────
 
 function ResetButton() {
@@ -491,6 +664,8 @@ function ResetButton() {
       >
         <MetronomeIcon /> Buy me a metronome
       </a>
+
+      <BackupRow />
 
       <div style={{ display: "flex", gap: 8 }}>
         <ConfirmButton
