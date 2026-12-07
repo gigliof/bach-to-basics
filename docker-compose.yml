@@ -16,6 +16,12 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # Optional extras (see backend/Dockerfile); set them in .env
+      args:
+        PYTHON_VERSION: ${PYTHON_VERSION:-3.12}
+        WITH_LILYPOND: ${WITH_LILYPOND:-false}
+        WITH_AUDIVERIS: ${WITH_AUDIVERIS:-false}
+        WITH_TRANSCRIBE: ${WITH_TRANSCRIBE:-false}
     container_name: bach-backend
     restart: unless-stopped
     expose:

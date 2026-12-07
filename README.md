@@ -103,11 +103,11 @@ Safari and Chrome on iPad don't support Web MIDI. For a MIDI keyboard on the iPa
 
 The app works without these; each one only enables its own feature. Restart the backend after installing.
 
-| Feature              | Needs                                                                       | How                                                                                                                                                                                                       |
-| -------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PDF and photo import | [Audiveris](https://github.com/Audiveris/audiveris/releases) + Java 17+     | macOS: install the `.dmg` (found in `/Applications`). Linux: install the `.deb` (`audiveris` on `PATH`). Docker: Java is in the image; put `audiveris.jar` in `backend/bin/` (mounted into the container) |
-| PDF export           | [LilyPond](https://lilypond.org/)                                           | macOS `brew install lilypond`, Linux `sudo apt install lilypond`, Docker: add `lilypond` to the `apt-get` line in `backend/Dockerfile`                                                                    |
-| Audio import         | [Basic Pitch](https://github.com/spotify/basic-pitch) (TensorFlow, ~500 MB) | `pip install -r backend/requirements-transcribe.txt` in the backend venv. On macOS it needs Python **3.11** exactly                                                                                       |
+| Feature              | Needs                                                                       | How                                                                                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF and photo import | [Audiveris](https://github.com/Audiveris/audiveris/releases) + Java 17+     | macOS: install the `.dmg` (found in `/Applications`). Linux: install the `.deb` (`audiveris` on `PATH`). Docker: `WITH_AUDIVERIS=true` in `.env`                                        |
+| PDF export           | [LilyPond](https://lilypond.org/)                                           | macOS `brew install lilypond`, Linux `sudo apt install lilypond`, Docker: `WITH_LILYPOND=true` in `.env`                                                                                |
+| Audio import         | [Basic Pitch](https://github.com/spotify/basic-pitch) (TensorFlow, ~500 MB) | `pip install -r backend/requirements-transcribe.txt` in the backend venv. On macOS it needs Python **3.11** exactly. Docker: `WITH_TRANSCRIBE=true` and `PYTHON_VERSION=3.11` in `.env` |
 
 ## Browser support
 

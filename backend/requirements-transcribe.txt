@@ -2,7 +2,9 @@
 #
 # Requires Python 3.11 on macOS. (basic-pitch's tensorflow-macos<2.15.1
 # constraint excludes 3.12+ - no compatible tensorflow-macos wheel exists.)
-# Linux is more flexible; 3.11 or 3.12 both work there.
+# On Linux too it needs Python 3.11 or older: basic-pitch requires
+# tensorflow<2.15.1, which has no Python 3.12 builds. (Docker: set
+# PYTHON_VERSION=3.11 with WITH_TRANSCRIBE=true.)
 #
 # To enable MP3 / audio-to-MIDI transcription on macOS:
 #   brew install python@3.11
