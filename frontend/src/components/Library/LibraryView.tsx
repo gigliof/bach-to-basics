@@ -24,6 +24,7 @@ import { renderSheetThumbnail } from "../../utils/sheetThumbnail";
 import { bestForSong } from "../../utils/bestScores";
 import { FILE_ACCEPT } from "../../utils/fileKinds";
 import { ImportFileButton } from "../ImportFileButton/ImportFileButton";
+import { EasierDialog } from "../Easier/EasierDialog";
 
 const SORTS: [LibrarySort, string][] = [
   ["recent", "Recent"],
@@ -53,6 +54,8 @@ export function LibraryView({
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  // The song "Make it easier" is open for
+  const [easierFor, setEasierFor] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // After a delete, focus goes to the search box, or (when that was the last
   // song) to the empty library's first action
@@ -69,11 +72,13 @@ export function LibraryView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || (e.target as HTMLElement).tagName === "INPUT") return;
+      // Escape closes an open dialog first, not the Library
+      if (easierFor) return;
       setAppMode("practice");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setAppMode]);
+  }, [setAppMode, easierFor]);
 
   // Cards made before they had a level or a thumbnail (or whose sheet music
   // has only just been made, e.g. after a MIDI import): fill them in, one
@@ -293,6 +298,7 @@ export function LibraryView({
                     song={song}
                     isOpen={openDoc?.id === song.id}
                     onRemoved={focusAfterRemove}
+                    onEasier={() => setEasierFor(song.id)}
                   />
                 ))}
               </div>
@@ -300,6 +306,7 @@ export function LibraryView({
           </>
         )}
       </div>
+      {easierFor && <EasierDialog songId={easierFor} onClose={() => setEasierFor(null)} />}
     </div>
   );
 }
@@ -310,10 +317,13 @@ function SongCard({
   song,
   isOpen,
   onRemoved,
+  onEasier,
 }: {
   song: SongEntry;
   isOpen: boolean;
   onRemoved: () => void;
+  /** Open "Make it easier" for this song */
+  onEasier: () => void;
 }) {
   const { openSong, updateSong, removeSong, setAppMode } = useAppStore();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -577,6 +587,14 @@ function SongCard({
                 autoFocus
               >
                 Rename
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setMenuOpen(false);
+                  onEasier();
+                }}
+              >
+                Make it easier…
               </MenuItem>
               <MenuItem danger onClick={() => setConfirmDelete(true)}>
                 Delete…

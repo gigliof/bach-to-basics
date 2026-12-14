@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { Buttons, Dialog, DialogButton, Segmented } from "../Dialog/Dialog";
 import { useAppStore } from "../../store/useAppStore";
 import type { TestHand } from "../../engine/TestScorer";
 import type { BestScore } from "../../utils/bestScores";
@@ -49,6 +50,7 @@ function TestSetup() {
       <div>
         <div style={{ fontWeight: 600, marginBottom: 6 }}>Hands to test</div>
         <Segmented
+          label="Hands to test"
           value={choice}
           onChange={setChoice}
           options={[
@@ -211,153 +213,3 @@ function Stat({ label, value, color }: { label: string; value: number; color: st
 }
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────
-
-function Dialog({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 2500,
-        background: "rgba(0,0,0,0.45)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="test-dialog-title"
-        style={{
-          width: "100%",
-          maxWidth: 380,
-          background: "var(--color-surface)",
-          color: "var(--color-text)",
-          border: "1px solid var(--color-border)",
-          borderRadius: 12,
-          boxShadow: "0 16px 48px rgba(0,0,0,0.45)",
-          padding: 20,
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-          fontSize: 13,
-          lineHeight: 1.5,
-        }}
-      >
-        <h2 id="test-dialog-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-          {title}
-        </h2>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Buttons({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>{children}</div>;
-}
-
-function DialogButton({
-  primary,
-  onClick,
-  autoFocus,
-  children,
-}: {
-  primary?: boolean;
-  onClick: () => void;
-  autoFocus?: boolean;
-  children: React.ReactNode;
-}) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (autoFocus) ref.current?.focus();
-  }, [autoFocus]);
-  return (
-    <button
-      ref={ref}
-      onClick={onClick}
-      style={{
-        height: 32,
-        padding: "0 14px",
-        borderRadius: 7,
-        fontSize: 13,
-        fontWeight: 600,
-        fontFamily: "inherit",
-        cursor: "pointer",
-        border: primary ? "none" : "1px solid var(--color-border)",
-        background: primary ? "var(--color-accent)" : "var(--color-surface-2)",
-        color: primary ? "var(--color-on-accent)" : "var(--color-text)",
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-}: {
-  value: T;
-  onChange: (v: T) => void;
-  options: { value: T; label: string }[];
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Hands to test"
-      style={{
-        display: "flex",
-        padding: 3,
-        background: "var(--color-surface-2)",
-        borderRadius: 8,
-        border: "1px solid var(--color-border)",
-        gap: 2,
-      }}
-    >
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <button
-            key={o.value}
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(o.value)}
-            style={{
-              flex: 1,
-              padding: "4px 10px",
-              borderRadius: 5,
-              border: "none",
-              background: active ? "var(--color-accent)" : "transparent",
-              color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
-              fontSize: 12,
-              fontWeight: active ? 600 : 400,
-              cursor: "pointer",
-              fontFamily: "inherit",
-            }}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
