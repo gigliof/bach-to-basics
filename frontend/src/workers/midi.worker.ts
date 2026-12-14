@@ -12,6 +12,7 @@ import type {
 } from "@bach-to-basics/shared";
 import { midiToPitch } from "@bach-to-basics/shared";
 import { assignHandsToTracks } from "../utils/handAssignment";
+import { minorTonicFromMajorName } from "../utils/keyNames";
 
 self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: string }>) => {
   const { buffer, id } = e.data;
@@ -47,9 +48,11 @@ self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: stri
       // L5 - sanitize key field: allow only valid key-signature characters
       const rawKey = String(first.key ?? "C");
       const safeKey = rawKey.replace(/[^A-Ga-g#b]/g, "").slice(0, 3) || "C";
+      const minor = first.scale === "minor";
       keySignature = {
-        key: safeKey,
-        scale: first.scale === "minor" ? "minor" : "major",
+        // A minor key comes named after its relative major: D minor as "F"
+        key: minor ? minorTonicFromMajorName(safeKey) : safeKey,
+        scale: minor ? "minor" : "major",
       };
     }
 
