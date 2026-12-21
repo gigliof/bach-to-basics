@@ -5,6 +5,7 @@ import { useAppStore } from "../../store/useAppStore";
 import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { pitchPaletteFor } from "../../utils/pitchColors";
+import { onKeyWindowChange } from "../../utils/keyWindow";
 
 // Playing, or held by Wait mode until the right keys are pressed
 const running = (status: string) => status === "playing" || status === "waiting";
@@ -91,7 +92,10 @@ export function FallingNotesView() {
         .map((n) => (shift ? { ...n, midi: Math.max(21, Math.min(108, n.midi + shift)) } : n));
       renderer.showStill(notes, seconds);
     };
-    showStillRef.current = () => showStill(lastSecondsRef.current);
+    // Also while playing or waiting: the renderer was emptied, and playback
+    // doesn't send again the notes it has already sent
+    showStillRef.current = () => showStill(lastSecondsRef.current, "paused");
+    const offKeyWindow = onKeyWindowChange(() => renderer.tick(lastSecondsRef.current));
 
     let prevStatus = "stopped";
     const onStateChange = ({ status, seconds }: { status: string; seconds: number }) => {
@@ -119,12 +123,13 @@ export function FallingNotesView() {
       const h = container.clientHeight;
       if (w > 0 && h > 0 && rendererRef.current) {
         rendererRef.current.resize(w, h);
-        if (!running(useAppStore.getState().status)) showStill(lastSecondsRef.current);
+        showStillRef.current?.();
       }
     });
     ro.observe(container);
 
     return () => {
+      offKeyWindow();
       alive = false;
       showStillRef.current = null;
       bus.off("note:upcoming", onUpcoming as never);
@@ -191,11 +196,23 @@ export function FallingNotesView() {
     settings.theme,
   ]);
 
-  // A new song, or a change to which notes show and where, while not playing:
-  // draw the still frame again
+  // A new song, or a change to which notes show, where and how, empties the
+  // stage: draw what's in view again
   useEffect(() => {
     showStillRef.current?.();
-  }, [doc, settings.transposeSemitones, settings.viewportSeconds, settings.noteFilter]);
+  }, [
+    doc,
+    settings.transposeSemitones,
+    settings.viewportSeconds,
+    settings.noteFilter,
+    settings.colorTheme,
+    settings.customColors,
+    pitchPalette,
+    settings.showHandColors,
+    settings.useFlats,
+    settings.fallingNotesLabelMode,
+    settings.showNoteOutline,
+  ]);
 
   const handleWheel = (e: React.WheelEvent) => {
     if (!doc || !settings.scrollToSeek) return;

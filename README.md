@@ -40,8 +40,10 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 
 - **Falling notes** in hand colours, with measure numbers, beat lines, pedal bands and hit effects.
 - **Sheet music** with a cursor that follows playback, optional **note names** on the noteheads and **chord names** above the staff.
-- **88-key piano** that lights up what's playing and what you play; tap or drag across it to play.
+- **88-key piano** that lights up what's playing and what you play; tap or drag across it to play. In 3D by default, or flat (Settings > Keyboard > Style).
 - **All**: the three together.
+
+**Hands on the keyboard** (in Settings, off by default) shows two animated 3D hands playing the piece, each finger pressing its key, with the finger numbers above them if you like. They follow the song's fingering when it has one. The movement is worked out by the app, so take it as a guide: the odd fast leap or hand crossing can look unnatural.
 
 Light and dark themes, five colour themes (or your own), and **Colour by pitch** (each note name its own colour, as in MuseScore) on the sheet, or on the falling notes and keys too. **Focus mode** (F) hides everything but the music, full screen.
 
@@ -168,16 +170,17 @@ The frontend image builds from the repository root so it can read `pnpm-workspac
 
 ## How it's built
 
-| Layer          | Technology                                              |
-| -------------- | ------------------------------------------------------- |
-| Frontend       | React 19, TypeScript, Vite, Tailwind CSS, Zustand       |
-| Rendering      | PixiJS 8 (falling notes, piano), alphaTab (sheet music) |
-| Audio and MIDI | Tone.js, smplr, Web Audio, WebMidi.js                   |
-| Backend        | FastAPI, music21, Audiveris (optional)                  |
+| Layer          | Technology                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Frontend       | React 19, TypeScript, Vite, Tailwind CSS, Zustand                                           |
+| Rendering      | PixiJS 8 (falling notes, flat piano), three.js (3D piano and hands), alphaTab (sheet music) |
+| Audio and MIDI | Tone.js, smplr, Web Audio, WebMidi.js                                                       |
+| Backend        | FastAPI, music21, Audiveris (optional)                                                      |
 
 ```
 frontend/src/   components (FallingNotes, PianoKeyboard, SheetMusic, Transport),
-                engine (sync, audio), store, utils, views, workers
+                engine (sync, audio), hands (planning the hands' movement), store,
+                utils, views, workers
 backend/        routers (omr, transcribe, export, fingering, youtube) and services
 shared/         TypeScript types used by both
 ```

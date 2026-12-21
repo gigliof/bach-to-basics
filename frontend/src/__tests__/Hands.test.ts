@@ -1,0 +1,227 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assignFingers, assignHands, chordsOf, type HandNote } from "../hands/assign";
+import { DIP, KEY, keyCentre, keyX } from "../hands/geometry";
+import { FINGERS, createHand, type FingerNumber } from "../hands/kinematics";
+import { frameAt, planHands, planMotions, viewAt } from "../hands/plan";
+import {
+  ALL_KEYS,
+  keyWindowAt,
+  onKeyWindowChange,
+  setKeyWindow,
+  windowAround,
+} from "../utils/keyWindow";
+import { handsKeyboardHeightFor } from "../utils/keyboardSize";
+
+const note = (
+  midi: number,
+  start: number,
+  end = start + 0.4,
+  hand: HandNote["hand"] = "right",
+  finger: FingerNumber | null = null
+): HandNote => ({ midi, start, end, hand, finger });
+
+/** Notes one after the other, `step` seconds apart */
+const line = (pitches: number[], step: number, hand: HandNote["hand"] = "right") =>
+  pitches.map((m, i) => note(m, i * step, i * step + step * 0.9, hand));
+
+/** The worst distance (mm) between a finger and the key it's holding down */
+function worstMiss(notes: HandNote[]) {
+  const motions = planMotions(notes);
+  let worst = 0;
+  for (const side of ["left", "right"] as const) {
+    const motion = motions[side];
+    if (!motion) continue;
+    const hand = createHand(side);
+    for (const n of motion.notes) {
+      for (let t = n.down + 0.06; t < n.up - 0.06; t += 0.03) {
+        const { root, tips } = motion.at(t);
+        const tip = tips[n.finger];
+        const beside = Math.hypot(tip.x - n.target.x, tip.z - n.target.z);
+        worst = Math.max(worst, (hand.misses(root, tips)[n.finger] + beside) * 1000);
+      }
+    }
+  }
+  return worst;
+}
+
+describe("the keyboard", () => {
+  it("puts white keys at their index + 0.5 and black keys between them", () => {
+    expect(keyCentre(21)).toBe(0.5); // A0
+    expect(keyCentre(60)).toBe(23.5); // C4
+    expect(keyCentre(61)).toBe(24); // C#4
+    expect(keyX(108)).toBeCloseTo(51.5 * KEY);
+  });
+});
+
+describe("assignHands", () => {
+  it("keeps the song's own hands", () => {
+    const notes = [note(40, 0, 1, "left"), note(72, 0, 1, "right"), note(50, 1, 2, "right")];
+    expect(assignHands(notes)).toEqual(["left", "right", "right"]);
+  });
+
+  it("lets a free hand help with a chord too wide for the other", () => {
+    const chord = [59, 62, 66, 78].map((m) => note(m, 1, 2));
+    const after = line([72, 74, 76, 74, 72], 0.5).map((n) => note(n.midi, n.start + 2));
+    const bass = (t: number) => note(43, t, t + 1, "left");
+    const sides = (notes: HandNote[]) => {
+      const all = [...notes].sort((a, b) => a.start - b.start);
+      const result = assignHands(all);
+      return chord.map((n) => result[all.indexOf(n)]);
+    };
+    expect(sides([bass(0), ...chord, ...after])).toEqual(["left", "left", "left", "right"]);
+    // ... but not when it has its own notes just then
+    const steady = Array.from({ length: 30 }, (_, i) => note(84, 3 + i, 3.5 + i));
+    expect(sides([bass(0.93), bass(1.07), ...chord, ...steady])).toEqual(Array(4).fill("right"));
+  });
+
+  it("gives a note on the wrong side of a held one to the hand that's there", () => {
+    const held = note(64, 0, 4);
+    const chord = [59, 62, 67].map((m) => note(m, 1, 3, "left"));
+    expect(assignHands([held, ...chord])).toEqual(["right", "left", "left", "right"]);
+  });
+
+  it("splits by pitch when a track is too wide to be one hand", () => {
+    const notes = [0, 1, 2].flatMap((t) => [36, 43, 64, 72].map((m) => note(m, t, t + 0.9)));
+    const sides = assignHands(notes);
+    expect(sides.slice(0, 4)).toEqual(["left", "left", "right", "right"]);
+  });
+
+  it("gives an exercise on one staff to one hand", () => {
+    expect(new Set(assignHands(line([64, 67, 70, 74, 67, 70, 74, 76], 0.25, "unknown")))).toEqual(
+      new Set(["right"])
+    );
+    expect(new Set(assignHands(line([36, 40, 43, 48], 0.25, "unknown")))).toEqual(
+      new Set(["left"])
+    );
+  });
+});
+
+describe("assignFingers", () => {
+  const fingers = (notes: HandNote[], side: "left" | "right" = "right") =>
+    assignFingers(chordsOf(notes), side).flat();
+
+  it("plays five neighbouring keys with five fingers", () => {
+    expect(fingers(line([60, 62, 64, 65, 67], 0.4))).toEqual([1, 2, 3, 4, 5]);
+    expect(fingers(line([48, 50, 52, 53, 55], 0.4, "left"), "left")).toEqual([5, 4, 3, 2, 1]);
+  });
+
+  it("takes a quick octave with thumb and little finger, not one finger leaping", () => {
+    expect(fingers(line([73, 85, 73, 85], 0.09))).toEqual([1, 5, 1, 5]);
+  });
+
+  it("holds a long note while other fingers play", () => {
+    const notes = [note(64, 0, 5), note(67, 2, 4)];
+    const { right } = planMotions(notes);
+    const [low, high] = right!.notes;
+    expect(high.finger).toBeGreaterThan(low.finger);
+    expect(low.up).toBe(5);
+  });
+
+  it("keeps the song's own fingers", () => {
+    const notes = [note(60, 0, 0.4, "right", 2), note(62, 0.5, 0.9, "right", 3)];
+    expect(fingers(notes)).toEqual([2, 3]);
+    // Also an unusual one between others
+    const edited = line([67, 69, 71, 72], 0.25);
+    edited[1].finger = 4;
+    expect(fingers(edited)[1]).toBe(4);
+  });
+
+  it("leaves the notes beyond five in a chord without a finger", () => {
+    const chord = [60, 62, 64, 65, 67, 69].map((m) => note(m, 0));
+    expect(fingers(chord).filter((f) => f === null)).toHaveLength(1);
+  });
+});
+
+describe("the motion", () => {
+  it("keeps fingers on their keys in scales, leaps and chords", () => {
+    expect(worstMiss(line([60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79], 0.2))).toBeLessThan(4);
+    expect(worstMiss(line([36, 60, 38, 62, 36, 60], 0.4, "left"))).toBeLessThan(4);
+    const octaves = [0, 1, 2, 3].flatMap((i) =>
+      [72 + i, 76 + i, 84 + i].map((m) => note(m, i * 0.21, i * 0.21 + 0.2))
+    );
+    expect(worstMiss(octaves)).toBeLessThan(4);
+  });
+
+  it("rolls a chord wider than the hand, from the bottom", () => {
+    const tenth = [58, 65, 74].map((m) => note(m, 1, 1.6, "left"));
+    const { left } = planMotions(tenth);
+    const down = [...left!.notes].sort((a, b) => a.midi - b.midi).map((n) => n.down);
+    expect(down[0]).toBeLessThan(1);
+    expect(down[2]).toBeGreaterThan(1);
+    expect(down[2] - down[0]).toBeLessThanOrEqual(0.14);
+    expect(worstMiss(tenth)).toBeLessThan(4);
+  });
+
+  it("keeps the hands off each other on neighbouring keys", () => {
+    const notes = [note(64, 0, 4), ...[53, 57, 62].map((m) => note(m, 1, 3, "left"))];
+    const { left, right } = planMotions(notes);
+    for (let t = 1.1; t < 2.9; t += 0.1) {
+      const lefts = FINGERS.map((f) => left!.at(t).tips[f].x);
+      const rights = FINGERS.map((f) => right!.at(t).tips[f].x);
+      expect(Math.max(...lefts)).toBeLessThan(Math.min(...rights) - 0.008);
+    }
+  });
+
+  it("plays an ordinary chord at once", () => {
+    const { right } = planMotions([60, 64, 67].map((m) => note(m, 1)));
+    expect(right!.notes.map((n) => n.down)).toEqual([1, 1, 1]);
+  });
+
+  it("lifts the finger between repeated notes", () => {
+    const { right } = planMotions([note(64, 0, 0.5), note(64, 0.5, 1)]);
+    const [first] = right!.notes;
+    const press = (t: number) => right!.at(t).press[first.finger];
+    expect(press(0.25)).toBeGreaterThan(0.95);
+    expect(press(0.44)).toBeLessThan(0.5);
+    expect(press(0.6)).toBeGreaterThan(0.95);
+  });
+});
+
+describe("planHands", () => {
+  it("stores frames that match the motion", () => {
+    const notes = [...line([60, 64, 67, 72], 0.3), ...line([48, 43, 48, 43], 0.3, "left")];
+    const plan = planHands(notes);
+    const motion = planMotions(notes).right!;
+    for (const t of [0, 0.31, 0.77]) {
+      const frame = frameAt(plan, "right", t)!;
+      const exact = motion.at(t);
+      for (const f of FINGERS)
+        expect(frame.tips[f].distanceTo(exact.tips[f])).toBeLessThan(DIP / 5);
+    }
+    const { middle, width } = viewAt(plan, 0.5);
+    expect(middle - width / 2).toBeLessThan(keyX(43));
+    expect(middle + width / 2).toBeGreaterThan(keyX(72));
+  });
+
+  it("has no hands for an empty song, and only the hand that plays", () => {
+    expect(planHands([]).hands).toEqual({ left: null, right: null });
+    expect(planHands(line([60, 62], 0.5)).hands.left).toBeNull();
+  });
+});
+
+describe("the keys in view", () => {
+  afterEach(() => setKeyWindow(null));
+
+  it("are all of them unless something follows the hands", () => {
+    expect(keyWindowAt(3)).toBe(ALL_KEYS);
+    const heard = vi.fn();
+    const off = onKeyWindowChange(heard);
+    setKeyWindow((t) => ({ left: t, span: 30 }));
+    expect(keyWindowAt(3)).toEqual({ left: 3, span: 30 });
+    off();
+    setKeyWindow(null);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it("never go past the ends of the piano", () => {
+    expect(windowAround(2, 30).left).toBe(0);
+    expect(windowAround(50, 30).left).toBe(22);
+    expect(windowAround(26, 80)).toEqual({ left: 0, span: 52 });
+  });
+
+  it("get a height that leaves room for the notes", () => {
+    expect(handsKeyboardHeightFor(1180, 820, "falling")).toBeLessThan(820 * 0.45);
+    expect(handsKeyboardHeightFor(1180, 820, "all")).toBeLessThan(820 * 0.37);
+    expect(handsKeyboardHeightFor(400, 900, "falling")).toBe(160);
+  });
+});

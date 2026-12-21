@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import {
+  type ComponentType,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+} from "react";
 import { FallingNotesView } from "../components/FallingNotes/FallingNotesView";
 import { PianoKeyboardView } from "../components/PianoKeyboard/PianoKeyboardView";
 import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
@@ -63,7 +72,28 @@ const APP_MODES = [
   },
 ] as const;
 
+/** The 3D keyboard comes in its own file; if that can't be loaded, the flat one stays */
+const Keyboard3DView = lazy<ComponentType<{ onFail: () => void }>>(() =>
+  import("../components/PianoKeyboard/Keyboard3DView").catch((e) => {
+    console.error("Keyboard: couldn't load the 3D one", e);
+    return { default: Keyboard3DMissing };
+  })
+);
+
+function Keyboard3DMissing({ onFail }: { onFail: () => void }) {
+  useEffect(onFail, [onFail]);
+  return null;
+}
+
+/** Keeps the keyboard's place while the 3D one loads */
+function KeyboardPlace() {
+  const height = keyboardHeightFor(window.innerWidth);
+  return <div aria-hidden style={{ height, flexShrink: 0, background: "#0d0d10" }} />;
+}
+
 export function PracticeView() {
+  /** No 3D drawing on this device: the plain keyboard stays */
+  const [no3D, setNo3D] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   usePracticeTracker();
   const [focus, setFocus] = useFocusMode();
@@ -538,8 +568,15 @@ export function PracticeView() {
               mounted across the falling<->all toggle (no PixiJS re-init). */}
           {(layoutMode === "falling" || layoutMode === "all") && <FallingNotesView key="falling" />}
 
-          {/* Piano keyboard: always the bottom singleton (keyed). */}
-          <PianoKeyboardView key="kbd" />
+          {/* Piano keyboard: always the bottom singleton (keyed). The 3D one
+              also stands in for the flat one while the hands are on. */}
+          {(settings.keyboardStyle === "3d" || settings.showHands) && !no3D ? (
+            <Suspense key="kbd-3d" fallback={<KeyboardPlace />}>
+              <Keyboard3DView onFail={() => setNo3D(true)} />
+            </Suspense>
+          ) : (
+            <PianoKeyboardView key="kbd" />
+          )}
         </div>
 
         {/* ── Empty state overlay (above the keyboard) ───────────────────── */}

@@ -252,7 +252,7 @@ function BtnGroup<T extends string | number>({
   fullWidth = false,
   "aria-label": ariaLabel,
 }: {
-  options: { value: T; label: string; title?: string }[];
+  options: { value: T; label: string; title?: string; disabled?: boolean }[];
   value: T;
   onChange: (v: T) => void;
   fullWidth?: boolean;
@@ -280,6 +280,7 @@ function BtnGroup<T extends string | number>({
             key={String(opt.value)}
             role="radio"
             aria-checked={active}
+            disabled={opt.disabled}
             onClick={() => onChange(opt.value)}
             title={opt.title}
             style={{
@@ -290,7 +291,8 @@ function BtnGroup<T extends string | number>({
               color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
               fontSize: 12,
               fontWeight: active ? 600 : 400,
-              cursor: "pointer",
+              cursor: opt.disabled ? "not-allowed" : "pointer",
+              opacity: opt.disabled ? 0.45 : 1,
               fontFamily: "inherit",
               transition: "all 0.12s",
               flexShrink: fullWidth ? 0 : 0,
@@ -1166,6 +1168,31 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             {/* ── Keyboard sub-group ──────────────────────────────────────── */}
             <SubHeader>Keyboard</SubHeader>
 
+            <Row
+              label="Style"
+              sublabel={settings.showHands ? "3D while the hands are on" : undefined}
+              title="Flat piano keyboard, or one in 3D with keys that go down. The hands need the 3D one."
+            >
+              <BtnGroup
+                aria-label="Keyboard style"
+                options={[
+                  {
+                    value: "2d",
+                    label: "2D",
+                    title: settings.showHands
+                      ? "Turn off Hands on the keyboard to use the flat one"
+                      : "Flat keyboard",
+                    disabled: settings.showHands,
+                  },
+                  { value: "3d", label: "3D", title: "Keyboard in 3D" },
+                ]}
+                value={settings.showHands ? "3d" : settings.keyboardStyle}
+                onChange={(v) => {
+                  if (!settings.showHands) updateSettings({ keyboardStyle: v });
+                }}
+              />
+            </Row>
+
             {/* Key color - custom picker with mini piano-key previews */}
             <Row label="Key colour" title="Visual colour of the piano keyboard's white keys">
               <div
@@ -1569,6 +1596,32 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   active={settings.showFingeringOnNotes}
                   onClick={() =>
                     updateSettings({ showFingeringOnNotes: !settings.showFingeringOnNotes })
+                  }
+                />
+              </Row>
+            )}
+
+            <Row
+              label="Hands on the keyboard"
+              sublabel="drawn hands play each note, in 3D"
+              title="Show two drawn hands on the piano keyboard, each finger pressing its key as the music plays"
+            >
+              <Toggle
+                active={settings.showHands}
+                onClick={() => updateSettings({ showHands: !settings.showHands })}
+              />
+            </Row>
+
+            {settings.showHands && (
+              <Row
+                label="Finger numbers on the hands"
+                sublabel="above each fingertip"
+                title="Show each finger's number above its fingertip on the hands"
+              >
+                <Toggle
+                  active={settings.showHandFingerNumbers}
+                  onClick={() =>
+                    updateSettings({ showHandFingerNumbers: !settings.showHandFingerNumbers })
                   }
                 />
               </Row>

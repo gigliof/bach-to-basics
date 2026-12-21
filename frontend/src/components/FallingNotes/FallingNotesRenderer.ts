@@ -12,6 +12,7 @@ import type {
 import type { SustainRange } from "@bach-to-basics/shared";
 import { lighten, hexToNum } from "../../utils/colorUtils";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
+import { ALL_KEYS, keyWindowAt, type KeyWindow } from "../../utils/keyWindow";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MIDI_MIN = 21;
@@ -28,7 +29,6 @@ for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
   whiteKeyIndex[m] = wi;
   if (isWhite(m)) wi++;
 }
-const TOTAL_WHITE_KEYS = wi;
 
 // ── Theme palette ─────────────────────────────────────────────────────────────
 // Each theme has: left hand, right hand, unknown, and black-key variant (slightly lighter)
@@ -293,6 +293,8 @@ class NoteBar {
     this.container.visible = true;
     this.container.x = x;
     this.container.y = startY;
+    this.container.scale.x = 1;
+    this.label.scale.x = 1;
 
     const r = Math.min(cornerRadius, barWidth * 0.25);
     this.bg.clear();
@@ -337,6 +339,15 @@ class NoteBar {
     this.label.text = labelText;
     this.labelWanted = labelText.length > 0 && this.barHeight > 6 && this.barWidth > 7;
     this.label.visible = this.labelWanted;
+  }
+
+  /** Follow the keys as they move and come closer (see keyWindow) */
+  place(x: number, barWidth: number) {
+    this.container.x = x;
+    const scale = barWidth / this.barWidth;
+    if (this.container.scale.x === scale) return;
+    this.container.scale.x = scale;
+    this.label.scale.x = 1 / scale;
   }
 
   /** Keep label clamped within the visible portion of the bar (for very tall notes). */
@@ -421,6 +432,8 @@ export class FallingNotesRenderer {
 
   private whiteW = 0;
   private blackW = 0;
+  /** The part of the keyboard the canvas spans */
+  private view: KeyWindow = ALL_KEYS;
 
   // Gradient cache: base color to FillGradient (safe to share; textureSpace:"local" adapts per shape)
   private gradientCache = new Map<number, PIXI.FillGradient>();
@@ -490,7 +503,8 @@ export class FallingNotesRenderer {
     }
 
     this.drawHitLine();
-    this.gridLayer = this.buildGrid();
+    this.gridLayer = new PIXI.Graphics();
+    this.drawGrid(this.gridLayer);
     this.gridLayer.visible = this.opts.showGrid ?? false;
 
     this.sustainLineLayer = new PIXI.Graphics();
@@ -560,8 +574,23 @@ export class FallingNotesRenderer {
   }
 
   private computeLayout() {
-    this.whiteW = this.opts.width / TOTAL_WHITE_KEYS;
+    this.whiteW = this.opts.width / this.view.span;
     this.blackW = this.whiteW * 0.6;
+  }
+
+  /** Line everything up with the keys in view at this moment */
+  private followKeys(seconds: number) {
+    const view = keyWindowAt(seconds);
+    if (view.left === this.view.left && view.span === this.view.span) return;
+    this.view = view;
+    this.computeLayout();
+    this.drawGrid(this.gridLayer);
+    for (const bar of this.active.values())
+      if (bar.note) bar.place(this.noteX(bar.note.midi) + 1, this.barWidth(bar.note.midi));
+  }
+
+  private barWidth(midi: number): number {
+    return Math.max(5, (isWhite(midi) ? this.whiteW : this.blackW) - 2);
   }
 
   private drawHitLine() {
@@ -570,24 +599,24 @@ export class FallingNotesRenderer {
     this.hitLine.clear();
   }
 
-  private buildGrid(): PIXI.Graphics {
-    const g = new PIXI.Graphics();
+  private drawGrid(g: PIXI.Graphics) {
+    g.clear();
 
     // Faint vertical separator at every C (octave markers)
     // Neutral gray at low opacity - visible on both dark and light backgrounds
     for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
       if (midi % 12 === 0 && isWhite(midi)) {
-        const x = whiteKeyIndex[midi] * this.whiteW;
+        const x = this.noteX(midi);
         g.rect(x, 0, 1, this.opts.height);
         g.fill({ color: 0x808090, alpha: 0.2 });
       }
     }
-    return g;
   }
 
   private noteX(midi: number): number {
-    if (isWhite(midi)) return whiteKeyIndex[midi] * this.whiteW;
-    return whiteKeyIndex[midi - 1] * this.whiteW + this.whiteW - this.blackW / 2;
+    const { left } = this.view;
+    if (isWhite(midi)) return (whiteKeyIndex[midi] - left) * this.whiteW;
+    return (whiteKeyIndex[midi - 1] - left + 1) * this.whiteW - this.blackW / 2;
   }
 
   private getGradient(base: number): PIXI.FillGradient {
@@ -711,8 +740,7 @@ export class FallingNotesRenderer {
     if (!bar) return; // pool exhausted (> POOL_SIZE notes visible at once)
 
     const { viewportSeconds, height } = this.opts;
-    const white = isWhite(note.midi);
-    const barWidth = Math.max(5, (white ? this.whiteW : this.blackW) - 2);
+    const barWidth = this.barWidth(note.midi);
     const x = this.noteX(note.midi) + 1;
 
     const pxPerSec = height / viewportSeconds;
@@ -767,6 +795,7 @@ export class FallingNotesRenderer {
   tick(currentSeconds: number) {
     this.wake();
     if (!this._initialized) return;
+    this.followKeys(currentSeconds);
     const { height, viewportSeconds } = this.opts;
     const pxPerSec = height / viewportSeconds;
     const hitY = height - 4;
@@ -840,7 +869,7 @@ export class FallingNotesRenderer {
           this.sustainedNotes.delete(sid);
           continue;
         }
-        const bw = Math.max(5, (isWhite(sn.midi) ? this.whiteW : this.blackW) - 2);
+        const bw = this.barWidth(sn.midi);
         const x = this.noteX(sn.midi) + 1;
         const r = Math.min(cornerRadius, bw * 0.25);
         // Fade out over the last second of the 3s window

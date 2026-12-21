@@ -112,6 +112,10 @@ export interface AppSettings {
   showFingering: boolean;
   /** Also overlay finger digits on falling-note bars (default off - adds visual clutter) */
   showFingeringOnNotes: boolean;
+  /** Illustrated hands playing on the keyboard, in every view (default off) */
+  showHands: boolean;
+  /** Finger numbers above the hands' fingertips (default off) */
+  showHandFingerNumbers: boolean;
   showHandColors: boolean;
   useFlats: boolean;
   viewportSeconds: number; // FallingNotes lookahead window
@@ -135,6 +139,8 @@ export interface AppSettings {
   /** Chord names above the staff, detected where 3+ notes are struck together */
   sheetChordNames: boolean;
   pianoTheme: "white" | "ivory";
+  /** Flat or 3D keyboard; the hands always play on the 3D one */
+  keyboardStyle: "2d" | "3d";
   showGrid: boolean;
   showMeasureNums: boolean;
   transposeSemitones: number; // -6..+6
@@ -350,9 +356,19 @@ function getInitialTheme(): "dark" | "light" {
   return "light";
 }
 
+/** A view this version doesn't have (saved by another build) falls back to the default. */
+function knownLayout(settings: AppSettings): AppSettings {
+  const known: LayoutMode[] = ["falling", "sheet", "piano", "all"];
+  return known.includes(settings.layoutMode)
+    ? settings
+    : { ...settings, layoutMode: DEFAULT_SETTINGS.layoutMode };
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   showFingering: false,
   showFingeringOnNotes: false,
+  showHands: false,
+  showHandFingerNumbers: false,
   showHandColors: true,
   useFlats: false,
   viewportSeconds: 4.0,
@@ -371,6 +387,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pitchColors: "off",
   sheetChordNames: false,
   pianoTheme: "white",
+  keyboardStyle: "3d",
   showGrid: false,
   showMeasureNums: true,
   transposeSemitones: 0,
@@ -471,7 +488,7 @@ export const useAppStore = create<AppState>((set, get) => {
     loopStart: null,
     loopEnd: null,
     waitMode: false,
-    settings: loadSettings(DEFAULT_SETTINGS),
+    settings: knownLayout(loadSettings(DEFAULT_SETTINGS)),
     midiDeviceName: null,
     midiEnabled: false,
     midiProblem: null,

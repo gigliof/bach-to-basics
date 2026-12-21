@@ -26,6 +26,10 @@ Frontend dependencies (selected - full list in frontend/package.json)
 
   AlphaTab                 - MPL-2.0            (sheet music renderer)
   PixiJS                   - MIT                (WebGL renderer)
+  three.js                 - MIT                (3D piano and hands)
+  WebXR generic-hand model - MIT, (c) 2019 Amazon (the hands; from
+                             @webxr-input-profiles/assets, license in
+                             frontend/public/hands/LICENSE.md)
   Tone.js                  - MIT                (audio scheduling)
   smplr                    - MIT                (sample-based instruments)
   WebMidi.js               - Apache-2.0         (MIDI input)

@@ -668,9 +668,10 @@ export class PianoKeyboard {
   destroy() {
     window.removeEventListener("pointerup", this.onWindowPointerUp);
     if (this._initialized) {
+      // The keys go first: they still use the gradients
+      this.app.destroy(false, { children: true });
       for (const g of this.gradCache.values()) g.destroy();
       this.gradCache.clear();
-      this.app.destroy(false, { children: true });
     }
   }
 }
