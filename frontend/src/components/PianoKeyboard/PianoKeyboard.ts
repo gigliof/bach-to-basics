@@ -6,6 +6,7 @@ import { lighten, hexToNum } from "../../utils/colorUtils";
 import { renderOnDemand } from "../../utils/renderOnDemand";
 import { textColorOn } from "../../utils/sheetNoteLabels";
 import type { FingerCue } from "../../utils/fingerCues";
+import { isFlat } from "../../utils/noteSpelling";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
@@ -113,7 +114,8 @@ export interface PianoKeyboardOptions {
   pianoTheme: "white" | "ivory";
   showFingering: boolean;
   showHandColors: boolean;
-  useFlats: boolean;
+  /** The black keys called by their flat (see flatPitches) */
+  flats: number;
   customColors?: CustomColors;
   /** Light pressed keys by pitch with this palette instead of by hand (null: off) */
   pitchPalette?: PitchPalette | null;
@@ -543,12 +545,12 @@ export class PianoKeyboard {
     const white = isWhite(midi);
     if (mode === "c_only") {
       // Show full pitch (e.g. "C4") only for C notes
-      return midi % 12 === 0 ? midiToPitch(midi, this.opts.useFlats) : "";
+      return midi % 12 === 0 ? midiToPitch(midi) : "";
     }
     if (mode === "white" && !white) return "";
     if (mode === "black" && white) return "";
     // "white", "black", "all": show note name class only (no octave)
-    return midiToNoteName(midi, this.opts.useFlats);
+    return midiToNoteName(midi, isFlat(this.opts.flats, midi));
   }
 
   // ── Public API ────────────────────────────────────────────────────────────
@@ -615,7 +617,7 @@ export class PianoKeyboard {
     const needsFullRebuild =
       ("pianoTheme" in opts && opts.pianoTheme !== this.opts.pianoTheme) ||
       ("noteLabelMode" in opts && opts.noteLabelMode !== this.opts.noteLabelMode) ||
-      ("useFlats" in opts && opts.useFlats !== this.opts.useFlats);
+      ("flats" in opts && opts.flats !== this.opts.flats);
 
     Object.assign(this.opts, opts);
 

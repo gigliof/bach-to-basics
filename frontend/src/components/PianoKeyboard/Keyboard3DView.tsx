@@ -8,6 +8,8 @@ import { handsKeyboardHeightFor, keyboardHeightFor } from "../../utils/keyboardS
 import { computeFingerCues, cueSignature, type FingerCue } from "../../utils/fingerCues";
 import { pitchColor, pitchPaletteFor } from "../../utils/pitchColors";
 import { setKeyWindow } from "../../utils/keyWindow";
+import { useFlatPitches } from "../../hooks/useFlatPitches";
+import { isFlat } from "../../utils/noteSpelling";
 import type { HandNote } from "../../hands/assign";
 import type { HandsPlan } from "../../hands/plan";
 import { MIDI_MAX, MIDI_MIN } from "../../hands/geometry";
@@ -241,8 +243,9 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
   }, [hands]);
 
   // ── Looks ─────────────────────────────────────────────────────────────────
-  const { noteLabelMode, useFlats, showFingering, pianoTheme, showHandFingerNumbers } = settings;
+  const { noteLabelMode, showFingering, pianoTheme, showHandFingerNumbers } = settings;
   const { transposeSemitones, activeHands } = settings;
+  const flats = useFlatPitches();
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -251,9 +254,9 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     keys.current.transpose = transposeSemitones;
     faces.current.label = (midi) => {
       if (noteLabelMode === "none") return "";
-      if (noteLabelMode === "c_only") return midi % 12 === 0 ? midiToPitch(midi, useFlats) : "";
+      if (noteLabelMode === "c_only") return midi % 12 === 0 ? midiToPitch(midi) : "";
       if (noteLabelMode === (isBlackKey(midi) ? "white" : "black")) return "";
-      return midiToNoteName(midi, useFlats);
+      return midiToNoteName(midi, isFlat(flats, midi));
     };
     scene.setKeyColors(colorOf);
     scene.setTheme(pianoTheme);
@@ -266,7 +269,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     palette,
     colors,
     noteLabelMode,
-    useFlats,
+    flats,
     showFingering,
     pianoTheme,
     showHandFingerNumbers,

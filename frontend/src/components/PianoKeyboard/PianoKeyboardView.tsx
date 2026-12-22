@@ -6,6 +6,7 @@ import { syncEngine } from "../../engine/SyncEngine";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { keyboardHeightFor } from "../../utils/keyboardSize";
 import { computeFingerCues, cueSignature } from "../../utils/fingerCues";
+import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { pitchPaletteFor } from "../../utils/pitchColors";
 
 export function PianoKeyboardView() {
@@ -17,6 +18,7 @@ export function PianoKeyboardView() {
   const [pianoReady, setPianoReady] = useState(false);
   const [height, setHeight] = useState(() => keyboardHeightFor(window.innerWidth));
   const { settings } = useAppStore();
+  const flats = useFlatPitches();
   const doc = useAppStore((s) => s.document);
 
   // ── Finger cues: badges on the keys of the notes sounding now and of each
@@ -65,7 +67,7 @@ export function PianoKeyboardView() {
       pianoTheme: settings.pianoTheme,
       showFingering: settings.showFingering,
       showHandColors: settings.showHandColors,
-      useFlats: settings.useFlats,
+      flats,
       customColors: themeColors,
       pitchPalette: pitchPaletteFor(settings),
       onKeyPress: (midi) => {
@@ -156,7 +158,7 @@ export function PianoKeyboardView() {
       pianoTheme: settings.pianoTheme,
       showFingering: settings.showFingering,
       showHandColors: settings.showHandColors,
-      useFlats: settings.useFlats,
+      flats,
       customColors:
         settings.colorTheme === "custom"
           ? settings.customColors
@@ -169,7 +171,7 @@ export function PianoKeyboardView() {
     settings.pianoTheme,
     settings.showFingering,
     settings.showHandColors,
-    settings.useFlats,
+    flats,
     settings.colorTheme,
     settings.customColors,
   ]);

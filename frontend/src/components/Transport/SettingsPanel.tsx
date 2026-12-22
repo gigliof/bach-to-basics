@@ -1297,8 +1297,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
             <Row
               label="Use flats ♭"
-              sublabel="affects all note labels"
-              title="Show accidentals as flats (D♭) instead of sharps (C♯)"
+              sublabel="when the key doesn't decide"
+              title="Names follow the piece's key (B♭ in F major). In C major, or without a key, show flats (D♭) instead of sharps (C♯)"
             >
               <Toggle
                 active={settings.useFlats}

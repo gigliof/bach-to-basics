@@ -11,6 +11,7 @@ import type {
 } from "../../store/useAppStore";
 import type { SustainRange } from "@bach-to-basics/shared";
 import { lighten, hexToNum } from "../../utils/colorUtils";
+import { isFlat } from "../../utils/noteSpelling";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
 import { ALL_KEYS, keyWindowAt, type KeyWindow } from "../../utils/keyWindow";
 
@@ -390,7 +391,8 @@ export interface FallingNotesOptions {
   /** When true, append the assigned finger digit to each note bar's label */
   showFingering: boolean;
   showHandColors: boolean;
-  useFlats: boolean;
+  /** The black keys called by their flat (see flatPitches) */
+  flats: number;
   noteFilter: NoteFilter;
   colorTheme: ColorTheme;
   customColors?: CustomColors;
@@ -641,12 +643,12 @@ export class FallingNotesRenderer {
     if (mode === "none") return "";
     const white = isWhite(midi);
     if (mode === "c_only") {
-      return midi % 12 === 0 ? midiToPitch(midi, this.opts.useFlats) : "";
+      return midi % 12 === 0 ? midiToPitch(midi) : "";
     }
     if (mode === "white" && !white) return "";
     if (mode === "black" && white) return "";
     // "white", "black", "all": note name class only (no octave)
-    return midiToNoteName(midi, this.opts.useFlats);
+    return midiToNoteName(midi, isFlat(this.opts.flats, midi));
   }
 
   // Returns false if the note should be hidden by the current filter
@@ -1067,7 +1069,7 @@ export class FallingNotesRenderer {
       ("pitchPalette" in opts && opts.pitchPalette !== this.opts.pitchPalette) ||
       ("noteFilter" in opts && opts.noteFilter !== this.opts.noteFilter) ||
       ("showHandColors" in opts && opts.showHandColors !== this.opts.showHandColors) ||
-      ("useFlats" in opts && opts.useFlats !== this.opts.useFlats) ||
+      ("flats" in opts && opts.flats !== this.opts.flats) ||
       ("fallingNotesLabelMode" in opts &&
         opts.fallingNotesLabelMode !== this.opts.fallingNotesLabelMode) ||
       ("showNoteOutline" in opts && opts.showNoteOutline !== this.opts.showNoteOutline);

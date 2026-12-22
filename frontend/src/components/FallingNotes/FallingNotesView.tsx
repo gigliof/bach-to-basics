@@ -4,6 +4,7 @@ import { FallingNotesRenderer } from "./FallingNotesRenderer";
 import { useAppStore } from "../../store/useAppStore";
 import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
+import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { pitchPaletteFor } from "../../utils/pitchColors";
 import { onKeyWindowChange } from "../../utils/keyWindow";
 
@@ -17,6 +18,7 @@ export function FallingNotesView() {
   const lastSecondsRef = useRef(useAppStore.getState().currentSeconds);
   const showStillRef = useRef<(() => void) | null>(null);
   const { settings, document: doc, seek } = useAppStore();
+  const flats = useFlatPitches();
 
   const measureStarts = useMemo(
     () =>
@@ -46,7 +48,7 @@ export function FallingNotesView() {
       fallingNotesLabelMode: settings.fallingNotesLabelMode,
       showFingering: settings.showFingering && settings.showFingeringOnNotes,
       showHandColors: settings.showHandColors,
-      useFlats: settings.useFlats,
+      flats,
       noteFilter: settings.noteFilter,
       colorTheme: settings.colorTheme,
       customColors: settings.customColors,
@@ -151,7 +153,7 @@ export function FallingNotesView() {
       fallingNotesLabelMode: settings.fallingNotesLabelMode,
       showFingering: settings.showFingering && settings.showFingeringOnNotes,
       showHandColors: settings.showHandColors,
-      useFlats: settings.useFlats,
+      flats,
       noteFilter: settings.noteFilter,
       colorTheme: settings.colorTheme,
       customColors: settings.customColors,
@@ -176,7 +178,7 @@ export function FallingNotesView() {
     settings.showFingering,
     settings.showFingeringOnNotes,
     settings.showHandColors,
-    settings.useFlats,
+    flats,
     settings.noteFilter,
     settings.colorTheme,
     settings.customColors,
@@ -209,7 +211,7 @@ export function FallingNotesView() {
     settings.customColors,
     pitchPalette,
     settings.showHandColors,
-    settings.useFlats,
+    flats,
     settings.fallingNotesLabelMode,
     settings.showNoteOutline,
   ]);

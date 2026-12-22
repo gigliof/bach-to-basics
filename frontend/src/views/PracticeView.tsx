@@ -24,6 +24,8 @@ import { midiToPitch, keySignatureToLabel } from "@bach-to-basics/shared";
 import { syncEngine } from "../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
 import { transposeKeyName } from "../utils/sheetTranspose";
+import { isFlat } from "../utils/noteSpelling";
+import { useFlatPitches } from "../hooks/useFlatPitches";
 import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
@@ -980,14 +982,15 @@ function PianoModeBackground() {
 
 function StatusBar() {
   const { document: doc, currentSeconds, tempoMultiplier, status, settings } = useAppStore();
-  const [lastNote, setLastNote] = useState<string>("");
+  const [lastNote, setLastNote] = useState<number | null>(null);
+  const flats = useFlatPitches();
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const onNoteOn = ({ midi }: { midi: number; velocity: number }) => {
-      setLastNote(midiToPitch(midi));
+      setLastNote(midi);
       if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-      clearTimerRef.current = setTimeout(() => setLastNote(""), 2000);
+      clearTimerRef.current = setTimeout(() => setLastNote(null), 2000);
     };
     bus.on("input:note:on", onNoteOn as never);
     return () => {
@@ -1058,11 +1061,11 @@ function StatusBar() {
               <span className="shrink-0">{effectiveBpm} BPM</span>
             </>
           )}
-          {lastNote && (
+          {lastNote !== null && (
             <>
               <Dot />
               <span className="shrink-0" style={{ color: "var(--color-accent-text)" }}>
-                {lastNote}
+                {midiToPitch(lastNote, isFlat(flats, lastNote))}
               </span>
             </>
           )}
