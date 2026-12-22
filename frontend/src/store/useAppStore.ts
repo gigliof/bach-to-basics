@@ -41,11 +41,11 @@ import { heicToJpeg, isHeic } from "../utils/fileKinds";
 import { transposeMidiFile, transposedFileSuffix } from "../utils/exportTranspose";
 import { normalizePeak } from "../utils/audioLevel";
 import type { PitchColorMode } from "../utils/pitchColors";
-import { buildExercise, exerciseId, type ExerciseSpec } from "../utils/exercises";
+import { buildPractice, practiceHands, practiceId, type PracticeSpec } from "../utils/sightReading";
 import { isExerciseId } from "../utils/exerciseId";
 
-/** Practice: the player; Library: your songs; Exercises: scales and arpeggios
- * made by the app; Stats: your practice time */
+/** Practice: the player; Library: your songs; Exercises: scales, chords and
+ * reading, made by the app; Stats: your practice time */
 export type AppMode = "practice" | "library" | "exercises" | "stats";
 
 /** "unsupported": the browser has no Web MIDI; "blocked": it refused access */
@@ -315,8 +315,8 @@ export interface AppState {
   refreshLibrary: () => Promise<void>;
   /** Open a song from the library, with its practice settings */
   openSong: (id: string) => Promise<void>;
-  /** Open a scale or arpeggio, with its practice settings from last time */
-  openExercise: (spec: ExerciseSpec) => Promise<void>;
+  /** Open a scale, a chord or a sight-reading piece, with its practice settings from last time */
+  openExercise: (spec: PracticeSpec) => Promise<void>;
   /** Rename a song or (un)mark it as a favourite */
   updateSong: (
     id: string,
@@ -1162,24 +1162,26 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     openExercise: async (spec) => {
-      const id = exerciseId(spec);
+      const id = practiceId(spec);
       const known = get().library.some((e) => e.id === id);
       const kept = known ? await loadSong(id) : null;
       // Fingers or drawings of your own: that copy. Else it's made again, so
       // a correction to the app's exercises reaches the ones already opened.
       const edited = !!kept && (!!kept.fingerSnapshot || !!kept.annotations?.length);
-      const doc = edited ? kept : buildExercise(spec);
+      const doc = edited ? kept : buildPractice(spec);
       // A hand switched off earlier would leave a one-hand exercise silent
       const { activeHands } = get().settings;
-      const played = spec.hands === "both" ? (["left", "right"] as const) : [spec.hands];
+      const played = practiceHands(spec);
       if (played.some((h) => !activeHands.has(h)))
         get().setActiveHands(new Set([...activeHands, ...played]));
       set((s) => ({
         document: doc,
         appMode: "practice",
         loadError: null,
-        // The fingering is the point of a scale: shown the first time
-        settings: known ? s.settings : { ...s.settings, showFingering: true },
+        // The fingering is the point of a scale: shown the first time.
+        // (A sight-reading piece has none)
+        settings:
+          known || spec.kind === "sight" ? s.settings : { ...s.settings, showFingering: true },
       }));
       await syncEngine.loadDocument(doc);
     },

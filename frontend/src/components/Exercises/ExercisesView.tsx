@@ -1,7 +1,9 @@
 /**
- * Exercises: scales and arpeggios by level, made by the app
- * (utils/exercises.ts). Opening one takes it to Practice like any song, with
- * its fingering, so Wait mode, Test Mode and the hands work with it.
+ * Exercises, by level, made by the app: scales, arpeggios and chords
+ * (utils/exercises.ts), pieces to play at sight (utils/sightReading.ts) and
+ * note reading cards (NoteReading.tsx). Opening an exercise or a piece takes
+ * it to Practice like any song, so Wait mode, Test Mode and the hands work
+ * with it; the cards stay here.
  *
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice.
@@ -12,46 +14,80 @@ import { relativeDay, type SongEntry } from "../../store/library";
 import { bestForSong } from "../../utils/bestScores";
 import {
   EXERCISE_LEVELS,
-  exerciseId,
   exerciseName,
-  fingerSummary,
   keyFifths,
+  levelChords,
   levelExercises,
   type ExerciseHands,
   type ExerciseSpec,
   type MinorForm,
   type Octaves,
 } from "../../utils/exercises";
+import type { ClefChoice } from "../../utils/noteReading";
+import {
+  practiceId,
+  sightSummary,
+  type PracticeSpec,
+  type SightSpec,
+} from "../../utils/sightReading";
+import { DialogButton } from "../Dialog/Dialog";
 import { Pill } from "../Library/LibraryView";
+import { ChoiceMenu } from "./ChoiceMenu";
+import { NoteReading } from "./NoteReading";
+import { PillGroup } from "./PillGroup";
+
+type Kind = "scales" | "chords" | "sight" | "notes";
 
 interface Choices {
+  kind: Kind;
   /** Index in EXERCISE_LEVELS */
   level: number;
   octaves: Octaves;
   hands: ExerciseHands;
   minorForm: MinorForm;
+  clefs: ClefChoice;
 }
 
 const STORAGE_KEY = "b2b-exercises";
-const DEFAULT_CHOICES: Choices = { level: 0, octaves: 1, hands: "right", minorForm: "harmonic" };
+const DEFAULT_CHOICES: Choices = {
+  kind: "scales",
+  level: 0,
+  octaves: 1,
+  hands: "right",
+  minorForm: "harmonic",
+  clefs: "treble",
+};
 
-// The group is named "Grade", so its choices are just the numbers
-const LEVELS = EXERCISE_LEVELS.map((l, i) => ({ value: i, label: l.label.replace("Grade ", "") }));
+const KINDS: { value: Kind; label: string }[] = [
+  { value: "scales", label: "Scales" },
+  { value: "chords", label: "Chords" },
+  { value: "sight", label: "Sight-reading" },
+  { value: "notes", label: "Note reading" },
+];
+const LEVELS = EXERCISE_LEVELS.map((l, i) => ({ value: i, label: l.label }));
 const OCTAVES: { value: Octaves; label: string }[] = [
-  { value: 1, label: "1" },
-  { value: 2, label: "2" },
-  { value: 3, label: "3" },
+  { value: 1, label: "1 octave" },
+  { value: 2, label: "2 octaves" },
+  { value: 3, label: "3 octaves" },
 ];
 const HANDS: { value: ExerciseHands; label: string }[] = [
-  { value: "right", label: "Right" },
-  { value: "left", label: "Left" },
-  { value: "both", label: "Both" },
+  { value: "right", label: "Right hand" },
+  { value: "left", label: "Left hand" },
+  { value: "both", label: "Both hands" },
+  { value: "contrary", label: "Contrary motion" },
 ];
 const MINOR_FORMS: { value: MinorForm; label: string }[] = [
-  { value: "harmonic", label: "Harmonic" },
-  { value: "melodic", label: "Melodic" },
-  { value: "natural", label: "Natural" },
+  { value: "harmonic", label: "Harmonic minor" },
+  { value: "melodic", label: "Melodic minor" },
+  { value: "natural", label: "Natural minor" },
 ];
+const CLEFS: { value: ClefChoice; label: string }[] = [
+  { value: "treble", label: "Treble clef" },
+  { value: "bass", label: "Bass clef" },
+  { value: "both", label: "Both clefs" },
+];
+/** Sight-reading pieces shown at a time */
+const PIECES = 12;
 
 /** What was chosen last time; anything unknown falls back to the default */
 function loadChoices(): Choices {
@@ -60,10 +96,12 @@ function loadChoices(): Choices {
     const pick = <T,>(options: { value: T }[], value: unknown, fallback: T): T =>
       options.find((o) => o.value === value)?.value ?? fallback;
     return {
+      kind: pick(KINDS, c.kind, DEFAULT_CHOICES.kind),
       level: pick(LEVELS, c.level, DEFAULT_CHOICES.level),
       octaves: pick(OCTAVES, c.octaves, DEFAULT_CHOICES.octaves),
       hands: pick(HANDS, c.hands, DEFAULT_CHOICES.hands),
       minorForm: pick(MINOR_FORMS, c.minorForm, DEFAULT_CHOICES.minorForm),
+      clefs: pick(CLEFS, c.clefs, DEFAULT_CHOICES.clefs),
     };
   } catch {
     return DEFAULT_CHOICES;
@@ -92,8 +130,57 @@ export function ExercisesView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [setAppMode]);
 
-  const { scales, arpeggios } = levelExercises(EXERCISE_LEVELS[choices.level], choices);
+  const { kind, level, clefs } = choices;
+  // Only scales go in contrary motion, up to two octaves and not in the
+  // melodic minor; chords go up to two octaves. The choice made for the
+  // others is kept.
+  const contrary = kind === "scales" && choices.hands === "contrary";
+  const handOptions = kind === "scales" ? HANDS : HANDS.slice(0, 3);
+  const hands = choices.hands === "contrary" && !contrary ? "both" : choices.hands;
+  const octaveOptions = contrary || kind === "chords" ? OCTAVES.slice(0, 2) : OCTAVES;
+  const octaves = octaveOptions.length < 3 && choices.octaves === 3 ? 2 : choices.octaves;
+  const minorForms = contrary ? MINOR_FORMS.filter((f) => f.value !== "melodic") : MINOR_FORMS;
+  const minorForm = contrary && choices.minorForm === "melodic" ? "harmonic" : choices.minorForm;
+
   const entries = new Map(library.map((e) => [e.id, e]));
+  const [morePieces, setMorePieces] = useState(0);
+  const sections = ((): [string, PracticeSpec[]][] => {
+    const grade = EXERCISE_LEVELS[level];
+    if (kind === "scales") {
+      const { scales, arpeggios } = levelExercises(grade, { octaves, hands, minorForm });
+      return [
+        ["Scales", scales],
+        ["Arpeggios", arpeggios],
+      ];
+    }
+    if (kind === "chords") {
+      const { triad, broken, seventh } = levelChords(grade, { octaves, hands });
+      return [
+        ["Chords and inversions", triad],
+        ["Broken chords", broken],
+        ["Dominant sevenths", seventh],
+      ];
+    }
+    if (kind === "sight") {
+      const piece = (n: number) =>
+        ({
+          kind: "sight",
+          level,
+          piece: n,
+          hands: hands === "contrary" ? "both" : hands,
+        }) satisfies SightSpec;
+      // As far as you've got, and as many more as asked for
+      let opened = 0;
+      for (const id of entries.keys()) {
+        const [, of, l, n, h] = id.split(":");
+        if (of === "sight" && Number(l) === level && h === hands)
+          opened = Math.max(opened, Number(n));
+      }
+      const count = (Math.max(1, Math.ceil(opened / PIECES)) + morePieces) * PIECES;
+      return [["Pieces", Array.from({ length: count }, (_, i) => piece(i + 1))]];
+    }
+    return [];
+  })();
 
   return (
     <div
@@ -111,84 +198,119 @@ export function ExercisesView() {
       }}
     >
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 20px 40px" }}>
+        {/* What to practise, and how: the settings show only what's chosen */}
         <div
           style={{
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
-            gap: "8px 16px",
-            marginBottom: 16,
+            justifyContent: "space-between",
+            gap: "10px 16px",
+            marginBottom: 20,
           }}
         >
           <PillGroup
-            label="Grade"
-            options={LEVELS}
-            value={choices.level}
-            // Each level has its usual length; it can be changed after
-            onChange={(level) => choose({ level, octaves: EXERCISE_LEVELS[level].octaves })}
+            label="Type"
+            options={KINDS}
+            value={kind}
+            onChange={(k) => choose({ kind: k })}
           />
-          <PillGroup
-            label="Hands"
-            options={HANDS}
-            value={choices.hands}
-            onChange={(hands) => choose({ hands })}
-          />
-          <PillGroup
-            label="Octaves"
-            options={OCTAVES}
-            value={choices.octaves}
-            onChange={(octaves) => choose({ octaves })}
-          />
-          <PillGroup
-            label="Minor scales"
-            options={MINOR_FORMS}
-            value={choices.minorForm}
-            onChange={(minorForm) => choose({ minorForm })}
-          />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            <ChoiceMenu
+              label="Grade"
+              options={LEVELS}
+              value={level}
+              // Each level has its usual length; it can be changed after
+              onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
+            />
+            {kind === "notes" ? (
+              <ChoiceMenu
+                label="Clef"
+                align="right"
+                options={CLEFS}
+                value={clefs}
+                onChange={(c) => choose({ clefs: c })}
+              />
+            ) : (
+              <ChoiceMenu
+                label="Hands"
+                align="right"
+                options={handOptions}
+                value={hands}
+                onChange={(h) => choose({ hands: h })}
+              />
+            )}
+            {(kind === "scales" || kind === "chords") && (
+              <ChoiceMenu
+                label="Octaves"
+                align="right"
+                options={octaveOptions}
+                value={octaves}
+                onChange={(o) => choose({ octaves: o })}
+              />
+            )}
+          </div>
         </div>
 
-        {(
-          [
-            ["Scales", scales],
-            ["Arpeggios", arpeggios],
-          ] as const
-        ).map(([heading, specs]) => (
-          <section key={heading} style={{ marginBottom: 20 }}>
-            <h2
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: "var(--color-text)",
-                marginBottom: 8,
-              }}
-            >
-              {heading}
-            </h2>
-            <div
-              role="list"
-              aria-label={heading}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
-                gap: 12,
-              }}
-            >
-              {specs.map((spec) => {
-                const id = exerciseId(spec);
-                const isOpen = openDoc?.id === id;
-                return (
-                  <ExerciseCard
-                    key={id}
-                    spec={spec}
-                    entry={entries.get(id) ?? null}
-                    isOpen={isOpen}
-                    onOpen={() => (isOpen ? setAppMode("practice") : void openExercise(spec))}
-                  />
-                );
-              })}
-            </div>
-          </section>
-        ))}
+        {/* A new round for each grade and clef */}
+        {kind === "notes" && <NoteReading key={`${level}:${clefs}`} level={level} clefs={clefs} />}
+
+        {sections.map(
+          ([heading, specs]) =>
+            specs.length > 0 && (
+              <section key={heading} style={{ marginBottom: 20 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "4px 16px",
+                    marginBottom: 8,
+                  }}
+                >
+                  <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>
+                    {heading}
+                  </h2>
+                  {heading === "Scales" && (
+                    <ChoiceMenu
+                      label="Minor scales"
+                      align="right"
+                      options={minorForms}
+                      value={minorForm}
+                      onChange={(f) => choose({ minorForm: f })}
+                    />
+                  )}
+                </div>
+                <div
+                  role="list"
+                  aria-label={heading}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+                    gap: 12,
+                  }}
+                >
+                  {specs.map((spec) => {
+                    const id = practiceId(spec);
+                    const isOpen = openDoc?.id === id;
+                    return (
+                      <ExerciseCard
+                        key={id}
+                        spec={spec}
+                        entry={entries.get(id) ?? null}
+                        isOpen={isOpen}
+                        onOpen={() => (isOpen ? setAppMode("practice") : void openExercise(spec))}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
+            )
+        )}
+        {kind === "sight" && (
+          <DialogButton onClick={() => setMorePieces((n) => n + 1)}>More pieces</DialogButton>
+        )}
       </div>
     </div>
   );
@@ -208,7 +330,7 @@ function ExerciseCard({
   isOpen,
   onOpen,
 }: {
-  spec: ExerciseSpec;
+  spec: PracticeSpec;
   /** There once it has been opened */
   entry: SongEntry | null;
   isOpen: boolean;
@@ -216,7 +338,6 @@ function ExerciseCard({
 }) {
   const [hover, setHover] = useState(false);
   const best = entry && bestForSong(entry.fingerprint);
-  const hands = spec.hands === "both" ? (["right", "left"] as const) : [spec.hands];
 
   return (
     <div role="listitem" style={{ display: "flex" }}>
@@ -248,110 +369,42 @@ function ExerciseCard({
         <span
           style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: "var(--color-text)" }}
         >
-          {exerciseName(spec)}
+          {spec.kind === "sight" ? `Piece ${spec.piece}` : exerciseName(spec)}
         </span>
-        <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
-          {signatureLabel(spec)}
-        </span>
-        {/* The fingers of the first octave, going up */}
-        {hands.map((hand) => (
-          <span
-            key={hand}
-            title={`${hand === "right" ? "Right" : "Left"} hand fingers, one octave up`}
-            style={{ display: "flex", gap: 8, fontSize: 12, color: "var(--color-text-muted)" }}
-          >
-            <span style={{ width: 32 }}>{hand === "right" ? "Right" : "Left"}</span>
-            <span style={{ color: "var(--color-text)", fontVariantNumeric: "tabular-nums" }}>
-              {fingerSummary(spec, hand)}
-            </span>
-          </span>
-        ))}
-        {/* Bottom row: best score, when; its height is kept before there's any */}
         <span
           style={{
             display: "flex",
+            flexWrap: "wrap",
             alignItems: "center",
-            gap: 6,
-            marginTop: "auto",
-            paddingTop: 4,
-            minHeight: 26,
+            gap: "4px 6px",
+            minHeight: 22, // a pill's, so the cards are as tall with and without one
+            fontSize: 11,
+            color: "var(--color-text-muted)",
           }}
         >
-          {isOpen && <Pill tone="accent">Open</Pill>}
-          {best && (
-            <Pill tone="muted" title={`Best Test Mode score, at ${best.tempoPct}% tempo`}>
-              Best {best.score}%
-            </Pill>
-          )}
+          {spec.kind === "sight" ? sightSummary(spec) : signatureLabel(spec)}
           <span
             style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
               marginLeft: "auto",
-              fontSize: 11,
-              color: "var(--color-text-muted)",
               whiteSpace: "nowrap",
             }}
           >
-            {entry?.playedAt ? `Played ${relativeDay(entry.playedAt)}` : "Not played yet"}
+            {best && (
+              <Pill tone="muted" title={`Best Test Mode score, at ${best.tempoPct}% tempo`}>
+                Best {best.score}%
+              </Pill>
+            )}
+            {isOpen ? (
+              <Pill tone="accent">Open</Pill>
+            ) : (
+              entry?.playedAt && `Played ${relativeDay(entry.playedAt)}`
+            )}
           </span>
         </span>
       </button>
-    </div>
-  );
-}
-
-/** A named row of choices, like the Library's "Sort by" */
-function PillGroup<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span aria-hidden="true" style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
-        {label}
-      </span>
-      <div
-        role="group"
-        aria-label={label}
-        style={{
-          display: "flex",
-          padding: 3,
-          background: "var(--color-surface-2)",
-          border: "1px solid var(--color-border)",
-          borderRadius: 999,
-        }}
-      >
-        {options.map((o) => {
-          const active = o.value === value;
-          return (
-            <button
-              key={o.value}
-              onClick={() => onChange(o.value)}
-              aria-pressed={active}
-              className="font-semibold touch-hit hit-seg"
-              style={{
-                padding: "4px 12px",
-                fontSize: 12,
-                borderRadius: 999,
-                border: "none",
-                background: active ? "var(--color-accent)" : "transparent",
-                color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
-                cursor: "pointer",
-                fontFamily: "inherit",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }

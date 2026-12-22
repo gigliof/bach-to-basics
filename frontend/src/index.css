@@ -535,6 +535,15 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   background: color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 
+/* ── Exercises: a setting's button and its options ─────────────────────────── */
+.choice-menu {
+  background: transparent;
+}
+.choice-menu:hover,
+.choice-menu[aria-expanded="true"] {
+  background: var(--color-surface-2);
+}
+
 /* ── Library card thumbnails ───────────────────────────────────────────────── */
 /* alphaTab's music font, declared here too so a card draws its glyphs before
    the sheet view has loaded alphaTab (which declares the same face). */

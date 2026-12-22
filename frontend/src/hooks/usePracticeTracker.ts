@@ -12,6 +12,17 @@ import {
 /** Seconds counted but not saved yet, per day and song */
 let pending: { day: string; songId: string; seconds: number }[] = [];
 
+/** When a note was last played (ms); 0: not since the subject changed */
+let lastNoteAt = 0;
+/** What is being practised instead of the open song */
+let subject: string | null = null;
+
+/** Count what's played from now on for this instead of the open song (null: the song again) */
+export function setPracticeSubject(id: string | null) {
+  subject = id;
+  lastNoteAt = 0;
+}
+
 /** Write what's been counted to the log (Stats calls it before reading) */
 export function flushPracticeLog() {
   if (!pending.length) return;
@@ -31,7 +42,6 @@ const SAVE_EVERY_TICKS = 15;
  */
 export function usePracticeTracker() {
   useEffect(() => {
-    let lastNoteAt = 0;
     let ticks = 0;
     const onNote = ({ audition }: { audition?: boolean }) => {
       // "audition": hearing a note by tapping it on the sheet, not playing
@@ -42,17 +52,18 @@ export function usePracticeTracker() {
     const timer = window.setInterval(() => {
       const { document: doc, status } = useAppStore.getState();
       const sinceNote = Date.now() - lastNoteAt;
+      const songId = subject ?? doc?.id;
       const active =
-        !!doc &&
+        !!songId &&
         globalThis.document.visibilityState === "visible" &&
         // Wait mode ("waiting") counts like a pause: only while notes come in,
         // so the app held at a wait point with nobody there doesn't add up
         (status === "playing" || sinceNote < IDLE_AFTER_NOTE_MS);
-      if (active && doc) {
+      if (active) {
         const day = dayKey(new Date());
         const last = pending[pending.length - 1];
-        if (last && last.day === day && last.songId === doc.id) last.seconds += TICK_MS / 1000;
-        else pending.push({ day, songId: doc.id, seconds: TICK_MS / 1000 });
+        if (last && last.day === day && last.songId === songId) last.seconds += TICK_MS / 1000;
+        else pending.push({ day, songId, seconds: TICK_MS / 1000 });
       }
       if (++ticks % SAVE_EVERY_TICKS === 0) flushPracticeLog();
     }, TICK_MS);

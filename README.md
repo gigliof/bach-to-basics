@@ -55,7 +55,11 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
-- **Exercises**: scales (major, the three minors, chromatic) and arpeggios in every key, from Pre-Grade to Grade 5, made by the app with the usual fingering. Choose right hand, left hand or both, and one to three octaves; each opens like any piece, so Wait mode, Test Mode, the speed control and the hands work with it, and its card shows your best score.
+- **Exercises**, made by the app, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score:
+  - **Scales**: major, the three minors, chromatic and arpeggios in every key, with the usual fingering, up to three octaves; right hand, left hand, both, or contrary motion.
+  - **Chords**: major and minor chords through their inversions, solid and broken, and dominant sevenths from Grade 3.
+  - **Sight-reading**: short pieces written for each grade, as many as you like, for one hand or both; no fingering is given.
+  - **Note reading**: a note on the treble or bass staff to find on the piano (or on the screen), in rounds of 20; missed notes come back, and your best round is kept.
 - **Stats**: days in a row, minutes per day, a practice calendar and your most practised songs. Time counts while a song plays and while you play with it paused, and stays on your device.
 - **Fingering**: generated with [pianoplayer](https://github.com/marcomusy/pianoplayer) when the score has none, kept when it has. Fingers show on the keys ahead of time and on the falling notes. Change any finger by tapping a note with the Pencil or right-clicking it, and revert your edits.
 

@@ -3,11 +3,13 @@ import { Midi } from "@tonejs/midi";
 import {
   EXERCISE_LEVELS,
   buildExercise,
+  chordPositions,
   exerciseId,
   exerciseNotes,
   exerciseTitle,
   fingerSummary,
   keyFifths,
+  levelChords,
   levelExercises,
   type ExerciseSpec,
   type MinorForm,
@@ -181,6 +183,87 @@ describe("buildExercise", () => {
     // Majors, chromatics and arpeggios come up once per minor form
     expect(new Set(ids).size).toBe((12 + 5 + 24 + 12 * 3) * 3);
     expect(ids.every(isExerciseId)).toBe(true);
+  });
+});
+
+describe("contrary motion", () => {
+  const contrary = EXERCISE_LEVELS.flatMap((level) =>
+    ([1, 2, 3] as Octaves[]).flatMap((octaves) =>
+      (["harmonic", "melodic", "natural"] as MinorForm[]).flatMap((minorForm) => {
+        const g = levelExercises(level, { octaves, hands: "contrary", minorForm });
+        return [...g.scales, ...g.arpeggios];
+      })
+    )
+  );
+
+  it("takes the left hand down while the right goes up, on the same scale", () => {
+    const s = spec({ tonic: "G", hands: "contrary" });
+    expect(names(s, "right").join(" ")).toBe("G A B C D E F# G F# E D C B A G");
+    expect(names(s, "left").join(" ")).toBe("G F# E D C B A G A B C D E F# G");
+  });
+
+  it("keeps each hand's usual fingers, an octave apart at the start, on the 88 keys", () => {
+    for (const s of contrary) {
+      const [right, left] = (["right", "left"] as const).map((h) => exerciseNotes(s, h));
+      const where = exerciseTitle(s);
+      expect(right[0].midi - left[0].midi, where).toBe(12);
+      expect(right.length, where).toBe(left.length);
+      expect(Math.min(...left.map((n) => n.midi)), where).toBeGreaterThanOrEqual(21);
+      expect(Math.max(...right.map((n) => n.midi)), where).toBeLessThanOrEqual(108);
+      const together = exerciseNotes({ ...s, hands: "both" }, "left").map((n) => n.finger);
+      const turn = (together.length - 1) / 2;
+      expect(left.map((n) => n.finger).slice(0, turn + 1), where).toEqual(together.slice(turn));
+    }
+  });
+
+  it("leaves out what would clash or run off the piano", () => {
+    expect(contrary.some((s) => s.octaves === 3 || s.kind === "melodic")).toBe(false);
+  });
+});
+
+describe("chords", () => {
+  const chords = EXERCISE_LEVELS.flatMap((level) =>
+    ([1, 2, 3] as Octaves[]).flatMap((octaves) =>
+      Object.values(levelChords(level, { octaves, hands: "both" })).flat()
+    )
+  );
+  const written = (s: ExerciseSpec) =>
+    chordPositions(s, "right").map((c) =>
+      c.map((n) => n.step + (n.alter > 0 ? "#" : n.alter < 0 ? "b" : "")).join(" ")
+    );
+
+  it("go through the inversions", () => {
+    expect(written(spec({ kind: "triad" }))).toEqual(["C E G", "E G C", "G C E", "C E G"]);
+    expect(written(minor("F", "triad"))).toEqual(["F Ab C", "Ab C F", "C F Ab", "F Ab C"]);
+    expect(written(spec({ kind: "seventh", tonic: "D" }))[0]).toBe("A C# E G");
+    expect(written(minor("A", "seventh"))[1]).toBe("G# B D E");
+  });
+
+  it("have the usual fingers", () => {
+    expect(fingerSummary(spec({ kind: "triad" }), "right")).toBe("135  125  135");
+    expect(fingerSummary(spec({ kind: "triad" }), "left")).toBe("531  531  521");
+  });
+
+  it("are named after the key", () => {
+    expect(exerciseTitle(spec({ kind: "seventh", tonic: "Eb" }))).toContain("B♭7 in E♭ major");
+  });
+
+  it("fill whole bars, both hands an octave apart, on the 88 keys", () => {
+    for (const s of chords) {
+      const doc = buildExercise(s);
+      const [ts] = doc.timeSignatures;
+      const where = exerciseTitle(s);
+      expect(doc.totalDuration % ((ts.numerator * 4) / ts.denominator), where).toBeCloseTo(0);
+      const of = (h: string) => doc.notes.filter((n) => n.hand === h).map((n) => n.midi);
+      expect(
+        of("right").map((m) => m - 12),
+        where
+      ).toEqual(of("left"));
+      expect(Math.min(...of("left"))).toBeGreaterThanOrEqual(21);
+      expect(Math.max(...of("right"))).toBeLessThanOrEqual(108);
+      expect(doc.musicXml!.match(/<fingering>/g)!.length, where).toBe(doc.notes.length);
+    }
+    expect(new Set(chords.map(exerciseId)).size).toBe((24 + 24 + 12) * 2);
   });
 });
 

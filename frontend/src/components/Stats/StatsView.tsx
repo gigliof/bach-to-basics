@@ -19,6 +19,7 @@ import {
   songTotals,
   totalSeconds,
 } from "../../store/practiceLog";
+import { NOTE_READING_ID } from "../../utils/exerciseId";
 import { relativeDay } from "../../store/library";
 import { flushPracticeLog } from "../../hooks/usePracticeTracker";
 
@@ -56,7 +57,10 @@ export function StatsView() {
     };
   }, []);
 
-  const titles = new Map(library.map((s) => [s.id, s]));
+  const titles = new Map<string, { title: string; composer?: string | null }>(
+    library.map((s) => [s.id, s])
+  );
+  titles.set(NOTE_READING_ID, { title: "Note reading" });
   // Songs deleted since still count in the totals, but aren't listed
   const top = stats.songs.filter((s) => titles.has(s.songId)).slice(0, TOP_SONGS);
 
@@ -134,9 +138,11 @@ export function StatsView() {
                     <li key={s.songId}>
                       <button
                         onClick={() =>
-                          openDoc?.id === s.songId
-                            ? setAppMode("practice")
-                            : void openSong(s.songId)
+                          s.songId === NOTE_READING_ID
+                            ? setAppMode("exercises")
+                            : openDoc?.id === s.songId
+                              ? setAppMode("practice")
+                              : void openSong(s.songId)
                         }
                         title={`Open ${song.title}`}
                         className="stats-song"

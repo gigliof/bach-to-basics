@@ -70,7 +70,7 @@ const APP_MODES = [
   {
     mode: "exercises",
     label: "Exercises",
-    title: "Scales and arpeggios, by level",
+    title: "Scales, chords and reading, by level",
     Icon: () => <ExercisesIcon />,
   },
   {

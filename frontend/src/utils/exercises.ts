@@ -1,36 +1,57 @@
 /**
- * Scales and arpeggios made by the app, with the usual textbook fingering.
- *
- * An exercise is turned into an ordinary MusicDocument (notes, MusicXML and
- * MIDI, all made here, without the server), so the sheet, the falling notes,
- * the hands, Wait mode and Test Mode treat it like any other piece. Its id
- * says which exercise it is, so opening it again finds its practice settings,
- * best score and practice time.
+ * Scales, arpeggios and chords made by the app, with the usual textbook
+ * fingering. exerciseScore.ts turns them into pieces. An exercise's id says
+ * which one it is, so opening it again finds its practice settings, best
+ * score and practice time.
  */
-import type { Finger, KeySignature, MusicDocument, NoteEvent } from "@bach-to-basics/shared";
-import { midiToPitch } from "@bach-to-basics/shared";
-import { buildEasierMidi } from "./easier";
+import type { Finger, MusicDocument } from "@bach-to-basics/shared";
 import { EXERCISE_ID_PREFIX } from "./exerciseId";
+import { buildScore, type ScoreEvent } from "./exerciseScore";
+import {
+  LETTERS,
+  SCALE_STEPS,
+  keyFifths,
+  keyLabel,
+  letterAbove,
+  pitchLabel,
+  spell,
+  tonicPc,
+  type MinorForm,
+  type Mode,
+  type Pitch,
+} from "./musicTheory";
 
-export type ExerciseKind = "major" | "harmonic" | "melodic" | "natural" | "chromatic" | "arpeggio";
-export type ExerciseHands = "right" | "left" | "both";
+export { keyFifths, keyLabel, type MinorForm };
+
+/** A note of an exercise whose fingers are given */
+export interface FingeredNote extends Pitch {
+  finger: Finger;
+}
+
+export type ScaleKind = "major" | "harmonic" | "melodic" | "natural" | "chromatic" | "arpeggio";
+/** Chords one after the other, their notes together or one by one */
+export type ChordKind = "triad" | "broken" | "seventh";
+export type ExerciseKind = ScaleKind | ChordKind;
+/** "contrary": both, the left hand going down while the right goes up */
+export type ExerciseHands = "right" | "left" | "both" | "contrary";
 export type Octaves = 1 | 2 | 3;
-export type MinorForm = "harmonic" | "melodic" | "natural";
 
 export interface ExerciseSpec {
   kind: ExerciseKind;
   /** "C", "F#", "Bb"… */
   tonic: string;
-  /** For an arpeggio, major or minor; for a scale it follows from the kind */
-  mode: "major" | "minor";
+  /** For an arpeggio or a chord, major or minor; for a scale it follows from the kind */
+  mode: Mode;
   octaves: Octaves;
   hands: ExerciseHands;
 }
 
-const PPQ = 480;
-const EIGHTH = PPQ / 2;
-/** Quarter notes a minute at 100%: the Speed control changes it */
-const BPM = 60;
+const CHORD_KINDS: ReadonlySet<ExerciseKind> = new Set(["triad", "broken", "seventh"]);
+export const isChordKind = (kind: ExerciseKind): kind is ChordKind => CHORD_KINDS.has(kind);
+
+/** The hands an exercise is for */
+export const handsOf = (hands: ExerciseHands): ("right" | "left")[] =>
+  hands === "right" || hands === "left" ? [hands] : ["right", "left"];
 
 // ── Levels ────────────────────────────────────────────────────────────────────
 
@@ -155,45 +176,7 @@ const MINOR_ARP_FINGERS: Record<string, Fingering> = {
 
 // ── Notes ─────────────────────────────────────────────────────────────────────
 
-const LETTERS = "CDEFGAB";
-const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
 const BLACK = new Set([1, 3, 6, 8, 10]);
-
-const SCALE_STEPS: Record<"major" | MinorForm, number[]> = {
-  major: [0, 2, 4, 5, 7, 9, 11],
-  natural: [0, 2, 3, 5, 7, 8, 10],
-  harmonic: [0, 2, 3, 5, 7, 8, 11],
-  melodic: [0, 2, 3, 5, 7, 9, 11],
-};
-
-const FIFTHS_ORDER = ["F", "C", "G", "D", "A", "E", "B"];
-
-function tonicPc(tonic: string): number {
-  const alter = tonic.endsWith("#") ? 1 : tonic.endsWith("b") ? -1 : 0;
-  return (LETTER_PC[LETTERS.indexOf(tonic[0])] + alter + 12) % 12;
-}
-
-/** Sharps (positive) or flats (negative) in the key signature */
-export function keyFifths(tonic: string, mode: "major" | "minor"): number {
-  const alter = tonic.endsWith("#") ? 7 : tonic.endsWith("b") ? -7 : 0;
-  return FIFTHS_ORDER.indexOf(tonic[0]) - 1 + alter - (mode === "minor" ? 3 : 0);
-}
-
-/** One written note: how it sounds, how it's spelt and which finger plays it */
-export interface ExerciseNote {
-  midi: number;
-  step: string;
-  alter: number;
-  octave: number;
-  finger: Finger;
-}
-
-/** A pitch written with a given letter: C# (61) on "C" is C4 with a sharp */
-function spell(midi: number, letter: string): Pick<ExerciseNote, "step" | "alter" | "octave"> {
-  const natural = LETTER_PC[LETTERS.indexOf(letter)];
-  const alter = ((((midi - natural) % 12) + 18) % 12) - 6;
-  return { step: letter, alter, octave: (midi - alter - natural) / 12 - 1 };
-}
 
 /** The lowest note for the right hand; the left plays an octave lower */
 function rightStart(pc: number, octaves: Octaves): number {
@@ -212,62 +195,128 @@ function scaleFingers(spec: ExerciseSpec, hand: "right" | "left", up: boolean): 
   return NATURAL[spec.tonic]?.[hand] ?? usual;
 }
 
-function chromaticNotes(octaves: Octaves, hand: "right" | "left", start: number) {
-  const run = (up: boolean): ExerciseNote[] =>
-    Array.from({ length: 12 * octaves + 1 }, (_, i) => {
-      const midi = start + i;
-      const pc = midi % 12;
-      // Sharps going up, flats coming down
-      const letterPc = !BLACK.has(pc) ? pc : up ? pc - 1 : pc + 1;
-      const letter = LETTERS[LETTER_PC.indexOf(letterPc)];
-      // 3 on the black keys, the thumb on the white ones; where two white
-      // keys meet, 1-2 in the right hand and 2-1 in the left
-      const second = hand === "right" ? pc === 0 || pc === 5 : pc === 4 || pc === 11;
-      // The lowest note has no white key below it, so the right thumb takes it
-      const lowest = i === 0 && hand === "right";
-      const finger = BLACK.has(pc) ? 3 : second && !lowest ? 2 : 1;
-      return { midi, ...spell(midi, letter), finger: finger as Finger };
-    });
-  return [...run(true), ...run(false).reverse().slice(1)];
+/** One way of a chromatic scale, low to high */
+function chromaticRun(octaves: Octaves, hand: "right" | "left", start: number, up: boolean) {
+  return Array.from({ length: 12 * octaves + 1 }, (_, i): FingeredNote => {
+    const midi = start + i;
+    const pc = midi % 12;
+    // Sharps going up, flats coming down
+    const letter = BLACK.has(pc) ? spellBlack(pc, up) : LETTERS[WHITE.indexOf(pc)];
+    // 3 on the black keys, the thumb on the white ones; where two white
+    // keys meet, 1-2 in the right hand and 2-1 in the left
+    const second = hand === "right" ? pc === 0 || pc === 5 : pc === 4 || pc === 11;
+    // The lowest note has no white key below it, so the right thumb takes it
+    const lowest = i === 0 && hand === "right";
+    const finger = BLACK.has(pc) ? 3 : second && !lowest ? 2 : 1;
+    return { ...spell(midi, letter), finger };
+  });
+}
+const WHITE = [0, 2, 4, 5, 7, 9, 11];
+const spellBlack = (pc: number, sharp: boolean) => LETTERS[WHITE.indexOf(sharp ? pc - 1 : pc + 1)];
+
+/** One way of a scale or arpeggio, low to high from `start` */
+function scaleRun(spec: ExerciseSpec, hand: "right" | "left", start: number, up: boolean) {
+  if (spec.kind === "chromatic") return chromaticRun(spec.octaves, hand, start, up);
+  const scale =
+    spec.kind === "arpeggio"
+      ? SCALE_STEPS[spec.mode === "major" ? "major" : "natural"]
+      : SCALE_STEPS[spec.kind === "melodic" && !up ? "natural" : (spec.kind as MinorForm)];
+  const degrees = spec.kind === "arpeggio" ? [0, 2, 4] : [0, 1, 2, 3, 4, 5, 6];
+  const fingers = scaleFingers(spec, hand, up);
+  const count = degrees.length * spec.octaves;
+  return Array.from({ length: count + 1 }, (_, i): FingeredNote => {
+    const inOctave = i % degrees.length;
+    const degree = degrees[inOctave];
+    const midi = start + 12 * Math.floor(i / degrees.length) + scale[degree];
+    const finger =
+      (i === 0 ? fingers.low : i === count ? fingers.high : undefined) ??
+      Number(fingers.steps[inOctave]);
+    return { ...spell(midi, letterAbove(spec.tonic, degree)), finger: finger as Finger };
+  });
 }
 
-/** What one hand plays, up and back down */
-export function exerciseNotes(spec: ExerciseSpec, hand: "right" | "left"): ExerciseNote[] {
+/** What one hand plays in a scale or arpeggio: up and back down, or down and
+ * back up for the left hand in contrary motion */
+export function exerciseNotes(spec: ExerciseSpec, hand: "right" | "left"): FingeredNote[] {
   const pc = tonicPc(spec.tonic);
-  const start = rightStart(pc, spec.octaves) - (hand === "left" ? 12 : 0);
-  if (spec.kind === "chromatic") return chromaticNotes(spec.octaves, hand, start);
-
-  const run = (up: boolean): ExerciseNote[] => {
-    const scale =
-      spec.kind === "arpeggio"
-        ? SCALE_STEPS[spec.mode === "major" ? "major" : "natural"]
-        : SCALE_STEPS[spec.kind === "melodic" && !up ? "natural" : (spec.kind as MinorForm)];
-    const degrees = spec.kind === "arpeggio" ? [0, 2, 4] : [0, 1, 2, 3, 4, 5, 6];
-    const fingers = scaleFingers(spec, hand, up);
-    const count = degrees.length * spec.octaves;
-    const firstLetter = LETTERS.indexOf(spec.tonic[0]);
-    return Array.from({ length: count + 1 }, (_, i) => {
-      const inOctave = i % degrees.length;
-      const degree = degrees[inOctave];
-      const midi = start + 12 * Math.floor(i / degrees.length) + scale[degree];
-      const finger =
-        (i === 0 ? fingers.low : i === count ? fingers.high : undefined) ??
-        Number(fingers.steps[inOctave]);
-      return {
-        midi,
-        ...spell(midi, LETTERS[(firstLetter + degree) % 7]),
-        finger: finger as Finger,
-      };
-    });
-  };
-  // The top note is the last of the way up
-  return [...run(true), ...run(false).reverse().slice(1)];
+  // In contrary motion the hands part from the middle of the keyboard
+  const right = spec.hands === "contrary" ? 60 + pc : rightStart(pc, spec.octaves);
+  const contrary = spec.hands === "contrary" && hand === "left";
+  // An octave below the right hand; in contrary motion that's its highest note
+  const start = right - (hand === "left" ? 12 : 0) - (contrary ? 12 * spec.octaves : 0);
+  const up = scaleRun(spec, hand, start, true);
+  const down = scaleRun(spec, hand, start, false).reverse();
+  return contrary ? [...down, ...up.slice(1)] : [...up, ...down.slice(1)];
 }
 
-/** The fingers of one octave going up, for the exercise's card */
+// ── Chords ────────────────────────────────────────────────────────────────────
+
+/** Fingers of each position, low to high: root position, then the inversions */
+const CHORD_FINGERS = {
+  triad: { right: ["135", "125", "135"], left: ["531", "531", "521"] },
+  seventh: { right: ["1235", "1245", "1235", "1235"], left: ["5321", "5321", "5321", "5421"] },
+};
+
+/** The chord in every position from the lowest up, and the first one again at the top */
+export function chordPositions(spec: ExerciseSpec, hand: "right" | "left"): FingeredNote[][] {
+  const seventh = spec.kind === "seventh";
+  // The dominant seventh is the same in major and minor: the fifth step's chord
+  const steps = seventh ? [4, 6, 8, 10] : [0, 2, 4];
+  const semitones = seventh ? [7, 11, 14, 17] : spec.mode === "major" ? [0, 4, 7] : [0, 3, 7];
+  const fingers = CHORD_FINGERS[seventh ? "seventh" : "triad"][hand];
+  const size = steps.length;
+  const pc = tonicPc(spec.tonic);
+  let start = rightStart((pc + semitones[0]) % 12, spec.octaves) - semitones[0];
+  if (hand === "left") start -= 12;
+  const tone = (i: number) => {
+    const octave = Math.floor(i / size);
+    const midi = start + 12 * octave + semitones[i % size];
+    return spell(midi, letterAbove(spec.tonic, steps[i % size]));
+  };
+  return Array.from({ length: size * spec.octaves + 1 }, (_, p) =>
+    Array.from({ length: size }, (_, i) => ({
+      ...tone(p + i),
+      finger: Number(fingers[p % size][i]) as Finger,
+    }))
+  );
+}
+
+function chordEvents(spec: ExerciseSpec, hand: "right" | "left"): ScoreEvent[] {
+  const up = chordPositions(spec, hand);
+  const down = up.slice(0, -1).reverse();
+  if (spec.kind !== "broken")
+    return fillLastBar(
+      [...up, ...down].map((notes) => ({ length: 2, notes })),
+      8
+    );
+  const one = (n: FingeredNote): ScoreEvent => ({ length: 1, notes: [n] });
+  // Up from the bottom of each position, down from the top, and the chord to end
+  return fillLastBar(
+    [
+      ...up.flatMap((c) => c.map(one)),
+      ...down.slice(0, -1).flatMap((c) => [...c].reverse().map(one)),
+      { length: 3, notes: up[0] },
+    ],
+    6
+  );
+}
+
+/** The last event holds to the end of its bar */
+function fillLastBar(events: ScoreEvent[], eighths: number): ScoreEvent[] {
+  const last = events[events.length - 1];
+  const before = events.slice(0, -1).reduce((sum, e) => sum + e.length, 0);
+  return [...events.slice(0, -1), { ...last, length: eighths - (before % eighths) }];
+}
+
+/** The fingers of one octave going up, or of each position of a chord, as text */
 export function fingerSummary(spec: ExerciseSpec, hand: "right" | "left"): string {
+  if (isChordKind(spec.kind))
+    return chordPositions({ ...spec, octaves: 1 }, hand)
+      .slice(0, -1)
+      .map((c) => c.map((n) => n.finger).join(""))
+      .join("  ");
   const perOctave = spec.kind === "arpeggio" ? 3 : spec.kind === "chromatic" ? 12 : 7;
-  return exerciseNotes({ ...spec, octaves: 1 }, hand)
+  return exerciseNotes({ ...spec, octaves: 1, hands: hand }, hand)
     .slice(0, perOctave + 1)
     .map((n) => n.finger)
     .join(" ");
@@ -275,29 +324,37 @@ export function fingerSummary(spec: ExerciseSpec, hand: "right" | "left"): strin
 
 // ── Names ─────────────────────────────────────────────────────────────────────
 
-const KIND_NAMES: Record<ExerciseKind, string> = {
+const KIND_NAMES: Record<Exclude<ScaleKind, "arpeggio" | "chromatic">, string> = {
   major: "major scale",
   harmonic: "harmonic minor scale",
   melodic: "melodic minor scale",
   natural: "natural minor scale",
-  chromatic: "chromatic scale",
-  arpeggio: "arpeggio",
 };
 
-export const keyLabel = (tonic: string) => tonic.replace("#", "♯").replace("b", "♭");
+/** The dominant seventh of a key: "G7" in C */
+const dominantName = (tonic: string) =>
+  `${pitchLabel(spell(tonicPc(tonic) + 67, letterAbove(tonic, 4)))}7`;
 
 /** "F♯ harmonic minor scale", "C major arpeggio", "Chromatic scale from D" */
 export function exerciseName(spec: ExerciseSpec): string {
   const key = keyLabel(spec.tonic);
   if (spec.kind === "chromatic") return `Chromatic scale from ${key}`;
   if (spec.kind === "arpeggio") return `${key} ${spec.mode} arpeggio`;
+  if (spec.kind === "triad") return `${key} ${spec.mode} chord`;
+  if (spec.kind === "broken") return `${key} ${spec.mode} broken chord`;
+  if (spec.kind === "seventh") return `${dominantName(spec.tonic)} in ${key} ${spec.mode}`;
   return `${key} ${KIND_NAMES[spec.kind]}`;
 }
 
 /** The name with what sets this version apart: also the document's title */
 export function exerciseTitle(spec: ExerciseSpec): string {
   const octaves = spec.octaves === 1 ? "1 octave" : `${spec.octaves} octaves`;
-  const hands = spec.hands === "both" ? "hands together" : `${spec.hands} hand`;
+  const hands = {
+    right: "right hand",
+    left: "left hand",
+    both: "hands together",
+    contrary: "contrary motion",
+  }[spec.hands];
   return `${exerciseName(spec)}, ${octaves}, ${hands}`;
 }
 
@@ -311,6 +368,12 @@ export function levelExercises(
   { octaves, hands, minorForm }: { octaves: Octaves; hands: ExerciseHands; minorForm: MinorForm }
 ): { scales: ExerciseSpec[]; arpeggios: ExerciseSpec[] } {
   const base = { octaves, hands };
+  if (hands === "contrary") {
+    // Three octaves would run off the piano
+    if (octaves === 3) base.octaves = 2;
+    // One hand would play the raised steps against the other's natural ones
+    if (minorForm === "melodic") minorForm = "harmonic";
+  }
   return {
     scales: [
       ...level.major.map((tonic) => ({ ...base, tonic, kind: "major", mode: "major" }) as const),
@@ -326,165 +389,50 @@ export function levelExercises(
   };
 }
 
-// ── The document ──────────────────────────────────────────────────────────────
-
-/** Eighths in a bar: 4/4 for scales; 6/8 for arpeggios, so three notes make a beat */
-const metre = (spec: ExerciseSpec) =>
-  spec.kind === "arpeggio"
-    ? { numerator: 6, denominator: 8, eighths: 6, group: 3 }
-    : { numerator: 4, denominator: 4, eighths: 8, group: 2 };
-
-/** Every note is an eighth; the last one holds to the end of its bar */
-function lastLength(count: number, eighths: number): number {
-  return eighths - ((count - 1) % eighths);
-}
-
-const LAST_NOTE_TYPE: Record<number, string> = {
-  8: "<type>whole</type>",
-  6: "<type>half</type><dot/>",
-  4: "<type>half</type>",
-  2: "<type>quarter</type>",
-};
-
-function buildMusicXml(
-  spec: ExerciseSpec,
-  parts: { hand: "right" | "left"; notes: ExerciseNote[] }[]
-): string {
-  const { numerator, denominator, eighths, group } = metre(spec);
-  const count = parts[0].notes.length;
-  const last = lastLength(count, eighths);
-  const bars = Math.ceil(count / eighths);
-  const fifths = spec.kind === "chromatic" ? 0 : keyFifths(spec.tonic, spec.mode);
-  const clefXml = (sign: "G" | "F", number: number) =>
-    `<clef number="${number}"><sign>${sign}</sign><line>${sign === "G" ? 2 : 4}</line></clef>`;
-
-  // Spelt out: the sheet's title font has no good flat sign
-  const title = exerciseTitle(spec).replace("♯", " sharp").replace("♭", " flat");
-  // The beat in 6/8 is a dotted quarter
-  const beat = spec.kind === "arpeggio" ? "<beat-unit-dot/>" : "";
-  const beatsPerMinute = spec.kind === "arpeggio" ? BPM / 1.5 : BPM;
-
-  /** The clef that keeps a bar near its staff: a long scale leaves the usual one */
-  const clefFor = (hand: "right" | "left", bar: ExerciseNote[]): "G" | "F" => {
-    const mean = bar.reduce((sum, n) => sum + n.midi, 0) / bar.length;
-    if (hand === "right") return mean < 55 ? "F" : "G";
-    return mean > 65 ? "G" : "F";
+/** A level's chords; the sevenths start at Grade 3 */
+export function levelChords(
+  level: ExerciseLevel,
+  { octaves, hands }: { octaves: Octaves; hands: ExerciseHands }
+): Record<ChordKind, ExerciseSpec[]> {
+  const keys = [
+    ...level.major.map((tonic) => ({ tonic, mode: "major" }) as const),
+    ...level.minor.map((tonic) => ({ tonic, mode: "minor" }) as const),
+  ];
+  const base = {
+    octaves: octaves === 3 ? 2 : octaves,
+    // Chords go the same way in both hands
+    hands: hands === "contrary" ? "both" : hands,
+  } as const;
+  const of = (kind: ChordKind) => keys.map((key) => ({ ...base, ...key, kind }));
+  return {
+    triad: of("triad"),
+    broken: of("broken"),
+    seventh: EXERCISE_LEVELS.indexOf(level) >= 3 ? of("seventh") : [],
   };
-
-  const clefs: Partial<Record<"right" | "left", "G" | "F">> = {};
-  const measures: string[] = [];
-  for (let b = 0; b < bars; b++) {
-    const attributes: string[] = [];
-    if (b === 0) {
-      attributes.push(
-        `<divisions>2</divisions><key><fifths>${fifths}</fifths><mode>${spec.mode}</mode></key>`,
-        `<time><beats>${numerator}</beats><beat-type>${denominator}</beat-type></time>`,
-        `<staves>${parts.length}</staves>`
-      );
-    }
-    parts.forEach(({ hand, notes }, p) => {
-      const clef = clefFor(hand, notes.slice(b * eighths, (b + 1) * eighths));
-      if (clef !== clefs[hand]) attributes.push(clefXml(clef, p + 1));
-      clefs[hand] = clef;
-    });
-    let xml = attributes.length ? `<attributes>${attributes.join("")}</attributes>` : "";
-    if (b === 0)
-      xml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${beat}<per-minute>${beatsPerMinute}</per-minute></metronome></direction-type><sound tempo="${BPM}"/></direction>`;
-    parts.forEach(({ notes }, p) => {
-      if (p > 0) xml += `<backup><duration>${eighths}</duration></backup>`;
-      const staff = p + 1;
-      for (let i = b * eighths; i < Math.min(count, (b + 1) * eighths); i++) {
-        const n = notes[i];
-        const isLast = i === count - 1;
-        const length = isLast ? last : 1;
-        const inGroup = i % group;
-        // The last note is never an eighth, so its beat's beam ends before it
-        const beam = isLast
-          ? ""
-          : `<beam number="1">${inGroup === 0 ? "begin" : inGroup === group - 1 ? "end" : "continue"}</beam>`;
-        xml +=
-          `<note><pitch><step>${n.step}</step>${n.alter ? `<alter>${n.alter}</alter>` : ""}<octave>${n.octave}</octave></pitch>` +
-          `<duration>${length}</duration><voice>${p * 4 + 1}</voice>` +
-          (isLast ? LAST_NOTE_TYPE[length] : "<type>eighth</type>") +
-          `<staff>${staff}</staff>${beam}` +
-          `<notations><technical><fingering>${n.finger}</fingering></technical></notations></note>`;
-      }
-    });
-    if (b === bars - 1)
-      xml += `<barline location="right"><bar-style>light-heavy</bar-style></barline>`;
-    measures.push(`<measure number="${b + 1}">${xml}</measure>`);
-  }
-
-  return (
-    `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<score-partwise version="4.0"><work><work-title>${title}</work-title></work>` +
-    `<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>` +
-    `<part id="P1">${measures.join("")}</part></score-partwise>`
-  );
 }
 
 /** The exercise as a piece, ready to open */
 export function buildExercise(spec: ExerciseSpec): MusicDocument {
-  const { numerator, denominator, eighths } = metre(spec);
-  const hands: ("right" | "left")[] = spec.hands === "both" ? ["right", "left"] : [spec.hands];
-  const parts = hands.map((hand) => ({ hand, notes: exerciseNotes(spec, hand) }));
-  const secondsPerTick = 60 / (BPM * PPQ);
-
-  const notes: NoteEvent[] = parts
-    .flatMap(({ hand, notes: played }) =>
-      played.map((n, i) => {
-        const startTick = i * EIGHTH;
-        const durationTick =
-          EIGHTH * (i === played.length - 1 ? lastLength(played.length, eighths) : 1);
-        return {
-          id: `${hand[0]}${i}`,
-          midi: n.midi,
-          pitch: midiToPitch(n.midi),
-          startTick,
-          durationTick,
-          startSeconds: startTick * secondsPerTick,
-          endSeconds: (startTick + durationTick) * secondsPerTick,
-          hand,
-          finger: n.finger,
-          velocity: 80,
-          channel: 0,
-        };
-      })
-    )
-    .sort((a, b) => a.startTick - b.startTick);
-
-  const title = exerciseTitle(spec);
-  // A chromatic scale is in no key
-  const keySignature: KeySignature | null =
-    spec.kind === "chromatic" ? null : { key: spec.tonic, scale: spec.mode };
-  const timing = {
-    ppq: PPQ,
-    tempoMap: [{ tick: 0, bpm: BPM }],
-    timeSignatures: [{ tick: 0, numerator, denominator }],
-    keySignature,
-  };
-  const midi = buildEasierMidi(
-    { ...timing, notes },
-    notes.map((n) => ({
-      midi: n.midi,
-      tick: n.startTick,
-      durationTick: n.durationTick,
-      velocity: n.velocity,
-      hand: n.hand as "right" | "left",
-    })),
-    title
-  );
-  return {
-    ...timing,
+  // 6/8 where three notes make a beat
+  const compound = spec.kind === "arpeggio" || spec.kind === "broken";
+  const eighths = compound ? 6 : 8;
+  const events = (hand: "right" | "left") =>
+    isChordKind(spec.kind)
+      ? chordEvents(spec, hand)
+      : fillLastBar(
+          exerciseNotes(spec, hand).map((n) => ({ length: 1, notes: [n] })),
+          eighths
+        );
+  return buildScore({
     id: exerciseId(spec),
-    title,
-    sourceType: "musicxml",
-    musicXml: buildMusicXml(spec, parts),
-    midiBuffer: midi.slice().buffer as ArrayBuffer,
-    notes,
-    totalDuration: Math.max(...notes.map((n) => n.endSeconds)),
-    youtubeId: null,
-    youtubeSyncOffset: 0,
-    fingeringVersion: "manual",
-  };
+    title: exerciseTitle(spec),
+    key:
+      spec.kind === "chromatic"
+        ? null
+        : { tonic: spec.tonic, mode: spec.mode, fifths: keyFifths(spec.tonic, spec.mode) },
+    numerator: compound ? 6 : 4,
+    denominator: compound ? 8 : 4,
+    parts: handsOf(spec.hands).map((hand) => ({ hand, events: events(hand) })),
+    movingClefs: true,
+  });
 }
