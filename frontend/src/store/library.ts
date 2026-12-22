@@ -14,6 +14,7 @@
  */
 import type { KeySignature, MusicDocument, SourceType } from "@bach-to-basics/shared";
 import { songFingerprint } from "../utils/bestScores";
+import { isExerciseId } from "../utils/exerciseId";
 import { DB_NAME, isRestorable } from "./persistence";
 
 const DB_VERSION = 2;
@@ -172,6 +173,11 @@ export function estimateLevel(doc: Pick<MusicDocument, "notes" | "keySignature">
 
 export type LibrarySort = "recent" | "title" | "added" | "level";
 
+/** The songs you imported: the app's own exercises are kept in the same store
+ * (for their practice settings and edits) but have their own screen */
+export const importedSongs = (entries: SongEntry[]): SongEntry[] =>
+  entries.filter((e) => !isExerciseId(e.id));
+
 /** The library as shown: filtered by the search text and favourites, then sorted */
 export function visibleSongs(
   entries: SongEntry[],
@@ -182,7 +188,7 @@ export function visibleSongs(
     const text = `${e.title} ${e.composer ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   };
-  const list = entries.filter((e) => (!favoritesOnly || e.favorite) && matches(e));
+  const list = importedSongs(entries).filter((e) => (!favoritesOnly || e.favorite) && matches(e));
   const byTitle = (a: SongEntry, b: SongEntry) =>
     a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true });
   if (sort === "title") return list.sort(byTitle);

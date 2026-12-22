@@ -14,6 +14,7 @@ import {
   LEVEL_NAMES,
   estimateLevel,
   formatDuration,
+  importedSongs,
   loadSong,
   relativeDay,
   visibleSongs,
@@ -48,7 +49,8 @@ export function LibraryView({
   onImport: (file: File) => void;
   onDemo: () => void;
 }) {
-  const { library, setAppMode, document: openDoc } = useAppStore();
+  const { library: entries, setAppMode, document: openDoc } = useAppStore();
+  const library = useMemo(() => importedSongs(entries), [entries]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LibrarySort>("recent");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -679,7 +681,7 @@ function SheetThumb({ svg }: { svg: string | null }) {
   );
 }
 
-function Pill({
+export function Pill({
   tone,
   title,
   children,

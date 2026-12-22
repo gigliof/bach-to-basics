@@ -27,13 +27,14 @@ import { transposeKeyName } from "../utils/sheetTranspose";
 import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
+import { ExercisesView } from "../components/Exercises/ExercisesView";
 import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
 import { scoreFromText } from "../utils/pasteScore";
 import { OriginalPanel } from "../components/Original/OriginalPanel";
 import { FocusControls, FocusIcon } from "../components/Focus/FocusMode";
 import { useFocusMode } from "../hooks/useFocusMode";
-import { relativeDay, visibleSongs } from "../store/library";
+import { importedSongs, relativeDay, visibleSongs } from "../store/library";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
   piano: "Piano",
@@ -50,7 +51,7 @@ const TAB_TITLES: Record<LayoutMode, string> = {
 };
 
 /** The app's modes, in the header's switcher. Practice comes first and is
- * where the app opens; Edit and Exercises will come after Library. */
+ * where the app opens; Edit (a score editor) will join them. */
 const APP_MODES = [
   {
     mode: "practice",
@@ -63,6 +64,12 @@ const APP_MODES = [
     label: "Library",
     title: "Your songs on this device",
     Icon: () => <LibraryIcon />,
+  },
+  {
+    mode: "exercises",
+    label: "Exercises",
+    title: "Scales and arpeggios, by level",
+    Icon: () => <ExercisesIcon />,
   },
   {
     mode: "stats",
@@ -305,9 +312,10 @@ export function PracticeView() {
             <PianoKeysIcon />
           </div>
           {/* Typographic pun: "Bach" and "Basics" bold, "to" muted */}
-          {/* Name hidden on narrow screens (logo only) so the header never crowds */}
+          {/* Name hidden below 1320 px (logo only) so the modes keep their labels
+              and the view tabs their place in the centre */}
           <span
-            className="hidden min-[900px]:inline"
+            className="hidden min-[1320px]:inline"
             style={{ fontSize: 15, whiteSpace: "nowrap", letterSpacing: "-0.3px", lineHeight: 1 }}
           >
             <span style={{ fontWeight: 700, color: "var(--color-text)" }}>Bach</span>
@@ -319,8 +327,8 @@ export function PracticeView() {
           </span>
         </a>
 
-        {/* App modes: what the screen is for. Today Practice (the default) and Library; a
-            score editor (Edit) and Exercises will join this switcher, and each
+        {/* App modes: what the screen is for. Practice is the default; a score
+            editor (Edit) will join this switcher, and each
             mode brings its own controls in the centre of the header and its own
             toolbar at the bottom. Styled apart from the view tabs (selected =
             raised, not purple) so the two levels don't read as one. */}
@@ -369,15 +377,15 @@ export function PracticeView() {
         </div>
 
         {/* The centre holds the current mode's controls: in Practice, the view
-            tabs. From 1024 px (iPad in landscape, laptops) exactly centred in the
+            tabs. From 1080 px (iPad in landscape, laptops) exactly centred in the
             header, apart from the mode switcher. Narrower (iPad in portrait):
             next to the mode switcher, a little further from it so the two
             groups don't read as one; centring there would collide with the
             right-hand group once it grows (device name, live score). */}
         {appMode === "practice" && (
-          <div className="flex flex-none items-center min-[1024px]:absolute min-[1024px]:left-1/2 min-[1024px]:-translate-x-1/2">
+          <div className="flex flex-none items-center min-[1080px]:absolute min-[1080px]:left-1/2 min-[1080px]:-translate-x-1/2">
             {/* Extra space from the mode switcher, only while they sit side by side */}
-            <span aria-hidden="true" className="min-[1024px]:hidden" style={{ width: 8 }} />
+            <span aria-hidden="true" className="min-[1080px]:hidden" style={{ width: 8 }} />
             <div
               role="radiogroup"
               aria-label="View"
@@ -583,10 +591,11 @@ export function PracticeView() {
         {!doc && !isLoadingDocument && <EmptyState onImport={loadFile} />}
       </main>
 
-      {/* ── Library and Stats (full screen under the header) ──────────────── */}
+      {/* ── Library, Exercises and Stats (full screen under the header) ──────────────── */}
       {appMode === "library" && (
         <LibraryView onImport={loadFile} onDemo={() => void openDemo(loadFile)} />
       )}
+      {appMode === "exercises" && <ExercisesView />}
       {appMode === "stats" && <StatsView />}
 
       {/* ── Error toast / notice ───────────────────────────────────────────── */}
@@ -594,7 +603,7 @@ export function PracticeView() {
       {!loadError && notice && <ErrorToast tone="info" message={notice} onDismiss={clearNotice} />}
 
       {/* ── Transport bar and status bar ───────────────────────────────────── */}
-      {/* Under Library and Stats they're covered, so they're inert there: out of the
+      {/* Under the other modes they're covered, so they're inert there: out of the
           Tab order and hidden from screen readers. */}
       <div inert={appMode !== "practice"} style={{ display: focus ? "none" : "contents" }}>
         <TransportControls />
@@ -662,7 +671,8 @@ const RECENT_COUNT = 3;
 
 function EmptyState({ onImport }: { onImport: (file: File) => void }) {
   const onDemo = () => void openDemo(onImport);
-  const library = useAppStore((s) => s.library);
+  const entries = useAppStore((s) => s.library);
+  const library = useMemo(() => importedSongs(entries), [entries]);
   const recent = visibleSongs(library, { sort: "recent" }).slice(0, RECENT_COUNT);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Centred in the space above the keyboard, so nothing lands on the keys
@@ -1220,6 +1230,23 @@ const OriginalIcon = () => (
     <rect x="3" y="4" width="18" height="16" rx="2" />
     <circle cx="9" cy="10" r="1.6" />
     <path d="M21 16l-5-5-9 9" />
+  </svg>
+);
+
+/** Notes going up, one step at a time */
+const ExercisesIcon = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M3 20h5v-5h5v-5h5V5h3" />
   </svg>
 );
 

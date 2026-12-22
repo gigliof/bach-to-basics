@@ -41,11 +41,14 @@ import { heicToJpeg, isHeic } from "../utils/fileKinds";
 import { transposeMidiFile, transposedFileSuffix } from "../utils/exportTranspose";
 import { normalizePeak } from "../utils/audioLevel";
 import type { PitchColorMode } from "../utils/pitchColors";
+import { buildExercise, exerciseId, type ExerciseSpec } from "../utils/exercises";
+import { isExerciseId } from "../utils/exerciseId";
+
+/** Practice: the player; Library: your songs; Exercises: scales and arpeggios
+ * made by the app; Stats: your practice time */
+export type AppMode = "practice" | "library" | "exercises" | "stats";
 
 /** "unsupported": the browser has no Web MIDI; "blocked": it refused access */
-/** Practice: the player; Library: your songs; Stats: your practice time */
-export type AppMode = "practice" | "library" | "stats";
-
 export type MidiProblem = { kind: "unsupported" | "blocked"; message: string };
 export { computeMeasureSeconds, keySignatureToLabel } from "@bach-to-basics/shared";
 export type { InstrumentId } from "../engine/AudioEngine";
@@ -312,6 +315,8 @@ export interface AppState {
   refreshLibrary: () => Promise<void>;
   /** Open a song from the library, with its practice settings */
   openSong: (id: string) => Promise<void>;
+  /** Open a scale or arpeggio, with its practice settings from last time */
+  openExercise: (spec: ExerciseSpec) => Promise<void>;
   /** Rename a song or (un)mark it as a favourite */
   updateSong: (
     id: string,
@@ -1133,7 +1138,7 @@ export const useAppStore = create<AppState>((set, get) => {
     clearNotice: () => set({ notice: null }),
 
     setAppMode: (mode) => {
-      // Library and Stats show the songs' cards: bring them up to date
+      // The other modes show cards from the library: bring them up to date
       if (mode !== "practice") void get().refreshLibrary();
       set({ appMode: mode });
     },
@@ -1154,6 +1159,29 @@ export const useAppStore = create<AppState>((set, get) => {
       // A MIDI import whose sheet music hadn't arrived before it was closed
       if (doc.sourceType === "midi" && !doc.musicXml && doc.midiBuffer)
         fetchMusicXml(doc.midiBuffer.slice(0), doc, doc.id).catch(console.warn);
+    },
+
+    openExercise: async (spec) => {
+      const id = exerciseId(spec);
+      const known = get().library.some((e) => e.id === id);
+      const kept = known ? await loadSong(id) : null;
+      // Fingers or drawings of your own: that copy. Else it's made again, so
+      // a correction to the app's exercises reaches the ones already opened.
+      const edited = !!kept && (!!kept.fingerSnapshot || !!kept.annotations?.length);
+      const doc = edited ? kept : buildExercise(spec);
+      // A hand switched off earlier would leave a one-hand exercise silent
+      const { activeHands } = get().settings;
+      const played = spec.hands === "both" ? (["left", "right"] as const) : [spec.hands];
+      if (played.some((h) => !activeHands.has(h)))
+        get().setActiveHands(new Set([...activeHands, ...played]));
+      set((s) => ({
+        document: doc,
+        appMode: "practice",
+        loadError: null,
+        // The fingering is the point of a scale: shown the first time
+        settings: known ? s.settings : { ...s.settings, showFingering: true },
+      }));
+      await syncEngine.loadDocument(doc);
     },
 
     updateSong: async (id, patch) => {
@@ -1393,9 +1421,10 @@ async function keepDocumentInLibrary() {
   const { document: doc, library } = useAppStore.getState();
   if (!isRestorable(doc)) return;
   const existing = library.find((e) => e.id === doc.id) ?? null;
-  if (!existing) {
+  // (exercises and imported songs never stand in for each other)
+  if (!existing && !isExerciseId(doc.id)) {
     const fingerprint = songFingerprint(doc.notes);
-    const copy = library.find((e) => e.fingerprint === fingerprint);
+    const copy = library.find((e) => e.fingerprint === fingerprint && !isExerciseId(e.id));
     if (copy) {
       await useAppStore.getState().openSong(copy.id);
       useAppStore.setState({
