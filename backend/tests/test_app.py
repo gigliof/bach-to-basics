@@ -23,9 +23,9 @@ def test_unset_or_blank_key_means_open_mode(client, monkeypatch, value):
 
 def test_key_set_rejects_missing_or_wrong_key(client, monkeypatch):
     monkeypatch.setenv("BACKEND_API_KEY", "s3cret")
-    assert client.post("/fingering/generate", json={"musicxml": ""}).status_code == 403
+    assert client.post("/export/musicxml", json={"musicxml": ""}).status_code == 403
     r = client.post(
-        "/fingering/generate", json={"musicxml": ""}, headers={"X-API-Key": "nope"}
+        "/export/musicxml", json={"musicxml": ""}, headers={"X-API-Key": "nope"}
     )
     assert r.status_code == 403
 
@@ -75,7 +75,7 @@ def test_security_headers(client):
 def test_rate_limit(client, monkeypatch):
     monkeypatch.setattr(main, "_RATE_LIMIT", 2)
     main._rate_window.clear()
-    codes = [client.post("/fingering/generate", json={}).status_code for _ in range(3)]
+    codes = [client.post("/export/musicxml", json={}).status_code for _ in range(3)]
     main._rate_window.clear()
     assert codes[:2] != [429, 429]
     assert codes[2] == 429

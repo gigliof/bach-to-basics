@@ -10,7 +10,7 @@ import {
   awkwardness,
   chordsOf,
   fingerSets,
-  type Chord,
+  nearestOthers,
   type HandNote,
 } from "./assign";
 import { BLACK_HEIGHT, DIP, KEY, clamp, keyCentre, keyX, smooth } from "./geometry";
@@ -258,28 +258,6 @@ export interface HandMotion {
   /** Extra sideways shift of the hand, set when it makes room for the other */
   shift: (t: number) => number;
   at(t: number): HandPose;
-}
-
-/**
- * For each chord, the key nearest to this hand that the other one plays or
- * holds while it sounds, if it's close (in white keys). `s`: 1 right, -1 left.
- */
-function nearestOthers(chords: Chord[], others: HandNote[], s: number): (number | null)[] {
-  const longest = others.reduce((most, n) => Math.max(most, n.end - n.start), 0);
-  let first = 0;
-  return chords.map(({ t, notes }) => {
-    while (first < others.length && others[first].start < t - longest - 0.2) first++;
-    const until = Math.max(t + 0.3, ...notes.map((n) => n.end));
-    const inner = Math.min(...notes.map((n) => keyCentre(n.midi) * s));
-    let nearest: number | null = null;
-    for (let i = first; i < others.length && others[i].start < until; i++) {
-      if (others[i].end < t - 0.1) continue;
-      const key = keyCentre(others[i].midi) * s;
-      // Beyond this hand's own keys there's no making room
-      if (key < inner && inner - key < 6 && (nearest === null || key > nearest)) nearest = key;
-    }
-    return nearest === null ? null : nearest * s;
-  });
 }
 
 /** Two single notes, the first held until the second, more or less, by another finger */

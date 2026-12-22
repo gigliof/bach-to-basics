@@ -15,7 +15,7 @@ export interface HandNote {
 }
 
 /** Notes starting within this time are one chord */
-const TOGETHER = 0.04;
+export const TOGETHER = 0.04;
 /** Wider than this (in white keys) can't be played at once */
 const WIDEST = 9.5;
 
@@ -128,6 +128,40 @@ function splitByPitch(notes: HandNote[]): Side[] {
   return notes.map((n) => sideOf.get(n) ?? "right");
 }
 
+/** A key both hands play at once only needs one finger: the longer note's */
+export function withoutDoubles(notes: HandNote[]): HandNote[] {
+  const kept: HandNote[] = [];
+  for (const n of notes) {
+    let i = kept.length - 1;
+    while (i >= 0 && n.start - kept[i].start <= TOGETHER && kept[i].midi !== n.midi) i--;
+    if (i < 0 || n.start - kept[i].start > TOGETHER) kept.push(n);
+    else if (n.end > kept[i].end) kept[i] = { ...kept[i], end: n.end };
+  }
+  return kept;
+}
+
+/**
+ * For each chord, the key nearest to this hand that the other one plays or
+ * holds while it sounds, if it's close (in white keys). `s`: 1 right, -1 left.
+ */
+export function nearestOthers(chords: Chord[], others: HandNote[], s: number): (number | null)[] {
+  const longest = others.reduce((most, n) => Math.max(most, n.end - n.start), 0);
+  let first = 0;
+  return chords.map(({ t, notes }) => {
+    while (first < others.length && others[first].start < t - longest - 0.2) first++;
+    const until = Math.max(t + 0.3, ...notes.map((n) => n.end));
+    const inner = Math.min(...notes.map((n) => keyCentre(n.midi) * s));
+    let nearest: number | null = null;
+    for (let i = first; i < others.length && others[i].start < until; i++) {
+      if (others[i].end < t - 0.1) continue;
+      const key = keyCentre(others[i].midi) * s;
+      // Beyond this hand's own keys there's no making room
+      if (key < inner && inner - key < 6 && (nearest === null || key > nearest)) nearest = key;
+    }
+    return nearest === null ? null : nearest * s;
+  });
+}
+
 // ── Fingers ───────────────────────────────────────────────────────────────────
 
 /** Every way to put `count` notes on fingers, in order from the thumb */
@@ -163,15 +197,115 @@ export function awkwardness(at: number[], fingers: FingerNumber[]): number {
 /** A note still sounding this long (seconds) after the next one starts is held */
 export const HELD = 0.3;
 
+// One finger after another, in semitones from the lower-numbered finger to the
+// higher, away from the thumb: the least and most a hand can do, does with ease,
+// and has when relaxed (Parncutt et al., "An ergonomic model of keyboard
+// fingering", 1997). Below zero: the thumb passes under, or a finger over it.
+type Span = [minEasy: number, minRelaxed: number, maxRelaxed: number, maxEasy: number];
+const SPANS: Record<string, Span> = {
+  "12": [-3, 1, 5, 8],
+  "13": [-2, 3, 7, 10],
+  "14": [-1, 5, 9, 12],
+  "15": [1, 7, 10, 13],
+  "23": [1, 1, 2, 3],
+  "24": [1, 3, 4, 5],
+  "25": [2, 5, 6, 8],
+  "34": [1, 1, 2, 2],
+  "35": [1, 3, 4, 5],
+  "45": [1, 1, 2, 3],
+};
+
+/** A note a finger plays; `at`: semitones away from the thumb's side */
+interface Pressed {
+  midi: number;
+  at: number;
+  finger: FingerNumber;
+  end: number;
+}
+
+const spanOfPair = (a: Pressed, b: Pressed) =>
+  a.finger < b.finger
+    ? { span: SPANS[`${a.finger}${b.finger}`], d: b.at - a.at }
+    : { span: SPANS[`${b.finger}${a.finger}`], d: a.at - b.at };
+
+/** Beyond this a hand has to jump, whatever the fingers */
+const JUMP = 13;
+
+/** How hard it is to play `b` right after `a`, one note each */
+function stepCost(a: Pressed, b: Pressed): number {
+  const distance = Math.abs(b.at - a.at);
+  if (distance === 0) return a.finger === b.finger ? 0 : 1;
+  if (a.finger === b.finger) return distance > JUMP ? 4 : 16;
+  const { span, d } = spanOfPair(a, b);
+  const [minEasy, minRelaxed, maxRelaxed, maxEasy] = span;
+  const thumb = a.finger === 1 || b.finger === 1;
+  let cost = 0;
+  if (d < 0 && thumb) {
+    // Passing: easy between neighbours, on keys of a kind or under a black one;
+    // an arpeggio's is wider, but still the way to go on in one direction
+    const [under, other] = a.finger === 1 ? [a, b] : [b, a];
+    const [low, high] = [isBlackKey(under.midi), isBlackKey(other.midi)];
+    cost += 3 + Math.max(0, -d - 2) * 1.5 + Math.max(0, -d - 5) * 2;
+    cost += low && !high ? 10 : low === high ? 4 : 0;
+    if (a.finger + b.finger === 6) cost += 8; // the little finger
+  } else {
+    // A hand closes up without effort; opening it is what tires
+    const perSemitone = thumb ? 1 : 2;
+    if (d < minRelaxed) cost += (minRelaxed - d) * perSemitone * 0.05;
+    if (d > maxRelaxed) cost += (d - maxRelaxed) * perSemitone * 1.6;
+    if (d < minEasy) cost += (minEasy - d) * 2;
+    if (d > maxEasy) cost += (d - maxEasy) * 2;
+    if (d < 0) cost += 6; // fingers climbing over each other
+  }
+  // 3 and 4 share a tendon, more so with the 4 up on a black key
+  const [low, high] = a.finger < b.finger ? [a, b] : [b, a];
+  if (low.finger === 3 && high.finger === 4) {
+    cost += 0.5;
+    if (isBlackKey(high.midi) && !isBlackKey(low.midi)) cost += 1;
+  }
+  return Math.min(cost, 14);
+}
+
+/** What three notes in a row add: the hand changing its place, between the first and the last */
+function placeCost(a: Pressed, b: Pressed, c: Pressed): number {
+  if (a.at === c.at) return a.finger === c.finger ? 0 : 1;
+  if (a.finger === c.finger) return Math.abs(c.at - a.at) > JUMP ? 1 : 2;
+  const { span, d } = spanOfPair(a, c);
+  const over = Math.max(0, span[0] - d, d - span[3]);
+  if (!over) return 0;
+  const between = (b.at - a.at) * (c.at - b.at) > 0;
+  return (b.finger === 1 && between ? 1.5 : 0.6) + Math.min(over, 6) * 0.25;
+}
+
+/** A lone note far from the rest is for the finger on its side: 5 for a deep bass */
+function leapCost(alone: Pressed[], rest: Pressed[]): number {
+  if (alone.length !== 1) return 0;
+  const [{ at, finger }] = alone;
+  if (at - rest[rest.length - 1].at >= 10) return (5 - finger) * 0.35;
+  if (rest[0].at - at >= 10) return (finger - 1) * 0.35;
+  return 0;
+}
+
 interface FingerState {
   cost: number;
   t: number;
   /** Where the hand sits */
   base: number;
-  fingers: FingerNumber[];
-  notes: HandNote[];
+  now: Pressed[];
+  /** The chord before, if the hand came straight from it */
+  last: Pressed[];
+  /** Still down from earlier chords */
+  held: Pressed[];
   before: FingerState | null;
 }
+
+/** Kept after each chord: more make no difference */
+const BEAM = 60;
+/**
+ * Between the costs above and those of a chord. The weights here were fitted to
+ * half of the textbook fingerings in Exercises, and checked on the other half.
+ */
+const STEP = 0.4;
 
 /**
  * Fingers for one hand's chords: the cheapest path over the whole song. The
@@ -185,81 +319,109 @@ export function assignFingers(
   others: (number | null)[] = []
 ): (FingerNumber | null)[][] {
   const dir = side === "right" ? 1 : -1;
+  const inOrder = (c: Chord) => (dir > 0 ? c.notes : [...c.notes].reverse()).slice(0, 5);
   let states: FingerState[] = [];
   chords.forEach((chord, ci) => {
     const { t } = chord;
-    const ahead = chords[ci + 1];
-    // A leap that opens the hand: better started from the little finger's side
-    const leap = ahead
-      ? (keyCentre(ahead.notes[0].midi) - keyCentre(chord.notes[0].midi)) * -dir
-      : 0;
+    const notes = inOrder(chord);
+    const keys = notes.map((n) => keyCentre(n.midi) * dir);
     // The thumb avoids black keys, unless nearly everything around is black
     const around = chords.slice(Math.max(0, ci - 4), ci + 5).flatMap((c) => c.notes);
     const black = around.filter((n) => isBlackKey(n.midi)).length / around.length;
     const shy = clamp((0.95 - black) * 1.6, 0.05, 1);
-    const notes = (dir > 0 ? chord.notes : [...chord.notes].reverse()).slice(0, 5);
-    const at = notes.map((n) => keyCentre(n.midi) * dir);
+    const other = others[ci];
 
-    states = fingerSets(notes.length).map((fingers) => {
-      let own = awkwardness(at, fingers);
+    const options = fingerSets(notes.length).map((fingers) => {
+      let own = awkwardness(keys, fingers);
       fingers.forEach((f, i) => {
         if (notes[i].finger && notes[i].finger !== f) own += OTHER_FINGER;
-        if (isBlackKey(notes[i].midi)) own += (f === 1 ? 1.6 : f === 5 ? 0.9 : 0) * shy;
-        if (f === 4) own += 0.25;
-        if (notes.length === 1 && leap > 5) own += (5 - f) * 0.9;
-        else if (notes.length === 1 && f === 5) own += 0.35;
+        if (isBlackKey(notes[i].midi)) own += (f === 1 ? 1 : f === 5 ? 0.4 : 0) * shy;
+        if (f === 4) own += 0.4;
+        if (f === 5 && notes.length === 1) own += 0.3;
       });
       // Close to the other hand, the thumb's side of this one has to be free
-      const other = others[ci];
       if (other !== null && other !== undefined) {
-        const room = at[0] - other * dir;
+        const room = keys[0] - other * dir;
         own += Math.max(0, fingers[0] - 1 - Math.max(0, room - 0.5)) * 1.6;
       }
       const base =
-        fingers.reduce<number>((sum, f, i) => sum + at[i] + (f === 1 ? 0.2 : 0) - f, 0) /
+        fingers.reduce<number>((sum, f, i) => sum + keys[i] + (f === 1 ? 0.2 : 0) - f, 0) /
         fingers.length;
-      let best: FingerState | null = null;
+      const now = fingers.map((finger, i) => ({
+        midi: notes[i].midi,
+        at: notes[i].midi * dir,
+        finger,
+        end: notes[i].end,
+      }));
+      return { own, base, now };
+    });
+
+    const next = new Map<string, FingerState>();
+    for (const { own, base, now } of options) {
       for (const s of states.length ? states : [null]) {
-        let cost = own;
+        let cost = own + (s?.cost ?? 0);
+        let last: Pressed[] = [];
+        const held: Pressed[] = [];
         if (s) {
           const gap = t - s.t;
           const moved = Math.abs(base - s.base);
-          cost += s.cost + (Math.min(moved, 6) * 0.55) / clamp(gap, 0.25, 1.5);
+          cost += leapCost(now, s.now) + leapCost(s.now, now);
+          const single = now.length === 1 && s.now.length === 1;
           // In white keys per second: a quick octave is a stretch, not a leap
           cost += clamp(Math.max(0, moved - 1) / gap - 14, 0, 60) * 0.12;
-          fingers.forEach((f, i) =>
-            s.fingers.forEach((pf, j) => {
-              const step = (notes[i].midi - s.notes[j].midi) * dir;
-              if (step === 0) {
-                if (pf !== f) cost += 0.8;
-                return;
+          // After a rest the hand is free to go anywhere
+          const rest = t - Math.max(...s.now.map((n) => n.end));
+          const ease = rest > 0.35 ? 0.3 : 1;
+          if (single) {
+            cost += stepCost(s.now[0], now[0]) * STEP * ease;
+            if (s.last.length === 1) cost += placeCost(s.last[0], s.now[0], now[0]) * STEP * ease;
+          } else {
+            cost += (Math.min(moved, 6) * 0.55) / clamp(gap, 0.25, 1.5);
+            for (const n of now)
+              for (const p of s.now) {
+                if (n.at === p.at) {
+                  // A chord played again keeps its fingers; its notes in another one needn't
+                  if (n.finger !== p.finger) cost += now.length === s.now.length ? 0.1 : 0.6;
+                } else if (n.finger === p.finger && gap < 0.8 && Math.abs(n.at - p.at) < 5)
+                  cost += now.length > 1 && s.now.length > 1 ? 0.1 : 1.2;
               }
-              if (pf === f && gap < 0.8) cost += 1.2;
-              // A note that goes on for a while keeps its finger, if the hand can stay
-              const apart = Math.abs(at[i] - keyCentre(s.notes[j].midi) * dir);
-              const stays = s.notes[j].end > t + HELD && apart < 6;
-              // ... and the others play on their own side of it
-              if (stays && step * (f - pf) <= 0) cost += 6;
-              // A finger crossing another: only the thumb does that easily
-              if (moved < 3 && step * (f - pf) < 0) cost += pf === 1 || f === 1 ? 1 : 4;
-            })
-          );
+          }
+          if (ease === 1) last = s.now;
+
+          // Keys still down keep their finger, if the hand can stay there
+          for (const h of [...s.held, ...s.now]) {
+            if (h.end <= t + HELD || now.some((n) => n.at === h.at)) continue;
+            let trouble = 0;
+            for (const n of now) {
+              if (n.finger === h.finger) trouble += 6;
+              else {
+                const { span, d } = spanOfPair(h, n);
+                if (d <= 0) trouble += 6;
+                else trouble += Math.max(0, d - span[3] - 1) * 1.5;
+              }
+            }
+            // Letting go costs no more than this: the pedal may hold it
+            if (trouble < 5) held.push(h);
+            cost += Math.min(trouble, 5);
+          }
         }
-        if (!best || cost < best.cost) best = { cost, t, base, fingers, notes, before: s };
+        const key = [now, last, held].map((l) => l.map((n) => n.finger).join("")).join("|");
+        const known = next.get(key);
+        if (known && known.cost <= cost) continue;
+        next.set(key, { cost, t, base, now, last, held, before: s });
       }
-      return best!;
-    });
+    }
+    states = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, BEAM);
   });
 
   const result: (FingerNumber | null)[][] = new Array(chords.length);
-  let state: FingerState | null = states.length
-    ? states.reduce((a, b) => (a.cost <= b.cost ? a : b))
-    : null;
+  let state: FingerState | null = states[0] ?? null;
   for (let i = chords.length - 1; i >= 0 && state; i--, state = state.before) {
-    const { notes, fingers } = state;
+    const notes = inOrder(chords[i]);
+    const { now } = state;
     result[i] = chords[i].notes.map((n) => {
       const j = notes.indexOf(n);
-      return j < 0 ? null : fingers[j];
+      return j < 0 ? null : now[j].finger;
     });
   }
   return result;

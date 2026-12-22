@@ -22,6 +22,8 @@ export interface NoteEvent {
   endSeconds: number;
   hand: Hand;
   finger: Finger | null;
+  /** The hand `finger` belongs to, where a generated one isn't for the hand above */
+  fingerHand?: "left" | "right";
   /** MIDI velocity 0-127 */
   velocity: number;
   channel: number;

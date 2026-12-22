@@ -634,7 +634,11 @@ export class FallingNotesRenderer {
     const parts: string[] = [];
     const labelText = this.pitchLabelFor(note.midi);
     if (labelText) parts.push(labelText);
-    if (this.opts.showFingering && note.finger) parts.push(String(note.finger));
+    if (this.opts.showFingering && note.finger) {
+      // The colour shows the written hand: say so when the other one plays it
+      const other = note.hand !== "unknown" && note.fingerHand;
+      parts.push(`${other ? note.fingerHand![0].toUpperCase() : ""}${note.finger}`);
+    }
     return parts.join(" ");
   }
 

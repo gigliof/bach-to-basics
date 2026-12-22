@@ -18,6 +18,3 @@ pdf2image>=1.17
 
 # Photo / screenshot import (orientation, transparency, upscaling)
 Pillow>=13.0
-
-# Fingering generation
-pianoplayer>=0.9

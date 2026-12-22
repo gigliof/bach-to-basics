@@ -1533,16 +1533,16 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               sublabel="1-5 hints on the piano keyboard"
               title="Show finger number hints on the piano keyboard"
             >
-              {doc?.musicXml && (
+              {!!doc?.notes.length && (
                 <button
                   onClick={() => void generateFingering()}
                   disabled={isGeneratingFingering}
                   title={
                     fingerEdits > 0
-                      ? "Generate finger numbers again with the Parncutt algorithm. This replaces your hand edits."
+                      ? "Generate finger numbers again. This replaces your hand edits."
                       : doc.fingeringVersion !== "none"
-                        ? "Refine finger numbers using the Parncutt algorithm. Existing fingerings are kept as anchors and the algorithm only fills in gaps - useful for editorial scores (e.g. Henle) where only hard passages are annotated."
-                        : "Generate finger number hints using the Parncutt algorithm"
+                        ? "Generate finger numbers again. Those printed in the score are kept, and the gaps between them filled in - useful for editorial scores (e.g. Henle) where only hard passages are annotated."
+                        : "Generate a finger number for every note"
                   }
                   style={{
                     fontSize: 11,

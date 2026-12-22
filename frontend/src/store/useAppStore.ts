@@ -220,7 +220,7 @@ export interface AppState {
   // ── Document ─────────────────────────────────────────────────────────────
   document: MusicDocument | null;
   isLoadingDocument: boolean;
-  /** True while /fingering/generate is in flight */
+  /** True while finger numbers are being worked out */
   isGeneratingFingering: boolean;
   /** True while /export/pdf is in flight (server-side LilyPond render) */
   isExportingPdf: boolean;
@@ -841,40 +841,19 @@ export const useAppStore = create<AppState>((set, get) => {
 
     generateFingering: async () => {
       const { document: doc } = get();
-      if (!doc?.musicXml) return;
+      if (!doc?.notes.length) return;
 
       set({ isGeneratingFingering: true, loadError: null });
       try {
-        const res = await fetch("/api/fingering/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ musicxml: doc.musicXml }),
-        });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
-        }
-        const { musicxml: annotatedXml } = (await res.json()) as { musicxml: string };
-
-        const updatedNotes = applyFingeringFromXml(doc.notes, annotatedXml);
-
-        // If nothing could be matched onto the playback notes, say so instead of
-        // silently "succeeding" with no finger numbers anywhere.
-        if (!updatedNotes.some((n) => n.finger !== null)) {
-          if (get().document?.id === doc.id) {
-            set({
-              loadError:
-                "Fingering was generated, but none of it could be matched to this piece's notes, so no finger numbers are shown.",
-            });
-          }
-          return;
-        }
+        // Only the score's own fingers stay; earlier generated ones and edits go
+        const bare = doc.notes.map((n) => ({ ...n, finger: null }));
+        const written = doc.musicXml ? applyFingeringFromXml(bare, doc.musicXml) : bare;
+        const updatedNotes = await fingerSongInWorker(written);
 
         // Guard: don't overwrite if the user loaded a different document while we waited
         const { document: currentDoc } = get();
         if (currentDoc?.id === doc.id) {
-          // Note: we deliberately do NOT replace `musicXml` with the annotated
-          // version - fingerings are a piano-keyboard-only overlay.
+          // Note: `musicXml` stays as it is - fingerings are a piano-keyboard-only overlay.
           const updatedDoc = {
             ...currentDoc,
             notes: updatedNotes,
@@ -1482,6 +1461,25 @@ function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Prom
   });
 }
 
+/** `notes` with a finger on each (hands/fingering.ts) */
+function fingerSongInWorker(notes: NoteEvent[]): Promise<NoteEvent[]> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("../workers/fingering.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    worker.onmessage = (e: MessageEvent<{ notes: NoteEvent[] }>) => {
+      worker.terminate();
+      resolve(e.data.notes);
+    };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      worker.terminate();
+      reject(new Error("Finger numbers couldn't be generated."));
+    };
+    worker.postMessage({ notes });
+  });
+}
+
 // ── Export helpers ────────────────────────────────────────────────────────────
 
 /** Make a string safe for use as a filename: strip path separators, control chars,
@@ -1631,8 +1629,7 @@ function xmlStepToMidi(step: string, octave: number, alter: number): number {
 }
 
 /**
- * Parse fingering annotations from an annotated MusicXML string (returned by
- * /fingering/generate) and splice them into the existing NoteEvent array.
+ * Parse the fingering written in a MusicXML score and splice it into the existing NoteEvent array.
  *
  * Strategy: piano scores from music21 typically have ONE <part> with two
  * <staff> elements (staff 1 = treble = right, staff 2 = bass = left). We

@@ -32,7 +32,6 @@ services:
       - REQUIRE_AUTH=${REQUIRE_AUTH:-}
       - RATE_LIMIT_PER_MIN=${RATE_LIMIT_PER_MIN:-60}
       - MUSIC21_TIMEOUT_S=${MUSIC21_TIMEOUT_S:-60}
-      - FINGERING_TIMEOUT_S=${FINGERING_TIMEOUT_S:-120}
     volumes:
       # Mount audiveris.jar from host (optional - PDF import is disabled if absent)
       - ./backend/bin:/app/bin:ro

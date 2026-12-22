@@ -289,7 +289,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
           midi: Math.max(MIDI_MIN, Math.min(MIDI_MAX, n.midi + transposeSemitones)),
           start: n.startSeconds,
           end: n.endSeconds,
-          hand: n.hand,
+          hand: n.fingerHand ?? n.hand,
           finger: n.finger,
         })),
     [hands, doc, activeHands, transposeSemitones]

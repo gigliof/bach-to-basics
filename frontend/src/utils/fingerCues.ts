@@ -39,7 +39,7 @@ export function computeFingerCues(
   const put = (n: NoteEvent) => {
     if (n.finger === null || n.finger === undefined || !shown(n)) return;
     const k = key(n);
-    if (!cues.has(k)) cues.set(k, { finger: Number(n.finger), hand: handOf(n) });
+    if (!cues.has(k)) cues.set(k, { finger: Number(n.finger), hand: n.fingerHand ?? handOf(n) });
   };
 
   // First note starting after t (binary search)

@@ -1,6 +1,6 @@
 /** Plans what both hands do over a whole song, ready to be drawn at any moment. */
 import { Vector3 } from "three";
-import { assignHands, type HandNote } from "./assign";
+import { assignHands, withoutDoubles, type HandNote } from "./assign";
 import { clamp, keyX } from "./geometry";
 import {
   FINGERS,
@@ -66,18 +66,6 @@ export function planMotions(input: HandNote[]): Record<Side, HandMotion | null> 
   }
   if (result.left && result.right) keepApart(result.left, result.right, endOf(notes));
   return result;
-}
-
-/** A key both hands play at once only needs one finger: the longer note's */
-function withoutDoubles(notes: HandNote[]): HandNote[] {
-  const kept: HandNote[] = [];
-  for (const n of notes) {
-    let i = kept.length - 1;
-    while (i >= 0 && n.start - kept[i].start <= 0.04 && kept[i].midi !== n.midi) i--;
-    if (i < 0 || n.start - kept[i].start > 0.04) kept.push(n);
-    else if (n.end > kept[i].end) kept[i] = { ...kept[i], end: n.end };
-  }
-  return kept;
 }
 
 const endOf = (notes: HandNote[]) => notes.reduce((end, n) => Math.max(end, n.end), 0);
