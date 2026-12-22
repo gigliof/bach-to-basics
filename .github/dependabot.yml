@@ -26,8 +26,10 @@ updates:
           - "@types/react"
           - "@types/react-dom"
     ignore:
-      # typescript-eslint doesn't support TypeScript 7 yet, so lint fails on it.
-      # Remove this once it does (typescript-eslint/typescript-eslint#10940).
+      # The app is checked and built with TypeScript 7 (frontend/package.json).
+      # The one in the root package.json is for typescript-eslint, which doesn't
+      # support 7 yet: a new major there would break lint. Remove this, and that
+      # one, once it does (typescript-eslint/typescript-eslint#10940).
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
