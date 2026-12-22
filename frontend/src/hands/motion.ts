@@ -37,6 +37,12 @@ export const WRIST_KEYS = ["x", "z", "y", "yaw", "roll", "pitch"] as const;
 const LIMITS: Partial<Wrist> = { yaw: 0.5, roll: 0.32, pitch: 0.42 };
 const STEP: Wrist = { x: 0.01, z: 0.01, y: 0.008, yaw: 0.08, roll: 0.06, pitch: 0.06 };
 
+function between(a: Wrist, b: Wrist, u: number): Wrist {
+  const w = { ...a };
+  for (const k of WRIST_KEYS) w[k] += (b[k] - a[k]) * u;
+  return w;
+}
+
 const euler = new Euler();
 export function wristMatrix(w: Wrist, out = new Matrix4()): Matrix4 {
   euler.set(w.pitch, w.yaw, w.roll, "YXZ");
@@ -49,6 +55,8 @@ export interface PlayedNote extends HandNote {
   target: Vector3;
   down: number;
   up: number;
+  /** When the thumb passes under the hand (or a finger over the thumb) for this note: the start */
+  pass?: number;
 }
 
 /** A place where the hand rests to play */
@@ -58,6 +66,16 @@ interface Stop {
   notes: PlayedNote[];
   /** The next one is so close that the hand glides there without leaving the keys */
   near: boolean;
+  /** Near a passing of the thumb: the notes are tied together, also in a wide arpeggio */
+  inRun: boolean;
+  /** The key before is held until this one is down */
+  tied?: boolean;
+  /** ... and reached by passing the thumb */
+  passed?: boolean;
+  /** After passing the thumb, where the hand opens again over the keys that follow */
+  opened?: Wrist;
+  /** Points on the way to the next one where the finger that stays down still reaches its key */
+  via?: Wrist[];
   /** When it gets here, and when it sets off for the next one */
   arrive: number;
   leave: number;
@@ -65,8 +83,21 @@ interface Stop {
   distance: number;
 }
 
+const newStop = (t: number, wrist: Wrist, notes: PlayedNote[], inRun: boolean): Stop => ({
+  t,
+  wrist,
+  notes,
+  inRun,
+  near: false,
+  arrive: t,
+  leave: Infinity,
+  distance: 0,
+});
+
 /** Where along a white key each finger lands: the thumb and little finger nearer the edge */
 const WHITE_Z: PerFinger<number> = { 1: -0.02, 2: -0.038, 3: -0.044, 4: -0.04, 5: -0.028 };
+/** ... and the thumb on a black key when the others pass over it */
+const THUMB_BLACK_Z = -0.056;
 /** How far the fingertip follows the key, at the point where it lands */
 const PRESS = DIP * 0.62;
 /** A fingertip this far from its key looks like it isn't playing it */
@@ -78,6 +109,11 @@ const ROLL = 0.13;
 const HURRY = 1.2;
 /** The most a key may go down before or after its sound to help a leap (seconds) */
 const BORROW = 0.04;
+
+/** Steps on the way of a hand that keeps a key down while it moves */
+const WAY = 8;
+/** Up to here the hand glides from one place to the next (metres) */
+const NEAR = 0.045;
 
 /** `amongBlack`: with black keys around, the hand plays further in */
 function landing(midi: number, f: FingerNumber, amongBlack: boolean): Vector3 {
@@ -125,7 +161,8 @@ function placeWrist(
   aims: Aim[],
   centre: number,
   /** A key the other hand is on: the free fingers stay on this side of it */
-  wall: number | null = null
+  wall: number | null = null,
+  start: Partial<Wrist> = {}
 ): { wrist: Wrist; miss: number } {
   const s = hand.side === "right" ? 1 : -1;
   const total = aims.reduce((sum, a) => sum + a.weight, 0);
@@ -164,7 +201,7 @@ function placeWrist(
     }
     return c;
   };
-  const wrist: Wrist = { x: x0, z: 0.092, y: 0.044, yaw: yaw0, roll: 0, pitch: 0.14 };
+  const wrist: Wrist = { x: x0, z: 0.092, y: 0.044, yaw: yaw0, roll: 0, pitch: 0.14, ...start };
   descend(wrist, strain, 60, 0.02);
 
   // Then check with the real joints, key down, and correct what's still off
@@ -179,6 +216,28 @@ function placeWrist(
     off(w).reduce((sum, miss) => sum + Math.max(0, miss - 0.001) ** 2, 0) * 1e6;
   if (penalty(wrist) > 2) descend(wrist, (w) => penalty(w) * 3 + strain(w) * 0.15, 40, 0.05);
   return { wrist, miss: Math.max(...off(wrist)) };
+}
+
+/** `wrist`, moved as little as it takes for these notes' fingers to stay on their keys */
+function holding(hand: Hand, wrist: Wrist, notes: PlayedNote[]): Wrist {
+  const w = { ...wrist };
+  const m = new Matrix4();
+  const goals = notes.map((n) => ({
+    finger: n.finger,
+    at: n.target.clone().setY(n.target.y - PRESS),
+  }));
+  const cost = () => {
+    const inverse = wristMatrix(w, m).invert();
+    const off = goals.reduce(
+      (sum, g) => sum + Math.max(0, hand.miss(inverse, g.finger, g.at) - 0.0005) ** 2,
+      0
+    );
+    return (
+      off * 1e6 + WRIST_KEYS.reduce((sum, k) => sum + ((w[k] - wrist[k]) / STEP[k]) ** 2, 0) * 0.02
+    );
+  };
+  descend(w, cost, 40, 0.05);
+  return w;
 }
 
 /** How far down a note's key is at `t` (0 to 1) */
@@ -223,6 +282,20 @@ function nearestOthers(chords: Chord[], others: HandNote[], s: number): (number 
   });
 }
 
+/** Two single notes, the first held until the second, more or less, by another finger */
+function tied(a: PlayedNote[], b: PlayedNote[]): boolean {
+  if (a.length !== 1 || b.length !== 1) return false;
+  const [n, m] = [a[0], b[0]];
+  return n.finger !== m.finger && n.end >= m.start - Math.max(0.06, (m.start - n.start) * 0.3);
+}
+
+/** Whether one goes to the other by passing the thumb under, or a finger over the thumb */
+function passes(a: PlayedNote[], b: PlayedNote[], s: number): boolean {
+  if (!tied(a, b)) return false;
+  const [n, m] = [a[0], b[0]];
+  return (n.finger === 1 || m.finger === 1) && (m.midi - n.midi) * s * (m.finger - n.finger) < 0;
+}
+
 /** `centre`: the middle of the music, in metres. `notes` sorted by start, not empty. */
 export function planMotion(
   hand: Hand,
@@ -249,6 +322,17 @@ export function planMotion(
     });
   });
 
+  /** Chords near a passing of the thumb: there the hand keeps its position between passes */
+  const inRun = played.map(() => false);
+  played.forEach((now, i) => {
+    if (i > 0 && passes(played[i - 1], now, s)) inRun.fill(true, Math.max(0, i - 4), i + 4);
+  });
+  // On a black key, the thumb stays near its end, so the others fit behind it
+  played.forEach((now, i) => {
+    if (inRun[i] && now.length === 1 && now[0].finger === 1 && isBlackKey(now[0].midi))
+      now[0].target.z = THUMB_BLACK_Z;
+  });
+
   /** Where the hand would sit for a note, in white keys */
   const seat = (n: PlayedNote) => keyCentre(n.midi) * s - n.finger;
   const aimsFor = (i: number, now: PlayedNote[]): Aim[] => {
@@ -266,9 +350,10 @@ export function planMotion(
           aims.push({ finger: n.finger, at: n.target, weight: 0.9 });
     // Free fingers get ready for the keys that come soon or were just played
     const around: PlayedNote[][] = [];
-    for (let j = i - 1; j >= 0 && chords[i].t - chords[j].t < 0.45; j--) around.push(played[j]);
-    for (let j = i + 1; j < chords.length && chords[j].t - chords[i].t < 0.45; j++)
-      around.push(played[j]);
+    const soon = (j: number) =>
+      Math.abs(chords[j].t - chords[i].t) < (inRun[i] && Math.abs(j - i) <= 3 ? 2.5 : 0.45);
+    for (let j = i - 1; j >= 0 && soon(j); j--) around.push(played[j]);
+    for (let j = i + 1; j < chords.length && soon(j); j++) around.push(played[j]);
     const away = (p: PlayedNote[]) => Math.abs(p[0].start - chords[i].t);
     for (const n of around.sort((a, b) => away(a) - away(b)).flat())
       if (!aims.some((a) => a.finger === n.finger) && Math.abs(seat(n) - here) < 1.6)
@@ -277,9 +362,9 @@ export function planMotion(
   };
 
   const stops: Stop[] = [];
-  const addStop = (t: number, wrist: Wrist, now: PlayedNote[]) => {
+  const addStop = (t: number, wrist: Wrist, now: PlayedNote[], run = false) => {
     for (const n of now) n.down = t;
-    stops.push({ t, wrist, notes: now, near: false, arrive: t, leave: Infinity, distance: 0 });
+    stops.push(newStop(t, wrist, now, run));
   };
   chords.forEach((c, i) => {
     let now = played[i];
@@ -308,7 +393,7 @@ export function planMotion(
       played[i] = now;
     }
     if (best.miss <= MISSED || now.length < 2) {
-      addStop(c.t, best.wrist, now);
+      addStop(c.t, best.wrist, now, inRun[i]);
       return;
     }
     // Wider than the hand: rolled from the bottom note up, as pianists do. The
@@ -322,6 +407,47 @@ export function planMotion(
     addStop(c.t - spread * 0.4, placeWrist(hand, aimsFor(i, low), centre, wallOf(i)).wrist, low);
     addStop(c.t + spread * 0.6, placeWrist(hand, aimsFor(i, pivot), centre, wallOf(i)).wrist, top);
   });
+
+  // ── Passing the thumb: the hand turns over the key it holds ───────────────
+  // The same for a wide step of an arpeggio, where it opens to hold both keys
+  const stretch = (a: PlayedNote[], b: PlayedNote[], to: Wrist) => {
+    if (!tied(a, b)) return false;
+    const [{ finger, target }] = a;
+    const down = target.clone().setY(target.y - PRESS);
+    return hand.miss(wristMatrix(to).invert(), finger, down) > MISSED;
+  };
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const [a, b] = [stops[i], stops[i + 1]];
+    const crossing = passes(a.notes, b.notes, s);
+    if (!crossing && !(a.inRun && b.inRun && stretch(a.notes, b.notes, b.wrist))) continue;
+    const held = stops.slice(Math.max(0, i - 4), i).flatMap((o) => o.notes);
+    if (held.some((n) => n.end > b.t + HELD)) continue;
+    const both = [...a.notes, ...b.notes];
+    const aims = both.map((n) => ({ finger: n.finger, at: n.target, weight: 1 }));
+    let pivot = placeWrist(hand, aims, centre);
+    for (const yaw of [0.35, -0.35, 0.15, -0.15]) {
+      if (pivot.miss <= MISSED) break;
+      const x = (a.wrist.x + b.wrist.x) / 2;
+      const tried = placeWrist(hand, aims, centre, null, { x, yaw, z: 0.075 });
+      if (tried.miss < pivot.miss) pivot = tried;
+    }
+    if (pivot.miss > MISSED) continue;
+    const open = b.wrist;
+    b.wrist = pivot.wrist;
+    b.tied = true;
+    b.passed = crossing;
+    const next = stops[i + 2];
+    // Straight on when the next note is another one like this
+    if (
+      next &&
+      (passes(b.notes, next.notes, s) || (next.inRun && stretch(b.notes, next.notes, next.wrist)))
+    )
+      continue;
+    b.opened = open;
+    const t = b.t + Math.min(0.35, (next ? next.t - b.t : Infinity) * 0.6);
+    stops.splice(i + 2, 0, newStop(t, open, [], b.inRun));
+    i++;
+  }
 
   // ── A leap with hardly any time gets a little from both ends ──────────────
   stops.forEach((a, i) => {
@@ -345,7 +471,19 @@ export function planMotion(
     if (!b) return;
     const gap = b.t - a.t;
     a.distance = Math.hypot(b.wrist.x - a.wrist.x, b.wrist.z - a.wrist.z);
-    a.near = a.distance < 0.045;
+    if (b.tied || a.opened) {
+      a.near = true;
+      a.leave = b.tied
+        ? Math.max(a.arrive + 0.01, b.t - Math.min(gap * 0.75, 0.4))
+        : a.t + Math.min(0.03, gap * 0.15);
+      b.arrive = Math.max(b.t - (b.tied ? 0.01 : 0), a.leave + 0.01);
+      let last = a.wrist;
+      a.via = [];
+      for (let left = WAY; left > 1; left--)
+        a.via.push((last = holding(hand, between(last, b.wrist, 1 / left), a.notes)));
+      return;
+    }
+    a.near = a.distance < (a.inRun ? 0.1 : NEAR);
     // A long leap sets off sooner, so it doesn't look rushed
     const travel = a.near
       ? Math.min(gap * 0.52, 0.22 + a.distance * 0.8)
@@ -366,6 +504,7 @@ export function planMotion(
       let up = n.end;
       for (let j = i + 1; j < stops.length && stops[j].t < n.end + 0.3; j++) {
         const b = stops[j];
+        if (!b.notes.length) continue;
         // The key is played again, or the finger is needed elsewhere
         if (b.notes.some((o) => o.midi === n.midi || o.finger === n.finger))
           up = Math.min(up, b.t - Math.min(0.16, (b.t - n.down) * 0.4));
@@ -373,12 +512,20 @@ export function planMotion(
           up = Math.min(up, stops[j - 1].leave + 0.02);
           break;
         }
-        if (Math.abs(b.wrist.x - a.wrist.x) > 0.05) {
+        if (Math.abs(b.wrist.x - (a.opened ?? a.wrist).x) > 0.05) {
           up = Math.min(up, b.t);
           break;
         }
       }
       n.up = Math.max(n.down + 0.08, up);
+    }
+  });
+  stops.forEach((b, i) => {
+    if (!b.passed) return;
+    for (const n of b.notes) {
+      const before = stops.slice(Math.max(0, i - 8), i).flatMap((o) => o.notes);
+      const free = Math.max(-9, ...before.filter((o) => o.finger === n.finger).map((o) => o.up));
+      n.pass = Math.min(b.t - 0.1, Math.max(b.t - 0.42, free + 0.03));
     }
   });
 
@@ -404,7 +551,9 @@ export function planMotion(
         // Leaps use an even curve: the gentler start of smooth() needs a higher top speed
         const x = clamp((t - a.leave) / (b.arrive - a.leave), 0, 1);
         const u = a.near ? smooth(x) : x * x * (3 - 2 * x);
-        for (const key of WRIST_KEYS) w[key] = a.wrist[key] + (b.wrist[key] - a.wrist[key]) * u;
+        const way = [a.wrist, ...(a.via ?? []), b.wrist];
+        const at = Math.min(way.length - 2, Math.floor(u * (way.length - 1)));
+        Object.assign(w, between(way[at], way[at + 1], u * (way.length - 1) - at));
         w.y += Math.min(0.03, a.distance * 0.16) * Math.sin(Math.PI * u) * (a.near ? 0.3 : 1);
       }
       if (b.t <= t || !a) {
@@ -468,12 +617,20 @@ export function planMotion(
       if (t - own[i].up <= 0.4) now.push({ n: own[i], down: keyTravel(own[i], t) });
     const press = Math.max(0, ...now.map((o) => o.down));
     let sum = 0;
+    let lift = 0;
     const tip = new Vector3();
     for (const { n, down } of now) {
-      const wanted = smooth((t - n.down + 0.3) / 0.22) * (1 - smooth((t - n.up) / 0.15));
+      const passing = n.pass !== undefined && t < n.down + 0.06;
+      const coming = passing
+        ? smooth((t - n.pass!) / (n.down - 0.04 - n.pass!))
+        : smooth((t - n.down + 0.3) / 0.22);
+      const wanted = coming * (1 - smooth((t - n.up) / 0.15));
       const far = Math.hypot(n.target.x - free.x, n.target.z - free.z);
       // While it presses one key, the finger doesn't head for another
-      const ready = wanted * (1 - smooth((far - 0.022) / 0.03)) * (1 - (press - down));
+      const within = passing ? 1 : 1 - smooth((far - 0.022) / 0.03);
+      const ready = wanted * within * (1 - (press - down));
+      // A finger that passes over the thumb clears it
+      if (passing && f !== 1) lift = 0.014 * Math.sin(Math.PI * coming);
       const pull = Math.max(ready, down);
       sum += pull;
       tip.x += n.target.x * pull;
@@ -481,6 +638,7 @@ export function planMotion(
       tip.z += n.target.z * pull;
     }
     tip.multiplyScalar(1 / Math.max(1, sum)).addScaledVector(free, 1 - Math.min(1, sum));
+    tip.y += lift;
     return { tip, press };
   };
 
@@ -526,10 +684,13 @@ export function planMotion(
   };
 
   // A finger the hand is already leaving behind lets go before it would slide off
+  const kept = new Set(stops.flatMap((o) => (o.via ? o.notes : [])));
   for (const n of all) {
+    // The hand moves on purpose over a key it keeps: a little more is fine there
+    const most = kept.has(n) ? 0.0045 : 0.003;
     for (let t = n.down + 0.1; t < n.up; t += 0.025) {
       const inverse = wristMatrix(wristAt(t)).invert();
-      if (hand.miss(inverse, n.finger, n.target.clone().setY(n.target.y - PRESS)) > 0.003) {
+      if (hand.miss(inverse, n.finger, n.target.clone().setY(n.target.y - PRESS)) > most) {
         n.up = Math.max(n.down + 0.1, t - 0.05);
         break;
       }

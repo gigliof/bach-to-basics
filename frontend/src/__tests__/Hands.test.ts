@@ -142,6 +142,29 @@ describe("the motion", () => {
     expect(worstMiss(octaves)).toBeLessThan(4);
   });
 
+  it("holds the key while the thumb passes, up and down, in scales and arpeggios", () => {
+    const run = (pitches: number[], fingers: number[], hand: "left" | "right") => {
+      const up = pitches.map((midi, i) => ({ midi, finger: fingers[i] as FingerNumber }));
+      return [...up, ...up.slice(0, -1).reverse()].map(({ midi, finger }, i) =>
+        note(midi, i * 0.5, i * 0.5 + 0.5, hand, finger)
+      );
+    };
+    const pieces = [
+      run([60, 62, 64, 65, 67, 69, 71, 72], [1, 2, 3, 1, 2, 3, 4, 5], "right"),
+      run([48, 50, 52, 53, 55, 57, 59, 60], [5, 4, 3, 2, 1, 3, 2, 1], "left"),
+      run([60, 64, 67, 72, 76, 79, 84], [1, 2, 3, 1, 2, 3, 5], "right"),
+      // The thumb on black keys
+      run([63, 66, 70, 75, 78, 82, 87], [1, 2, 3, 1, 2, 3, 5], "right"),
+    ];
+    for (const notes of pieces) {
+      const motions = planMotions(notes);
+      const { notes: played } = (motions.right ?? motions.left)!;
+      expect(played).toHaveLength(notes.length);
+      for (const n of played) expect(n.up).toBeCloseTo(n.end);
+      expect(worstMiss(notes)).toBeLessThan(4);
+    }
+  });
+
   it("rolls a chord wider than the hand, from the bottom", () => {
     const tenth = [58, 65, 74].map((m) => note(m, 1, 1.6, "left"));
     const { left } = planMotions(tenth);
