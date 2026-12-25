@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import bus from "../engine/EventBus";
 import { useAppStore } from "../store/useAppStore";
+import { useRoutine } from "../store/routine";
 import {
   IDLE_AFTER_NOTE_MS,
   addPractice,
@@ -64,6 +65,7 @@ export function usePracticeTracker() {
         const last = pending[pending.length - 1];
         if (last && last.day === day && last.songId === songId) last.seconds += TICK_MS / 1000;
         else pending.push({ day, songId, seconds: TICK_MS / 1000 });
+        useRoutine.getState().count(songId, TICK_MS / 1000);
       }
       if (++ticks % SAVE_EVERY_TICKS === 0) flushPracticeLog();
     }, TICK_MS);

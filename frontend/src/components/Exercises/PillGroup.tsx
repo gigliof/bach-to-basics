@@ -31,7 +31,7 @@ export function PillGroup<T extends string | number>({
             aria-pressed={active}
             className="font-semibold touch-hit hit-seg"
             style={{
-              padding: "4px 12px",
+              padding: "4px clamp(7px, 2vw, 12px)", // five fit on a phone
               fontSize: 12,
               borderRadius: 999,
               border: "none",

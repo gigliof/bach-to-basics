@@ -1,5 +1,5 @@
 /**
- * Exercises, by level, made by the app: scales, arpeggios and chords
+ * Exercises, by level, made by the app: today's routine (Today.tsx), scales, arpeggios and chords
  * (utils/exercises.ts), pieces to play at sight (utils/sightReading.ts) and
  * note reading cards (NoteReading.tsx). Opening an exercise or a piece takes
  * it to Practice like any song, so Wait mode, Test Mode and the hands work
@@ -23,6 +23,8 @@ import {
   type MinorForm,
   type Octaves,
 } from "../../utils/exercises";
+import { DEFAULT_LENGTH, useRoutine } from "../../store/routine";
+import type { RoutineLength } from "../../utils/routine";
 import type { ClefChoice } from "../../utils/noteReading";
 import {
   practiceId,
@@ -35,8 +37,9 @@ import { Pill } from "../Library/LibraryView";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { NoteReading } from "./NoteReading";
 import { PillGroup } from "./PillGroup";
+import { Today } from "./Today";
 
-type Kind = "scales" | "chords" | "sight" | "notes";
+type Kind = "today" | "scales" | "chords" | "sight" | "notes";
 
 interface Choices {
   kind: Kind;
@@ -50,7 +53,7 @@ interface Choices {
 
 const STORAGE_KEY = "b2b-exercises";
 const DEFAULT_CHOICES: Choices = {
-  kind: "scales",
+  kind: "today",
   level: 0,
   octaves: 1,
   hands: "right",
@@ -59,6 +62,7 @@ const DEFAULT_CHOICES: Choices = {
 };
 
 const KINDS: { value: Kind; label: string }[] = [
+  { value: "today", label: "Today" },
   { value: "scales", label: "Scales" },
   { value: "chords", label: "Chords" },
   { value: "sight", label: "Sight-reading" },
@@ -86,6 +90,11 @@ const CLEFS: { value: ClefChoice; label: string }[] = [
   { value: "bass", label: "Bass clef" },
   { value: "both", label: "Both clefs" },
 ];
+const LENGTHS: { value: RoutineLength; label: string }[] = [
+  { value: 10, label: "10 minutes" },
+  { value: 20, label: "20 minutes" },
+  { value: 30, label: "30 minutes" },
+];
 /** Sight-reading pieces shown at a time */
 const PIECES = 12;
 
@@ -111,6 +120,7 @@ function loadChoices(): Choices {
 export function ExercisesView() {
   const { library, setAppMode, openExercise, document: openDoc } = useAppStore();
   const [choices, setChoices] = useState(loadChoices);
+  const { routine, prepare } = useRoutine();
   const choose = (patch: Partial<Choices>) => {
     const next = { ...choices, ...patch };
     setChoices(next);
@@ -137,6 +147,7 @@ export function ExercisesView() {
   const contrary = kind === "scales" && choices.hands === "contrary";
   const handOptions = kind === "scales" ? HANDS : HANDS.slice(0, 3);
   const hands = choices.hands === "contrary" && !contrary ? "both" : choices.hands;
+  const oneOrBoth = hands === "contrary" ? "both" : hands;
   const octaveOptions = contrary || kind === "chords" ? OCTAVES.slice(0, 2) : OCTAVES;
   const octaves = octaveOptions.length < 3 && choices.octaves === 3 ? 2 : choices.octaves;
   const minorForms = contrary ? MINOR_FORMS.filter((f) => f.value !== "melodic") : MINOR_FORMS;
@@ -167,7 +178,7 @@ export function ExercisesView() {
           kind: "sight",
           level,
           piece: n,
-          hands: hands === "contrary" ? "both" : hands,
+          hands: oneOrBoth,
         }) satisfies SightSpec;
       // As far as you've got, and as many more as asked for
       let opened = 0;
@@ -240,6 +251,15 @@ export function ExercisesView() {
                 onChange={(h) => choose({ hands: h })}
               />
             )}
+            {kind === "today" && (
+              <ChoiceMenu
+                label="Length"
+                align="right"
+                options={LENGTHS}
+                value={routine?.length ?? DEFAULT_LENGTH}
+                onChange={(length) => prepare({ level, hands: oneOrBoth, length })}
+              />
+            )}
             {(kind === "scales" || kind === "chords") && (
               <ChoiceMenu
                 label="Octaves"
@@ -251,6 +271,8 @@ export function ExercisesView() {
             )}
           </div>
         </div>
+
+        {kind === "today" && <Today level={level} hands={oneOrBoth} />}
 
         {/* A new round for each grade and clef */}
         {kind === "notes" && <NoteReading key={`${level}:${clefs}`} level={level} clefs={clefs} />}

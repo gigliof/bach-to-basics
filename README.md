@@ -56,6 +56,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
 - **Exercises**, made by the app, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score:
+  - **Today**: a daily session of 10, 20 or 30 minutes, planned from what you've been playing: a warm-up from your grade, a piece to read at sight, the song you're working on and one you haven't played for a while. Swap any step, stop halfway and carry on later the same day.
   - **Scales**: major, the three minors, chromatic and arpeggios in every key, with the usual fingering, up to three octaves; right hand, left hand, both, or contrary motion.
   - **Chords**: major and minor chords through their inversions, solid and broken, and dominant sevenths from Grade 3.
   - **Sight-reading**: short pieces written for each grade, as many as you like, for one hand or both; no fingering is given.

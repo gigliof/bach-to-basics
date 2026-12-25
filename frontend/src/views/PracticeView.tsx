@@ -30,6 +30,7 @@ import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
 import { ExercisesView } from "../components/Exercises/ExercisesView";
+import { RoutineBar } from "../components/Exercises/RoutineBar";
 import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
 import { scoreFromText } from "../utils/pasteScore";
@@ -70,7 +71,7 @@ const APP_MODES = [
   {
     mode: "exercises",
     label: "Exercises",
-    title: "Scales, chords and reading, by level",
+    title: "Today's routine, and scales, chords and reading by level",
     Icon: () => <ExercisesIcon />,
   },
   {
@@ -521,6 +522,9 @@ export function PracticeView() {
           </button>
         </div>
       </header>
+
+      {/* The step of today's routine being practised, if any */}
+      {!focus && <RoutineBar />}
 
       {/* ── Main content - layout-aware ──────────────────────────────────────
           Single vertical column. The piano keyboard is a SINGLETON pinned at the
