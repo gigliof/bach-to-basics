@@ -1,199 +1,29 @@
-import * as alphaTab from "@coderline/alphatab";
 import { Midi } from "@tonejs/midi";
-import type { MusicDocument, NoteEvent } from "@bach-to-basics/shared";
-import { midiToPitch } from "@bach-to-basics/shared";
 import { describe, expect, it } from "vitest";
 import {
-  fixNote,
+  fixScore,
   longest,
   notesOnSheet,
   pitchLabel,
   withScore,
-  writtenValue,
-  type NoteFix,
   type SheetPlace,
 } from "../utils/scoreFix";
 import { midiAsFixed } from "../utils/fixedMidi";
 import { playOrder, readScore } from "../utils/scoreXml";
-import DEMO from "../../public/demo.musicxml?raw";
-
-const PPQ = 480;
-const Q = 960;
-
-/** The score as alphaTab reads it: a second opinion on every fix */
-function load(xml: string) {
-  return alphaTab.importer.ScoreLoader.loadScoreFromBytes(new TextEncoder().encode(xml));
-}
-
-/** What alphaTab plays, repeats included, as the app's notes */
-function perform(xml: string): NoteEvent[] {
-  const file = new alphaTab.midi.MidiFile();
-  file.division = Q;
-  const settings = new alphaTab.Settings();
-  const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(file);
-  new alphaTab.midi.MidiFileGenerator(load(xml), settings, handler).generate();
-  const open = new Map<string, number[]>();
-  const notes: NoteEvent[] = [];
-  const events = file.events
-    .filter((e) => e instanceof alphaTab.midi.NoteEvent)
-    .map((e) => e as alphaTab.midi.NoteEvent);
-  for (const e of [...events].sort(
-    (a, b) =>
-      a.tick - b.tick ||
-      Number(a instanceof alphaTab.midi.NoteOnEvent) -
-        Number(b instanceof alphaTab.midi.NoteOnEvent)
-  )) {
-    const key = `${e.track}:${e.noteKey}`;
-    if (e instanceof alphaTab.midi.NoteOnEvent) {
-      open.set(key, [...(open.get(key) ?? []), e.tick]);
-      continue;
-    }
-    const start = open.get(key)?.shift();
-    if (start === undefined) continue;
-    const startTick = (start * PPQ) / Q;
-    const durationTick = ((e.tick - start) * PPQ) / Q;
-    notes.push({
-      id: "",
-      midi: e.noteKey,
-      pitch: midiToPitch(e.noteKey),
-      startTick,
-      durationTick,
-      startSeconds: startTick / (2 * PPQ),
-      endSeconds: (startTick + durationTick) / (2 * PPQ),
-      hand: "unknown",
-      finger: null,
-      velocity: 80,
-      channel: 0,
-    });
-  }
-  return notes
-    .sort((a, b) => a.startTick - b.startTick || a.midi - b.midi)
-    .map((n, i) => ({ ...n, id: `n${i}` }));
-}
-
-const open = (xml: string): MusicDocument => {
-  const notes = perform(xml);
-  return {
-    id: "song",
-    title: "Song",
-    sourceType: "musicxml",
-    musicXml: xml,
-    midiBuffer: null,
-    notes,
-    tempoMap: [{ tick: 0, bpm: 120 }],
-    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
-    totalDuration: Math.max(...notes.map((n) => n.endSeconds)),
-    ppq: PPQ,
-    keySignature: null,
-    youtubeId: null,
-    youtubeSyncOffset: 0,
-    fingeringVersion: "none",
-  };
-};
-
-/** Every start and every end (where the same key overlaps, whose end is whose can't be told) */
-const heard = (notes: NoteEvent[]) =>
-  notes
-    .flatMap((n) => [
-      `${n.midi} on ${Math.round(n.startTick)}`,
-      `${n.midi} off ${Math.round(n.startTick + n.durationTick)}`,
-    ])
-    .sort();
-
-// ── A score with a bit of everything ─────────────────────────────────────────
-
-const note = (
-  pitch: string,
-  dur: number,
-  { voice = 1, staff = 1, chord = false, extra = "", notations = "" } = {}
-) => {
-  const m = /^([A-G])([#b]?)(\d)$/.exec(pitch);
-  const types: Record<number, string> = {
-    1: "16th",
-    2: "eighth",
-    3: "eighth",
-    4: "quarter",
-    6: "quarter",
-    8: "half",
-    12: "half",
-    16: "whole",
-  };
-  const body = m
-    ? `<pitch><step>${m[1]}</step>${m[2] ? `<alter>${m[2] === "#" ? 1 : -1}</alter>` : ""}<octave>${m[3]}</octave></pitch>`
-    : "<rest/>";
-  const dot = [3, 6, 12].includes(dur) ? "<dot/>" : "";
-  const ties = [...notations.matchAll(/<tied type="(\w+)"/g)]
-    .map((t) => `<tie type="${t[1]}"/>`)
-    .join("");
-  return `<note>${chord ? "<chord/>" : ""}${body}<duration>${dur}</duration>${ties}<voice>${voice}</voice><type>${types[dur]}</type>${dot}<staff>${staff}</staff>${extra}${notations && `<notations>${notations}</notations>`}</note>`;
-};
-const back = (d: number) => `<backup><duration>${d}</duration></backup>`;
-const left = { voice: 5, staff: 2 };
-const bars = [
-  // 0: a melody over a second voice, eighths beamed, a chord
-  `<attributes><divisions>4</divisions><key><fifths>1</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>` +
-    `<barline location="left"><repeat direction="forward"/></barline>` +
-    note("D5", 4, { notations: `<slur type="start" number="1"/>` }) +
-    note("G5", 2, { extra: `<beam number="1">begin</beam>` }) +
-    note("F#5", 2, { extra: `<beam number="1">end</beam>` }) +
-    note("E5", 4, { notations: `<slur type="stop" number="1"/>` }) +
-    note("C5", 4) +
-    note("E5", 4, { chord: true }) +
-    back(16) +
-    note("B4", 8, { voice: 2 }) +
-    note("G4", 8, { voice: 2 }) +
-    back(16) +
-    note("G3", 8, left) +
-    note("B3", 8, { ...left, chord: true }) +
-    note("rest", 4, left) +
-    note("D3", 4, left),
-  // 1: the first ending
-  `<barline location="left"><ending number="1" type="start"/></barline>` +
-    note("A4", 6) +
-    note("C5", 2) +
-    note("B4", 8) +
-    back(16) +
-    note("D3", 16, left) +
-    `<barline location="right"><ending number="1" type="stop"/><repeat direction="backward"/></barline>`,
-  // 2: the second ending, and a tie over the bar line
-  `<barline location="left"><ending number="2" type="start"/></barline>` +
-    note("A4", 8) +
-    note("G4", 8, { notations: `<tied type="start"/>` }) +
-    back(16) +
-    note("D3", 8, left) +
-    note("G3", 8, left) +
-    `<barline location="right"><ending number="2" type="stop"/></barline>`,
-  // 3: the other end of a tie; a dot not read leaves the right hand an eighth short
-  note("G4", 4, { notations: `<tied type="stop"/>` }) +
-    note("C5", 4) +
-    note("B4", 2) +
-    note("A4", 4) +
-    back(14) +
-    note("G2", 16, left),
-  // 4
-  note("G4", 16) + back(16) + note("G2", 16, left),
-];
-const SCORE =
-  `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">` +
-  bars.map((b, i) => `<measure number="${i + 1}">${b}</measure>`).join("") +
-  `</part></score-partwise>`;
-
-/** The number of the nth note written with a pitch in a bar */
-const find = (xml: string, bar: number, name: string, nth = 0) =>
-  readScore(xml).notes.filter((n) => n.bar === bar && n.pitch && pitchLabel(n.pitch) === name)[nth]
-    .id;
-const written = (xml: string, bar: number, voice = "1") =>
-  readScore(xml)
-    .notes.filter((n) => n.bar === bar && n.voice === voice)
-    .map((n) => {
-      const v = writtenValue(n.duration)!;
-      return `${n.chord ? "+" : ""}${n.pitch ? pitchLabel(n.pitch) : "rest"} ${v.name}${v.dot ? "." : ""}`;
-    });
-const fixed = (doc: MusicDocument, id: number, fix: NoteFix) => {
-  const r = fixNote(doc, id, fix);
-  if (!r) throw new Error(`can't ${JSON.stringify(fix)}`);
-  return r;
-};
+import {
+  DEMO,
+  FIXES,
+  PLAIN_DEMO,
+  Q,
+  SCORE,
+  find,
+  fixed,
+  heard,
+  load,
+  open,
+  perform,
+  written,
+} from "./scoreFixtures";
 
 describe("reading the score", () => {
   it("plays repeats and endings in order", () => {
@@ -223,28 +53,6 @@ describe("reading the score", () => {
     }
   });
 });
-
-/** Everything that can be asked of a note */
-const FIXES: NoteFix[] = [
-  { kind: "step", by: 1 },
-  { kind: "step", by: -1 },
-  { kind: "alter", alter: 1 },
-  { kind: "alter", alter: 0 },
-  { kind: "alter", alter: -1 },
-  { kind: "length", ticks: 4 * Q },
-  { kind: "length", ticks: 2 * Q },
-  { kind: "length", ticks: 1.5 * Q },
-  { kind: "length", ticks: Q },
-  { kind: "length", ticks: Q / 2 },
-  { kind: "length", ticks: Q / 4 },
-  { kind: "delete" },
-];
-
-// (alphaTab plays the ornaments out, the app doesn't)
-const PLAIN_DEMO = DEMO.replace(/<ornaments>[\s\S]*?<\/ornaments>/g, "").replace(
-  /<note>\s*<grace[\s\S]*?<\/note>/g,
-  ""
-);
 
 describe("fixing a note", () => {
   const doc = open(SCORE);
@@ -302,7 +110,9 @@ describe("fixing a note", () => {
     expect(d.musicXml).not.toContain("<beam");
     const { doc: over } = fixed(doc, find(SCORE, 0, "E5"), { kind: "length", ticks: 1.5 * Q });
     expect(written(over.musicXml!, 0).slice(3)).toEqual(["E5 quarter.", "C5 eighth", "+E5 eighth"]);
-    expect(fixNote(doc, find(SCORE, 0, "C5"), { kind: "length", ticks: 2 * Q })).toBeNull();
+    expect(fixScore(doc, find(SCORE, 0, "C5"), { kind: "length", ticks: 2 * Q })).toHaveProperty(
+      "why"
+    );
   });
 
   it("moves the rest of the voice along where the bar has time left", () => {
@@ -345,8 +155,8 @@ describe("fixing a note", () => {
       for (const [i, n] of pitched.entries())
         for (const [k, fix] of FIXES.entries()) {
           if (xml === PLAIN_DEMO && (i + k) % 11) continue;
-          const r = fixNote(song, n.id, fix);
-          if (!r) continue;
+          const r = fixScore(song, n.id, fix);
+          if ("why" in r) continue;
           made++;
           const label = `bar ${n.bar} ${pitchLabel(n.pitch!)} ${JSON.stringify(fix)}`;
           expect(heard(r.doc.notes), label).toEqual(heard(perform(r.doc.musicXml!)));
@@ -363,7 +173,8 @@ describe("fixing a note", () => {
       for (let i = 0; i < 60; i++) {
         const pitched = readScore(song.musicXml!).notes.filter((n) => n.pitch);
         const fix = FIXES[pick(FIXES.length)];
-        song = fixNote(song, pitched[pick(pitched.length)].id, fix)?.doc ?? song;
+        const r = fixScore(song, pitched[pick(pitched.length)].id, fix);
+        if ("doc" in r) song = r.doc;
         expect(heard(song.notes), `fix ${i}: ${JSON.stringify(fix)}`).toEqual(
           heard(perform(song.musicXml!))
         );
@@ -389,5 +200,35 @@ describe("fixing a note", () => {
       onsets(both.notes.map((n) => ({ midi: n.midi, ticks: n.startTick })))
     );
     expect(out.tracks[0].controlChanges[64]).toHaveLength(1);
+  });
+
+  it("exports added notes, and the time and key signatures changed", () => {
+    const file = new Midi();
+    file.header.setTempo(100);
+    file.header.timeSignatures.push({ ticks: 0, timeSignature: [4, 4] });
+    file.header.keySignatures.push({ ticks: 0, key: "G", scale: "major" });
+    const track = file.addTrack();
+    for (const n of doc.notes)
+      track.addNote({ midi: n.midi, ticks: n.startTick, durationTicks: n.durationTick });
+    track.addCC({ number: 64, value: 1, ticks: 1920 });
+    let song: typeof doc = {
+      ...doc,
+      keySignature: { key: "G", scale: "major" },
+      midiBuffer: file.toArray().slice().buffer as ArrayBuffer,
+    };
+    const rest = readScore(SCORE).notes.find((n) => !n.pitch)!.id;
+    song = fixed(song, rest, { kind: "fill" }).doc;
+    song = fixed(song, null, { kind: "time", from: null, beats: 5, type: 4 }).doc;
+    song = fixed(song, null, { kind: "key", from: null, fifths: -2 }).doc;
+    const bytes = midiAsFixed(song)!;
+    const out = new Midi(bytes);
+    const onsets = (notes: { midi: number; ticks: number }[]) =>
+      notes.map((n) => `${n.midi}@${n.ticks}`).sort();
+    expect(onsets(out.tracks[0].notes)).toEqual(
+      onsets(song.notes.map((n) => ({ midi: n.midi, ticks: n.startTick })))
+    );
+    expect(out.header.timeSignatures[0].timeSignature).toEqual([5, 4]);
+    expect(out.header.keySignatures[0].key).toBe("Bb");
+    expect(out.tracks[0].controlChanges[64][0].ticks).toBe(2400);
   });
 });

@@ -204,6 +204,10 @@ export interface ScoreSnapshot {
   musicXml: string;
   notes: NoteEvent[];
   totalDuration: number;
+  /** These change with the time and key signatures (not kept by the first fixes) */
+  tempoMap?: TempoEvent[];
+  timeSignatures?: TimeSignatureEvent[];
+  keySignature?: KeySignature | null;
 }
 
 /** A photo (after cropping) or PDF, as it was sent to be read */

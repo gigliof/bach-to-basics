@@ -1,9 +1,9 @@
-/** Fixing notes on the sheet (utils/scoreFix.ts): the note chosen, undo and redo. */
+/** Fixing the score on the sheet (utils/scoreFix.ts): the note chosen, undo and redo. */
 import type { ScoreSnapshot } from "@bach-to-basics/shared";
 import { create } from "zustand";
 import { syncEngine } from "../engine/SyncEngine";
-import { fixNote, snapshotScore, withScore, type NoteFix } from "../utils/scoreFix";
-import { midiOf, readScore } from "../utils/scoreXml";
+import { snapshotScore, fixScore, withScore, type ScoreFix } from "../utils/scoreFix";
+import { TICKS, midiOf, readScore } from "../utils/scoreXml";
 import { useAppStore } from "./useAppStore";
 
 const HISTORY_LIMIT = 100;
@@ -16,13 +16,25 @@ interface Moment {
 interface ScoreFixState {
   /** Fixing notes: a tap on the sheet chooses one */
   fixing: boolean;
-  /** The number of the note chosen in the score */
+  /** The tools shown: for a note, or for the time and key of the score */
+  page: "notes" | "score";
+  /** The number of the note (or rest) chosen in the score */
   chosen: number | null;
+  /** Adding notes: a tap puts one there */
+  adding: boolean;
+  /** How long the notes added are, in ticks */
+  length: number;
+  /** The bar a new time or key signature starts at; null: the whole song */
+  from: number | null;
   past: Moment[];
   future: Moment[];
   setFixing: (on: boolean) => void;
+  setPage: (page: "notes" | "score") => void;
   choose: (id: number | null) => void;
-  fix: (fix: NoteFix) => void;
+  setAdding: (on: boolean) => void;
+  setLength: (ticks: number) => void;
+  setFrom: (bar: number | null) => void;
+  fix: (fix: ScoreFix) => void;
   undo: () => void;
   redo: () => void;
   /** The score as it was imported (Undo brings the fixes back) */
@@ -59,7 +71,11 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
 
   return {
     fixing: false,
+    page: "notes",
     chosen: null,
+    adding: false,
+    length: TICKS,
+    from: null,
     past: [],
     future: [],
 
@@ -76,26 +92,30 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
         if (app.inkMode) app.setInkMode(false);
         if (app.status === "playing") app.pause();
       }
-      set({ fixing: on, chosen: null });
+      set({ fixing: on, page: "notes", chosen: null, adding: false, from: null });
     },
 
+    setPage: (page) => set({ page, chosen: null, adding: false, from: null }),
     choose: (id) => set({ chosen: id }),
+    setAdding: (adding) => set({ adding, chosen: null }),
+    setLength: (length) => set({ length }),
+    setFrom: (from) => set({ from }),
 
     fix: (change) => {
       const doc = useAppStore.getState().document;
       const before = moment();
       const { chosen, past } = get();
-      if (!doc || !before || chosen === null) return;
-      const fixed = fixNote(doc, chosen, change);
-      if (!fixed) {
-        useAppStore.setState({ notice: "This note can't be changed like that." });
+      if (!doc || !before) return;
+      const fixed = fixScore(doc, chosen, change);
+      if ("why" in fixed) {
+        useAppStore.setState({ notice: fixed.why });
         return;
       }
       set({ past: [...past, before].slice(-HISTORY_LIMIT), future: [], chosen: fixed.id });
       show(fixed.doc);
       // Hear what it is now
       const note =
-        fixed.id !== null && (change.kind === "step" || change.kind === "alter")
+        fixed.id !== null && ["step", "alter", "place", "fill"].includes(change.kind)
           ? readScore(fixed.doc.musicXml!).byId.get(fixed.id)
           : null;
       if (note?.pitch) {
@@ -123,8 +143,8 @@ useAppStore.subscribe((state, prev) => {
   const { fixing } = useScoreFix.getState();
   // Another song: its fixes are its own
   if (state.document?.id !== prev.document?.id)
-    useScoreFix.setState({ fixing: false, chosen: null, past: [], future: [] });
+    useScoreFix.setState({ fixing: false, chosen: null, adding: false, past: [], future: [] });
   // Drawing, or another key on the sheet: not both at once
   else if (fixing && (state.inkMode || state.settings.transposeSemitones !== 0))
-    useScoreFix.setState({ fixing: false, chosen: null });
+    useScoreFix.setState({ fixing: false, chosen: null, adding: false });
 });

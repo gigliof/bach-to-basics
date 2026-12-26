@@ -352,20 +352,31 @@ const MINOR_FIFTHS: Record<string, number> = {
   "A#": 7,
 };
 
+export const keySignatureFifths = (key: string, scale: "major" | "minor"): number =>
+  (scale === "minor" ? MINOR_FIFTHS : MAJOR_FIFTHS)[key] ?? 0;
+
 /**
  * @tonejs/midi writes the key signature's position in its own list of keys
  * instead of the number of sharps or flats (15 for G major, not 1). The
- * key signature event (FF 59 02 sf mi) gets the right values here.
+ * key signature events (FF 59 02 sf mi) get the right values here, in order.
  */
-export function fixKeySignature(bytes: Uint8Array, key: Doc["keySignature"]): Uint8Array {
-  if (!key) return bytes;
-  const fifths = (key.scale === "minor" ? MINOR_FIFTHS : MAJOR_FIFTHS)[key.key];
-  if (fifths === undefined) return bytes;
-  for (let i = 0; i + 4 < bytes.length; i++) {
+export function withKeySignatures(
+  bytes: Uint8Array,
+  keys: { fifths: number; minor: boolean }[]
+): Uint8Array {
+  let next = 0;
+  for (let i = 0; i + 4 < bytes.length && keys.length; i++) {
     if (bytes[i] === 0xff && bytes[i + 1] === 0x59 && bytes[i + 2] === 0x02) {
+      const { fifths, minor } = keys[Math.min(next++, keys.length - 1)];
       bytes[i + 3] = fifths & 0xff;
-      bytes[i + 4] = key.scale === "minor" ? 1 : 0;
+      bytes[i + 4] = minor ? 1 : 0;
     }
   }
   return bytes;
+}
+
+export function fixKeySignature(bytes: Uint8Array, key: Doc["keySignature"]): Uint8Array {
+  if (!key || !(key.key in (key.scale === "minor" ? MINOR_FIFTHS : MAJOR_FIFTHS))) return bytes;
+  const fifths = keySignatureFifths(key.key, key.scale);
+  return withKeySignatures(bytes, [{ fifths, minor: key.scale === "minor" }]);
 }

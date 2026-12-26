@@ -7,6 +7,7 @@ export function ChoiceMenu<T extends string | number>({
   value,
   onChange,
   align = "left",
+  up = false,
 }: {
   /** What it sets, for screen readers: the options say it themselves ("Both hands") */
   label: string;
@@ -15,6 +16,8 @@ export function ChoiceMenu<T extends string | number>({
   onChange: (value: T) => void;
   /** The side of the button the menu lines up with */
   align?: "left" | "right";
+  /** Opens above the button: for one at the bottom of the screen */
+  up?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -108,7 +111,9 @@ export function ChoiceMenu<T extends string | number>({
           onKeyDown={onMenuKey}
           style={{
             position: "absolute",
-            top: "calc(100% + 4px)",
+            [up ? "bottom" : "top"]: "calc(100% + 4px)",
+            maxHeight: "min(300px, 50vh)",
+            overflowY: "auto",
             [align]: 0,
             zIndex: 5,
             minWidth: 140,
@@ -144,6 +149,7 @@ export function ChoiceMenu<T extends string | number>({
                   fontWeight: chosen ? 600 : 500,
                   fontFamily: "inherit",
                   whiteSpace: "nowrap",
+                  flexShrink: 0,
                   cursor: "pointer",
                   color: chosen ? "var(--color-accent-text)" : "var(--color-text)",
                 }}

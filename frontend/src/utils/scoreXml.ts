@@ -55,11 +55,19 @@ export interface ScoreItem {
 export interface ScoreBar {
   part: number;
   index: number;
+  /** Where what it holds starts and ends in the text */
+  from: number;
   to: number;
   /** <divisions> in effect: how many units a quarter note has in <duration> */
   divisions: number;
   /** Sharps (> 0) or flats (< 0) of each staff */
   fifths: number[];
+  /** The time signature in effect */
+  time: { beats: number; type: number };
+  /** An upbeat, or part of a bar split by a repeat: shorter than the others on purpose */
+  partial: boolean;
+  /** Its <attributes> (key, time, clef...) */
+  attributes: { from: number; to: number; text: string; offset: number }[];
   items: ScoreItem[];
   /** Ticks from its start to where its longest voice ends */
   length: number;
@@ -75,11 +83,17 @@ export interface Score {
 
 export const midiOf = (p: Pitch) => (p.octave + 1) * 12 + SEMITONES[p.step] + p.alter;
 
+/** Ticks a bar has by its time signature */
+export const nominal = ({ time }: Pick<ScoreBar, "time">) => (time.beats * 4 * TICKS) / time.type;
+/** Ticks a bar takes: what its time signature says, or more if more is written in it */
+export const barSpan = (bar: ScoreBar) =>
+  bar.partial ? bar.length : Math.max(bar.length, nominal(bar));
+
 export const child = (text: string, tag: string): string | null =>
   new RegExp(`<${tag}\\b[^>]*>([^<]*)</${tag}>`).exec(text)?.[1].trim() ?? null;
 export const has = (text: string, tag: string) => new RegExp(`<${tag}(?=[\\s/>])`).test(text);
 
-const NOTE_ID = "data-b2b-note";
+export const NOTE_ID = "data-b2b-note";
 /** Numbers every <note>, so each can be followed through a correction */
 export function tagNotes(xml: string): string {
   let id = 0;
@@ -95,9 +109,11 @@ export function readScore(xml: string): Score {
     const bars: ScoreBar[] = [];
     let divisions = 1;
     let fifths: number[] = [0];
+    let time = { beats: 4, type: 4 };
     for (const m of p[0].matchAll(/<measure\b[^>]*>[\s\S]*?<\/measure>/g)) {
       const at = p.index + m.index;
       const items: ScoreItem[] = [];
+      const attributes: ScoreBar["attributes"] = [];
       let now = 0;
       let last = 0;
       let length = 0;
@@ -108,7 +124,11 @@ export function readScore(xml: string): Score {
         const from = at + e.index;
         const to = from + text.length;
         if (e[1] === "attributes") {
+          attributes.push({ from, to, text, offset: now });
           divisions = Number(child(text, "divisions")) || divisions;
+          const beats = (child(text, "beats") ?? "").split("+").reduce((n, b) => n + Number(b), 0);
+          const type = Number(child(text, "beat-type"));
+          if (beats > 0 && type > 0) time = { beats, type };
           for (const k of text.matchAll(/<key\b([^>]*)>[\s\S]*?<\/key>/g)) {
             const value = Number(child(k[0], "fifths")) || 0;
             const staff = /number="(\d+)"/.exec(k[1]);
@@ -166,15 +186,25 @@ export function readScore(xml: string): Score {
         notes.push(note);
         items.push({ kind, from, to, text, duration: chord ? 0 : note.duration, note });
       }
-      bars.push({
+      const open = /^<measure\b[^>]*>/.exec(m[0])![0];
+      const bar: ScoreBar = {
         part: parts.length,
         index: bars.length,
+        from: at + open.length,
         to: at + m[0].length - "</measure>".length,
         divisions,
         fifths,
+        time,
+        partial: false,
+        attributes,
         items,
         length,
-      });
+      };
+      bar.partial =
+        length < nominal(bar) - 0.5 &&
+        length > 0 &&
+        (bars.length === 0 || /\bimplicit="yes"/.test(open));
+      bars.push(bar);
     }
     parts.push(bars);
   }

@@ -8,6 +8,7 @@ import { SheetChordLabels } from "./SheetChordLabels";
 import { SheetHoverPreview } from "./SheetHoverPreview";
 import { SheetPencilTools } from "./SheetPencilTools";
 import { SheetFix } from "./SheetFix";
+import { collectStaves, type StaffBox } from "../../utils/sheetStaves";
 import { SheetInk } from "./SheetInk";
 import { collectBarBoxes, type SheetBarBox } from "../../utils/sheetEditing";
 import {
@@ -89,6 +90,7 @@ export function SheetMusicView() {
   // The score alphaTab has, and the one those positions are of
   const loadedXml = useRef<string | null>(null);
   const [boxesXml, setBoxesXml] = useState<string | null>(null);
+  const [staves, setStaves] = useState<StaffBox[]>([]);
   const [chordLayout, setChordLayout] = useState<ChordLayout | null>(null);
   const [barBoxes, setBarBoxes] = useState<SheetBarBox[]>([]);
   // While the Pencil's finger picker is open, the hover bubble would cover it
@@ -245,6 +247,7 @@ export function SheetMusicView() {
         api.postRenderFinished.on(() => {
           setNoteBoxes(collectNoteBoxes(api.boundsLookup));
           setBoxesXml(loadedXml.current);
+          setStaves(collectStaves(api.boundsLookup));
           setChordLayout(collectChordLayout(api.boundsLookup));
           setBarBoxes(collectBarBoxes(api.boundsLookup));
           requestAnimationFrame(fitStripToBand);
@@ -627,6 +630,7 @@ export function SheetMusicView() {
         />
         <SheetFix
           boxes={noteBoxes}
+          staves={staves}
           boxesXml={boxesXml}
           surfaceRef={surfaceRef}
           hostRef={containerRef}
