@@ -1,3 +1,7 @@
 packages:
   - "frontend"
   - "shared"
+
+# Minutes a version must have been out before we install it. Dependabot has the
+# same 3 days, and can't update anything while the lockfile has a newer one.
+minimumReleaseAge: 4320
