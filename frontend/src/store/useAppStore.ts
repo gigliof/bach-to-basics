@@ -40,6 +40,7 @@ import {
 import { heicToJpeg, isHeic } from "../utils/fileKinds";
 import { transposeMidiFile, transposedFileSuffix } from "../utils/exportTranspose";
 import { normalizePeak } from "../utils/audioLevel";
+import { midiAsFixed } from "../utils/fixedMidi";
 import type { PitchColorMode } from "../utils/pitchColors";
 import { buildPractice, practiceHands, practiceId, type PracticeSpec } from "../utils/sightReading";
 import { isExerciseId } from "../utils/exerciseId";
@@ -891,7 +892,8 @@ export const useAppStore = create<AppState>((set, get) => {
       const { document: doc, settings } = get();
       if (!doc?.midiBuffer) return;
       const { transposeSemitones: t, useFlats } = settings;
-      const midi = t ? transposeMidiFile(doc.midiBuffer, t, useFlats) : doc.midiBuffer;
+      const file = midiAsFixed(doc) ?? doc.midiBuffer;
+      const midi = t ? transposeMidiFile(file, t, useFlats) : file;
       triggerDownload(
         new Blob([midi as BlobPart], { type: "audio/midi" }),
         `${exportName(doc, settings)}.midi`

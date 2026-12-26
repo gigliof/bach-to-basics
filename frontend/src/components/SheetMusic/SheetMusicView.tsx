@@ -7,6 +7,7 @@ import { SheetNoteLabels } from "./SheetNoteLabels";
 import { SheetChordLabels } from "./SheetChordLabels";
 import { SheetHoverPreview } from "./SheetHoverPreview";
 import { SheetPencilTools } from "./SheetPencilTools";
+import { SheetFix } from "./SheetFix";
 import { SheetInk } from "./SheetInk";
 import { collectBarBoxes, type SheetBarBox } from "../../utils/sheetEditing";
 import {
@@ -85,6 +86,9 @@ export function SheetMusicView() {
   const rafScrollId = useRef<number | null>(null);
   // Notehead positions from the last render, for the note-name overlay
   const [noteBoxes, setNoteBoxes] = useState<SheetNoteBox[]>([]);
+  // The score alphaTab has, and the one those positions are of
+  const loadedXml = useRef<string | null>(null);
+  const [boxesXml, setBoxesXml] = useState<string | null>(null);
   const [chordLayout, setChordLayout] = useState<ChordLayout | null>(null);
   const [barBoxes, setBarBoxes] = useState<SheetBarBox[]>([]);
   // While the Pencil's finger picker is open, the hover bubble would cover it
@@ -240,6 +244,7 @@ export function SheetMusicView() {
       try {
         api.postRenderFinished.on(() => {
           setNoteBoxes(collectNoteBoxes(api.boundsLookup));
+          setBoxesXml(loadedXml.current);
           setChordLayout(collectChordLayout(api.boundsLookup));
           setBarBoxes(collectBarBoxes(api.boundsLookup));
           requestAnimationFrame(fitStripToBand);
@@ -261,6 +266,7 @@ export function SheetMusicView() {
 
       // ── Load score if MusicXML is already available ──────────────────────
       const initialDoc = useAppStore.getState().document;
+      loadedXml.current = initialDoc?.musicXml ?? null;
       if (initialDoc?.musicXml) {
         loadScore(api, new TextEncoder().encode(sanitizeMusicXml(initialDoc.musicXml)));
       } else if (initialDoc?.mxlBuffer) {
@@ -517,6 +523,7 @@ export function SheetMusicView() {
     } catch {
       /* ignore */
     }
+    loadedXml.current = doc?.musicXml ?? null;
     if (doc?.musicXml) {
       scoreLoaded.current = false;
       loadScore(apiRef.current, new TextEncoder().encode(sanitizeMusicXml(doc.musicXml)));
@@ -616,6 +623,16 @@ export function SheetMusicView() {
           offsetX={16}
           offsetY={8}
           notation={keepWhite ? "#111111" : "var(--color-text)"}
+          dockBelow={horizontalSheet}
+        />
+        <SheetFix
+          boxes={noteBoxes}
+          boxesXml={boxesXml}
+          surfaceRef={surfaceRef}
+          hostRef={containerRef}
+          areaRef={scrollRef}
+          offsetX={16}
+          offsetY={8}
           dockBelow={horizontalSheet}
         />
       </div>

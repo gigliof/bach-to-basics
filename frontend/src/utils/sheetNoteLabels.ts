@@ -9,6 +9,7 @@
  */
 import { isBlackKey } from "@bach-to-basics/shared";
 import type { NoteLabelMode } from "../store/useAppStore";
+import type { SheetPlace } from "./scoreFix";
 
 const SHARPS = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const FLATS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
@@ -86,6 +87,8 @@ export interface SheetNoteBox extends SheetNote {
   tied: boolean;
   /** Bar index (0-based) the note starts in: for a tied continuation, the tie's first bar */
   bar?: number;
+  /** Where this notehead itself is written (not for a grace note) */
+  place?: SheetPlace;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- alphaTab's model types aren't exported in a usable form */
@@ -133,6 +136,16 @@ export function collectNoteBoxes(lookup: any): SheetNoteBox[] {
               ),
               tied: !!note.isTieDestination,
               bar: Number(origin.beat?.voice?.bar?.index ?? bar?.index ?? 0),
+              place:
+                Number(note.beat?.graceType ?? 0) === 0
+                  ? {
+                      part: Number(track?.index ?? 0),
+                      staff: Number(staff?.index ?? 0),
+                      bar: Number(bar?.index ?? 0),
+                      offset: Number(note.beat?.displayStart ?? 0),
+                      midi: note.realValue,
+                    }
+                  : undefined,
             });
           }
         }

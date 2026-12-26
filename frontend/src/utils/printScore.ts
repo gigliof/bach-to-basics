@@ -8,6 +8,7 @@
  * each holding that system and the overlays clipped to it, always in light
  * colours, scaled to the page width. The app hides everything else in print.
  */
+import { useScoreFix } from "../store/scoreFix";
 import { useAppStore } from "../store/useAppStore";
 
 /** A4 or Letter width at 96 dpi, less the page margins */
@@ -93,6 +94,7 @@ export async function printScore(): Promise<void> {
   if (previousLayout !== "sheet") store.updateSettings({ layoutMode: "sheet" });
   const wasDrawing = store.inkMode;
   if (wasDrawing) store.setInkMode(false);
+  useScoreFix.getState().setFixing(false);
 
   const surface = await sheetRendered();
   const restore = () => {

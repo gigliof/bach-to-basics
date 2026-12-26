@@ -52,6 +52,15 @@ import {
   type PlacedStroke,
 } from "../../utils/sheetInk";
 import { newId } from "../../utils/id";
+import {
+  ConfirmButton,
+  Divider,
+  DoneButton,
+  SheetDock,
+  ToolButton,
+  UndoIcon,
+} from "./SheetToolbar";
+import { TOOLBAR, iconProps } from "./sheetToolbarStyle";
 
 /** The eraser's reach around the Pencil tip, in pixels */
 const ERASER_RADIUS = 10;
@@ -692,7 +701,11 @@ export function SheetInk({
           }}
         />
       )}
-      {bars.length > 0 && <InkDock areaRef={areaRef} dockBelow={dockBelow} />}
+      {bars.length > 0 && inkMode && (
+        <SheetDock areaRef={areaRef} below={dockBelow}>
+          {(style) => <InkToolbar opensUp={!dockBelow} style={style} />}
+        </SheetDock>
+      )}
     </>
   );
 }
@@ -742,48 +755,6 @@ function ShapeSvg({ id, shape, x1, y1, x2, y2, sizePx, color }: ShapeLayout & { 
 
 // ── Button and toolbar ───────────────────────────────────────────────────────
 
-/** Docks the drawing toolbar to the sheet's visible area while drawing (the
- * Draw button that starts it is in the transport bar). */
-function InkDock({
-  areaRef,
-  dockBelow,
-}: {
-  areaRef: RefObject<HTMLElement | null>;
-  dockBelow: boolean;
-}) {
-  const inkMode = useAppStore((s) => s.inkMode);
-  const [area, setArea] = useState<DOMRect | null>(null);
-
-  useEffect(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    const update = () => setArea(el.getBoundingClientRect());
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    window.addEventListener("resize", update);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, [areaRef, dockBelow]);
-
-  if (!inkMode || !area || area.width === 0) return null;
-
-  return (
-    <InkToolbar
-      opensUp={!dockBelow}
-      style={{
-        position: "fixed",
-        left: area.left + area.width / 2,
-        top: dockBelow ? area.bottom + 8 : area.bottom - 12,
-        transform: dockBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
-        zIndex: 40,
-      }}
-    />
-  );
-}
-
 function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: boolean }) {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
@@ -794,16 +765,10 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
   const canRedo = useAppStore(
     (s) => s.inkHistory.docId === s.document?.id && s.inkHistory.future.length > 0
   );
-  const [confirmClear, setConfirmClear] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const [palette, setPalette] = useState<DOMRect | null>(null);
   const togglePalette = () =>
     setPalette((open) => (open ? null : (bar.current?.getBoundingClientRect() ?? null)));
-  useEffect(() => {
-    if (!confirmClear) return;
-    const t = setTimeout(() => setConfirmClear(false), 3000);
-    return () => clearTimeout(t);
-  }, [confirmClear]);
 
   const tool = settings.inkTool;
   const isStampTool = tool === "stamp";
@@ -874,16 +839,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
         aria-label="Annotation tools"
         style={{
           ...style,
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          padding: 5,
-          borderRadius: 14,
-          background: "var(--color-surface)",
-          border: "1px solid var(--color-border)",
-          boxShadow: "0 6px 20px rgba(0,0,0,0.22)",
-          maxWidth: "calc(100vw - 16px)",
-          overflowX: "auto",
+          ...TOOLBAR,
         }}
       >
         <ToolButton label="Pen" active={tool === "pen"} onClick={() => pickTool("pen")}>
@@ -1060,53 +1016,19 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
         >
           <UndoIcon flip />
         </ToolButton>
-        <button
-          type="button"
-          data-testid="ink-clear"
-          disabled={!hasStrokes}
+        <ConfirmButton
+          testId="ink-clear"
+          label="Clear"
+          confirm="Clear all?"
           title="Remove every annotation on this song (Undo brings them back)"
-          onClick={() => {
-            if (!confirmClear) return setConfirmClear(true);
-            setConfirmClear(false);
-            useAppStore.getState().setAnnotations([]);
-          }}
-          style={{
-            height: 32,
-            padding: "0 10px",
-            borderRadius: 999,
-            fontSize: 12,
-            fontWeight: 600,
-            fontFamily: "inherit",
-            whiteSpace: "nowrap",
-            cursor: hasStrokes ? "pointer" : "default",
-            opacity: hasStrokes ? 1 : 0.4,
-            border: `1px solid ${confirmClear ? "rgba(239,68,68,0.55)" : "var(--color-border)"}`,
-            background: confirmClear ? "rgba(239,68,68,0.08)" : "transparent",
-            color: confirmClear ? "var(--color-danger-text)" : "var(--color-text-muted)",
-          }}
-        >
-          {confirmClear ? "Clear all?" : "Clear"}
-        </button>
-        <button
-          type="button"
-          data-testid="ink-done"
+          disabled={!hasStrokes}
+          onConfirm={() => useAppStore.getState().setAnnotations([])}
+        />
+        <DoneButton
+          testId="ink-done"
           title="Stop drawing (Esc)"
           onClick={() => useAppStore.getState().setInkMode(false)}
-          style={{
-            height: 32,
-            padding: "0 12px",
-            borderRadius: 999,
-            fontSize: 12,
-            fontWeight: 700,
-            fontFamily: "inherit",
-            cursor: "pointer",
-            border: "none",
-            background: "var(--color-accent)",
-            color: "var(--color-on-accent)",
-          }}
-        >
-          Done
-        </button>
+        />
       </div>
     </>
   );
@@ -1255,61 +1177,6 @@ function StampPalette({
   );
 }
 
-function ToolButton({
-  label,
-  active = false,
-  disabled = false,
-  onClick,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      style={{
-        width: 34,
-        height: 34,
-        borderRadius: 10,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 0,
-        cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.35 : 1,
-        border: `1px solid ${active ? "var(--color-accent)" : "transparent"}`,
-        background: active ? "var(--color-accent-subtle)" : "transparent",
-        color: active ? "var(--color-accent)" : "var(--color-text)",
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-const Divider = () => (
-  <span
-    style={{ width: 1, alignSelf: "stretch", margin: "4px 2px", background: "var(--color-border)" }}
-  />
-);
-
-const iconProps = {
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-};
-
 const PenIcon = ({ size = 17 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" {...iconProps}>
     <path d="M17 3l4 4L8 20l-5 1 1-5L17 3z" />
@@ -1367,18 +1234,5 @@ const EraserIcon = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" {...iconProps}>
     <path d="M7 21h13" />
     <path d="M3.5 15.5l9-9a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L11 20H8l-4.5-4.5z" />
-  </svg>
-);
-
-const UndoIcon = ({ flip = false }: { flip?: boolean }) => (
-  <svg
-    width="17"
-    height="17"
-    viewBox="0 0 24 24"
-    {...iconProps}
-    style={flip ? { transform: "scaleX(-1)" } : undefined}
-  >
-    <path d="M9 14L4 9l5-5" />
-    <path d="M4 9h10.5a5.5 5.5 0 010 11H11" />
   </svg>
 );

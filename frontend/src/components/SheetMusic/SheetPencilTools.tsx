@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Finger } from "@bach-to-basics/shared";
+import { useScoreFix } from "../../store/scoreFix";
 import { useAppStore } from "../../store/useAppStore";
 import { findHoveredNote, previewLabel, type SheetNoteBox } from "../../utils/sheetNoteLabels";
 import {
@@ -14,6 +15,8 @@ import { originalFinger } from "../../utils/fingerEdits";
 const FINGERS: Finger[] = [1, 2, 3, 4, 5];
 /** A first bar tap waits this long for the second one */
 const PENDING_BAR_MS = 15_000;
+/** Drawing (SheetInk) or fixing notes (SheetFix): the pointer is theirs */
+const sheetTaken = () => useAppStore.getState().inkMode || useScoreFix.getState().fixing;
 
 /**
  * Editing from the sheet, mainly with the Apple Pencil (finger touches keep
@@ -64,9 +67,10 @@ export function SheetPencilTools({
     bar: SheetBarBox;
     layout: SheetBarBox[];
   } | null>(null);
-  const inkMode = useAppStore((s) => s.inkMode);
-  const picker = !inkMode && pickerState?.layout === boxes ? pickerState : null;
-  const pendingBar = !inkMode && pendingState?.layout === bars ? pendingState.bar : null;
+  const fixing = useScoreFix((s) => s.fixing);
+  const taken = useAppStore((s) => s.inkMode) || fixing;
+  const picker = !taken && pickerState?.layout === boxes ? pickerState : null;
+  const pendingBar = !taken && pendingState?.layout === bars ? pendingState.bar : null;
   const pickerRef = useRef<HTMLDivElement>(null);
   // Latest values for the native listener, without re-binding it on every change
   const live = useRef({ boxes, bars, picker, pendingBar });
@@ -116,7 +120,7 @@ export function SheetPencilTools({
     let press: { id: number; x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
       const { picker } = live.current;
-      if (useAppStore.getState().inkMode) return; // SheetInk has the pointer
+      if (sheetTaken()) return;
       // Our own buttons (finger picker, clear loop) take every pointer as a click
       if ((e.target as Element | null)?.closest?.("[data-sheet-control]")) return;
       if (e.pointerType !== "pen") {
@@ -132,7 +136,7 @@ export function SheetPencilTools({
     };
     const onUp = (e: PointerEvent) => {
       if (!press || e.pointerId !== press.id) return;
-      if (useAppStore.getState().inkMode) {
+      if (sheetTaken()) {
         press = null;
         return;
       }
@@ -161,7 +165,7 @@ export function SheetPencilTools({
     };
     // Mouse: right-click (two-finger click on a trackpad) a note to pick its finger
     const onContextMenu = (e: MouseEvent) => {
-      if (useAppStore.getState().inkMode) return;
+      if (sheetTaken()) return;
       const host = hostRef.current?.getBoundingClientRect();
       const onNote =
         host && findHoveredNote(live.current.boxes, e.clientX - host.left, e.clientY - host.top);

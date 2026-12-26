@@ -188,12 +188,22 @@ export interface MusicDocument {
   /** Taken on the first hand edit, so edits can be reverted. Absent = no edits
    * since the fingers last came from the score or from Generate. */
   fingerSnapshot?: FingerSnapshot;
+  /** Taken on the first note fixed on the sheet: the score as it was imported.
+   * Absent = no notes fixed. */
+  scoreSnapshot?: ScoreSnapshot;
   /** Hand-drawn strokes and stamped symbols on the sheet music */
   annotations?: InkMark[];
   /** Sustain pedal (CC64) on/off ranges, pre-converted to seconds */
   sustainRanges?: SustainRange[];
   /** The photo or PDF the sheet music was read from, to check it against */
   original?: OriginalSource;
+}
+
+/** A score and its playback, to go back to */
+export interface ScoreSnapshot {
+  musicXml: string;
+  notes: NoteEvent[];
+  totalDuration: number;
 }
 
 /** A photo (after cropping) or PDF, as it was sent to be read */

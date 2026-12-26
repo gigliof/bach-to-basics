@@ -135,6 +135,14 @@ class SyncEngine {
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
+  /** Notes fixed on the sheet: they can move, come and go, so it goes on from here afresh */
+  replaceNotes(doc: MusicDocument) {
+    if (this._state.status === "playing") this.pause();
+    this.doc = doc;
+    this.updateDocumentNotes(doc.notes);
+    this.seekTo(this._state.currentSeconds);
+  }
+
   async loadDocument(doc: MusicDocument) {
     this.stop();
     this.doc = doc;

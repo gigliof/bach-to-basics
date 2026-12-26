@@ -68,6 +68,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 ### Sheet music on the iPad
 
 - **Apple Pencil**: hover a note to see its name and light up its key, tap it to set its finger, tap two bars to loop them.
+- **Fix notes** (**Fix** in the bottom bar): when a photo or a PDF was misread, tap the note and change its pitch, accidental or length, or delete it. The bar always adds up, and the sound, the falling notes and every export follow. Undo and redo, or put the whole score back as it was imported.
 - **Annotations** (**Draw** in the bottom bar): pen and highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text, and shapes. They follow their bar in every view and are saved with the song. Works with the mouse too.
 
 ### Sound, MIDI and export

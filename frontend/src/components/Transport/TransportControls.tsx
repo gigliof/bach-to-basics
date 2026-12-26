@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { printScore } from "../../utils/printScore";
+import { useScoreFix } from "../../store/scoreFix";
 import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
+import { isExerciseId } from "../../utils/exerciseId";
 import { transposeKeyName } from "../../utils/sheetTranspose";
 
 function formatTime(s: number): string {
@@ -56,6 +58,8 @@ export function TransportControls() {
     (settings.layoutMode === "sheet" || settings.layoutMode === "all") &&
     !!(doc?.musicXml || doc?.mxlBuffer);
   const testRunning = testState?.phase === "running";
+  const { fixing, setFixing } = useScoreFix();
+  const canFix = !!doc?.musicXml && !isExerciseId(doc.id) && !testRunning;
 
   const [speedOpen, setSpeedOpen] = useState(false);
   const [speedRect, setSpeedRect] = useState<{ bottom: number; right: number } | null>(null);
@@ -621,6 +625,23 @@ export function TransportControls() {
               <PenIcon /> <span className="hidden min-[900px]:inline">Draw</span>
             </ChipBtn>
           )}
+          {sheetShown && (
+            <ChipBtn
+              testId="fix-toggle"
+              active={fixing}
+              onClick={() => setFixing(!fixing)}
+              disabled={!canFix}
+              title={
+                canFix
+                  ? "Fix a note on the score that was read or written wrong"
+                  : "Notes can be fixed in your own songs, not in the app's exercises"
+              }
+              aria-label="Fix notes on the score"
+              aria-pressed={fixing}
+            >
+              <FixIcon /> <span className="hidden min-[900px]:inline">Fix</span>
+            </ChipBtn>
+          )}
           {/* A test is played straight through: Wait is switched off for the run
               (and restored afterwards), so the button can't be used meanwhile. */}
           <ChipBtn
@@ -1069,6 +1090,25 @@ const SpinnerIcon = () => (
     style={{ animation: "spin 1s linear infinite" }}
   >
     <path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" />
+  </svg>
+);
+
+/** A note with an arrow up and one down */
+const FixIcon = () => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.4"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <ellipse cx="6.5" cy="18" rx="4" ry="3" fill="currentColor" />
+    <path d="M10.5 18V4" />
+    <path d="M19 5v14M16 8l3-3 3 3M16 16l3 3 3-3" />
   </svg>
 );
 
