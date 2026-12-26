@@ -1,8 +1,8 @@
 /**
  * The daily routine: a short session put together from what you've practised.
- * A warm-up from your grade, a piece to read at sight, ear training, the song you're working
- * on, and one you haven't played for a while. Without songs in the library,
- * exercises take their places.
+ * A warm-up from your grade, a study, a piece to read at sight, ear training, the
+ * song you're working on, and one you haven't played for a while. Without songs
+ * in the library, exercises take their places.
  *
  * Pure: the store (store/routine.ts) keeps it and the views show it.
  */
@@ -19,10 +19,11 @@ import {
 import { EAR_KINDS, type EarKind } from "./earTraining";
 import { earTrainingId } from "./exerciseId";
 import { sightId, sightSummary, type PracticeSpec, type SightSpec } from "./sightReading";
+import { STUDIES, studyId, studySummary, type Study } from "./studies";
 
 export type RoutineLength = 10 | 20 | 30;
 export type RoutineHands = SightSpec["hands"];
-export type RoutineSlot = "warmup" | "sight" | "ear" | "song" | "review";
+export type RoutineSlot = "warmup" | "study" | "sight" | "ear" | "song" | "review";
 
 export interface EarSpec {
   kind: "ear";
@@ -38,7 +39,7 @@ export interface RoutineStep {
   title: string;
   detail: string;
   /** What to build, or to listen to; absent: a song in the library */
-  spec?: PracticeSpec | EarSpec;
+  spec?: PracticeSpec | Study | EarSpec;
   minutes: number;
   /** Practised in this step so far */
   seconds: number;
@@ -57,7 +58,7 @@ export interface Routine {
   active: number | null;
 }
 
-/** Minutes for each step; a short session leaves the ear and the review out */
+/** Minutes for each step; the shorter the session, the fewer steps */
 const PLANS: Record<RoutineLength, [RoutineSlot, number][]> = {
   10: [
     ["warmup", 2],
@@ -66,16 +67,17 @@ const PLANS: Record<RoutineLength, [RoutineSlot, number][]> = {
   ],
   20: [
     ["warmup", 3],
-    ["sight", 4],
+    ["study", 4],
+    ["sight", 3],
     ["ear", 3],
     ["song", 7],
-    ["review", 3],
   ],
   30: [
-    ["warmup", 5],
-    ["sight", 5],
-    ["ear", 4],
-    ["song", 12],
+    ["warmup", 4],
+    ["study", 6],
+    ["sight", 4],
+    ["ear", 3],
+    ["song", 9],
     ["review", 4],
   ],
 };
@@ -86,6 +88,10 @@ const RECENT_DAYS = 14;
 const SIGHT_CHOICES = 12;
 /** Moving on after less than this leaves the step for later */
 const DONE_SECONDS = 10;
+/** The level of the studies for each grade; the hardest are beyond them all */
+const STUDY_LEVEL = [1, 2, 2, 3, 3, 4];
+/** A study comes back until it's been practised on this many days */
+const STUDY_DAYS = 5;
 
 export interface RoutineContext {
   level: number;
@@ -124,6 +130,34 @@ function exerciseChoices({ level, hands, log }: RoutineContext, label: string): 
     .map((spec) => ({ spec, id: exerciseId(spec) }))
     .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""))
     .map(({ spec, id }) => ({ id, spec, title: exerciseName(spec), detail: detail(spec) }));
+}
+
+/**
+ * The grade's studies: the one you're learning first, then those never played,
+ * then those you've finished, the longest ago first
+ */
+function studyChoices({ level, log, today }: RoutineContext): Choice[] {
+  const studies = STUDIES.filter((s) => s.level === STUDY_LEVEL[level]).map((spec) => {
+    const id = studyId(spec);
+    const days = Object.keys(log)
+      .filter((day) => (log[day][id] ?? 0) >= DONE_SECONDS)
+      .sort();
+    return { spec, id, days: days.length, last: days.at(-1) ?? "" };
+  });
+  const learning = studies.filter((s) => s.days > 0 && s.days < STUDY_DAYS);
+  const fresh = studies.filter((s) => s.days === 0);
+  const finished = studies.filter((s) => s.days >= STUDY_DAYS);
+  return [
+    ...learning.sort((a, b) => b.last.localeCompare(a.last)),
+    ...fresh,
+    ...finished.sort((a, b) => a.last.localeCompare(b.last)),
+  ].map(({ spec, id, last }) => ({
+    id,
+    spec,
+    title: spec.title,
+    // Noon: a day alone would be read as UTC, and could be the day before here
+    detail: `Study · ${last ? `played ${relativeDay(`${last}T12:00`, today)}` : studySummary(spec)}`,
+  }));
 }
 
 /** The next pieces you haven't read */
@@ -196,6 +230,7 @@ function reviewChoices({ library, today }: RoutineContext): Choice[] {
 function choicesFor(slot: RoutineSlot, ctx: RoutineContext, taken: Set<string>): Choice[] {
   const free = (list: Choice[]) => list.filter((c) => !taken.has(c.id));
   if (slot === "warmup") return free(exerciseChoices(ctx, "Warm-up"));
+  if (slot === "study") return free(studyChoices(ctx));
   if (slot === "sight") return free(sightChoices(ctx));
   if (slot === "ear") return free(earChoices(ctx));
   const songs = free(slot === "song" ? songChoices(ctx) : reviewChoices(ctx));
