@@ -93,6 +93,7 @@ export const useRoutine = create<RoutineState>((set, get) => {
       if (!routine || !step) return;
       keep({ ...routine, active: index });
       const app = useAppStore.getState();
+      if (step.spec?.kind === "ear") return app.setAppMode("exercises"); // it shows the step
       if (app.document?.id === step.id) app.setAppMode("practice");
       else if (step.spec) await app.openExercise(step.spec);
       else await app.openSong(step.id);

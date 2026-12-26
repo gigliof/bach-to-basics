@@ -16,6 +16,13 @@ import {
 
 export type EarKind = "intervals" | "chords" | "melodies" | "rhythms";
 
+export const EAR_KINDS: { value: EarKind; label: string }[] = [
+  { value: "intervals", label: "Intervals" },
+  { value: "chords", label: "Chords" },
+  { value: "melodies", label: "Melodies" },
+  { value: "rhythms", label: "Rhythms" },
+];
+
 export const EAR_ROUND = 10;
 /** Quarter notes a minute, for melodies and rhythms */
 export const EAR_BPM = 80;

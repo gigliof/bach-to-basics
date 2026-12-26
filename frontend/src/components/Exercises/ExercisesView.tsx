@@ -24,8 +24,8 @@ import {
   type Octaves,
 } from "../../utils/exercises";
 import { DEFAULT_LENGTH, useRoutine } from "../../store/routine";
-import type { RoutineLength } from "../../utils/routine";
-import type { EarKind } from "../../utils/earTraining";
+import { activeEar, type RoutineLength } from "../../utils/routine";
+import { EAR_KINDS, type EarKind } from "../../utils/earTraining";
 import type { ClefChoice } from "../../utils/noteReading";
 import {
   practiceId,
@@ -39,6 +39,7 @@ import { ChoiceMenu } from "./ChoiceMenu";
 import { EarTraining } from "./EarTraining";
 import { NoteReading } from "./NoteReading";
 import { PillGroup } from "./PillGroup";
+import { ROUTINE_BAR_HEIGHT } from "./routineBarHeight";
 import { Today } from "./Today";
 
 type Kind = "today" | "scales" | "chords" | "sight" | "notes" | "ear";
@@ -95,12 +96,6 @@ const CLEFS: { value: ClefChoice; label: string }[] = [
   { value: "bass", label: "Bass clef" },
   { value: "both", label: "Both clefs" },
 ];
-const EARS: { value: EarKind; label: string }[] = [
-  { value: "intervals", label: "Intervals" },
-  { value: "chords", label: "Chords" },
-  { value: "melodies", label: "Melodies" },
-  { value: "rhythms", label: "Rhythms" },
-];
 const LENGTHS: { value: RoutineLength; label: string }[] = [
   { value: 10, label: "10 minutes" },
   { value: 20, label: "20 minutes" },
@@ -122,7 +117,7 @@ function loadChoices(): Choices {
       hands: pick(HANDS, c.hands, DEFAULT_CHOICES.hands),
       minorForm: pick(MINOR_FORMS, c.minorForm, DEFAULT_CHOICES.minorForm),
       clefs: pick(CLEFS, c.clefs, DEFAULT_CHOICES.clefs),
-      ear: pick(EARS, c.ear, DEFAULT_CHOICES.ear),
+      ear: pick(EAR_KINDS, c.ear, DEFAULT_CHOICES.ear),
     };
   } catch {
     return DEFAULT_CHOICES;
@@ -153,6 +148,8 @@ export function ExercisesView() {
   }, [setAppMode]);
 
   const { kind, level, clefs, ear } = choices;
+  /** Today's routine is on ear training: only that, under its bar */
+  const routineEar = activeEar(routine);
   // Only scales go in contrary motion, up to two octaves and not in the
   // melodic minor; chords go up to two octaves. The choice made for the
   // others is kept.
@@ -210,7 +207,7 @@ export function ExercisesView() {
       data-testid="exercises"
       style={{
         position: "fixed",
-        top: 44, // under the header
+        top: routineEar ? 44 + ROUTINE_BAR_HEIGHT : 44, // under the header
         left: 0,
         right: 0,
         bottom: 0,
@@ -221,138 +218,148 @@ export function ExercisesView() {
       }}
     >
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 20px 40px" }}>
-        {/* What to practise, and how: the settings show only what's chosen */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "10px 16px",
-            marginBottom: 20,
-          }}
-        >
-          <PillGroup
-            label="Type"
-            options={KINDS}
-            value={kind}
-            onChange={(k) => choose({ kind: k })}
-          />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-            <ChoiceMenu
-              label="Grade"
-              options={LEVELS}
-              value={level}
-              // Each level has its usual length; it can be changed after
-              onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
-            />
-            {kind === "notes" ? (
-              <ChoiceMenu
-                label="Clef"
-                align="right"
-                options={CLEFS}
-                value={clefs}
-                onChange={(c) => choose({ clefs: c })}
+        {routineEar ? (
+          <EarTraining key={routineEar.ear} level={routineEar.level} kind={routineEar.ear} />
+        ) : (
+          <>
+            {/* What to practise, and how: the settings show only what's chosen */}
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "10px 16px",
+                marginBottom: 20,
+              }}
+            >
+              <PillGroup
+                label="Type"
+                options={KINDS}
+                value={kind}
+                onChange={(k) => choose({ kind: k })}
               />
-            ) : kind === "ear" ? (
-              <ChoiceMenu
-                label="Exercise"
-                align="right"
-                options={EARS}
-                value={ear}
-                onChange={(e) => choose({ ear: e })}
-              />
-            ) : (
-              <ChoiceMenu
-                label="Hands"
-                align="right"
-                options={handOptions}
-                value={hands}
-                onChange={(h) => choose({ hands: h })}
-              />
-            )}
-            {kind === "today" && (
-              <ChoiceMenu
-                label="Length"
-                align="right"
-                options={LENGTHS}
-                value={routine?.length ?? DEFAULT_LENGTH}
-                onChange={(length) => prepare({ level, hands: oneOrBoth, length })}
-              />
-            )}
-            {(kind === "scales" || kind === "chords") && (
-              <ChoiceMenu
-                label="Octaves"
-                align="right"
-                options={octaveOptions}
-                value={octaves}
-                onChange={(o) => choose({ octaves: o })}
-              />
-            )}
-          </div>
-        </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                <ChoiceMenu
+                  label="Grade"
+                  options={LEVELS}
+                  value={level}
+                  // Each level has its usual length; it can be changed after
+                  onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
+                />
+                {kind === "notes" ? (
+                  <ChoiceMenu
+                    label="Clef"
+                    align="right"
+                    options={CLEFS}
+                    value={clefs}
+                    onChange={(c) => choose({ clefs: c })}
+                  />
+                ) : kind === "ear" ? (
+                  <ChoiceMenu
+                    label="Exercise"
+                    align="right"
+                    options={EAR_KINDS}
+                    value={ear}
+                    onChange={(e) => choose({ ear: e })}
+                  />
+                ) : (
+                  <ChoiceMenu
+                    label="Hands"
+                    align="right"
+                    options={handOptions}
+                    value={hands}
+                    onChange={(h) => choose({ hands: h })}
+                  />
+                )}
+                {kind === "today" && (
+                  <ChoiceMenu
+                    label="Length"
+                    align="right"
+                    options={LENGTHS}
+                    value={routine?.length ?? DEFAULT_LENGTH}
+                    onChange={(length) => prepare({ level, hands: oneOrBoth, length })}
+                  />
+                )}
+                {(kind === "scales" || kind === "chords") && (
+                  <ChoiceMenu
+                    label="Octaves"
+                    align="right"
+                    options={octaveOptions}
+                    value={octaves}
+                    onChange={(o) => choose({ octaves: o })}
+                  />
+                )}
+              </div>
+            </div>
 
-        {kind === "today" && <Today level={level} hands={oneOrBoth} />}
+            {kind === "today" && <Today level={level} hands={oneOrBoth} />}
 
-        {/* A new round for each grade and clef */}
-        {kind === "notes" && <NoteReading key={`${level}:${clefs}`} level={level} clefs={clefs} />}
-        {kind === "ear" && <EarTraining key={`${level}:${ear}`} level={level} kind={ear} />}
+            {/* A new round for each grade and clef */}
+            {kind === "notes" && (
+              <NoteReading key={`${level}:${clefs}`} level={level} clefs={clefs} />
+            )}
+            {kind === "ear" && <EarTraining key={`${level}:${ear}`} level={level} kind={ear} />}
 
-        {sections.map(
-          ([heading, specs]) =>
-            specs.length > 0 && (
-              <section key={heading} style={{ marginBottom: 20 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "4px 16px",
-                    marginBottom: 8,
-                  }}
-                >
-                  <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>
-                    {heading}
-                  </h2>
-                  {heading === "Scales" && (
-                    <ChoiceMenu
-                      label="Minor scales"
-                      align="right"
-                      options={minorForms}
-                      value={minorForm}
-                      onChange={(f) => choose({ minorForm: f })}
-                    />
-                  )}
-                </div>
-                <div
-                  role="list"
-                  aria-label={heading}
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
-                    gap: 12,
-                  }}
-                >
-                  {specs.map((spec) => {
-                    const id = practiceId(spec);
-                    const isOpen = openDoc?.id === id;
-                    return (
-                      <ExerciseCard
-                        key={id}
-                        spec={spec}
-                        entry={entries.get(id) ?? null}
-                        isOpen={isOpen}
-                        onOpen={() => (isOpen ? setAppMode("practice") : void openExercise(spec))}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            )
-        )}
-        {kind === "sight" && (
-          <DialogButton onClick={() => setMorePieces((n) => n + 1)}>More pieces</DialogButton>
+            {sections.map(
+              ([heading, specs]) =>
+                specs.length > 0 && (
+                  <section key={heading} style={{ marginBottom: 20 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "4px 16px",
+                        marginBottom: 8,
+                      }}
+                    >
+                      <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>
+                        {heading}
+                      </h2>
+                      {heading === "Scales" && (
+                        <ChoiceMenu
+                          label="Minor scales"
+                          align="right"
+                          options={minorForms}
+                          value={minorForm}
+                          onChange={(f) => choose({ minorForm: f })}
+                        />
+                      )}
+                    </div>
+                    <div
+                      role="list"
+                      aria-label={heading}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+                        gap: 12,
+                      }}
+                    >
+                      {specs.map((spec) => {
+                        const id = practiceId(spec);
+                        const isOpen = openDoc?.id === id;
+                        return (
+                          <ExerciseCard
+                            key={id}
+                            spec={spec}
+                            entry={entries.get(id) ?? null}
+                            isOpen={isOpen}
+                            onOpen={() =>
+                              isOpen ? setAppMode("practice") : void openExercise(spec)
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  </section>
+                )
+            )}
+            {kind === "sight" && (
+              <DialogButton onClick={() => setMorePieces((n) => n + 1)}>More pieces</DialogButton>
+            )}
+          </>
         )}
       </div>
     </div>

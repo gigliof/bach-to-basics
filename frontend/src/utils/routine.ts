@@ -1,6 +1,6 @@
 /**
  * The daily routine: a short session put together from what you've practised.
- * A warm-up from your grade, a piece to read at sight, the song you're working
+ * A warm-up from your grade, a piece to read at sight, ear training, the song you're working
  * on, and one you haven't played for a while. Without songs in the library,
  * exercises take their places.
  *
@@ -16,11 +16,20 @@ import {
   levelExercises,
   type ExerciseSpec,
 } from "./exercises";
+import { EAR_KINDS, type EarKind } from "./earTraining";
+import { earTrainingId } from "./exerciseId";
 import { sightId, sightSummary, type PracticeSpec, type SightSpec } from "./sightReading";
 
 export type RoutineLength = 10 | 20 | 30;
 export type RoutineHands = SightSpec["hands"];
-export type RoutineSlot = "warmup" | "sight" | "song" | "review";
+export type RoutineSlot = "warmup" | "sight" | "ear" | "song" | "review";
+
+export interface EarSpec {
+  kind: "ear";
+  ear: EarKind;
+  /** Index in EXERCISE_LEVELS */
+  level: number;
+}
 
 export interface RoutineStep {
   slot: RoutineSlot;
@@ -28,8 +37,8 @@ export interface RoutineStep {
   id: string;
   title: string;
   detail: string;
-  /** What to build; absent: a song in the library */
-  spec?: PracticeSpec;
+  /** What to build, or to listen to; absent: a song in the library */
+  spec?: PracticeSpec | EarSpec;
   minutes: number;
   /** Practised in this step so far */
   seconds: number;
@@ -48,7 +57,7 @@ export interface Routine {
   active: number | null;
 }
 
-/** Minutes for each step; a short session leaves the review out */
+/** Minutes for each step; a short session leaves the ear and the review out */
 const PLANS: Record<RoutineLength, [RoutineSlot, number][]> = {
   10: [
     ["warmup", 2],
@@ -56,16 +65,18 @@ const PLANS: Record<RoutineLength, [RoutineSlot, number][]> = {
     ["song", 5],
   ],
   20: [
-    ["warmup", 4],
+    ["warmup", 3],
     ["sight", 4],
-    ["song", 8],
-    ["review", 4],
+    ["ear", 3],
+    ["song", 7],
+    ["review", 3],
   ],
   30: [
     ["warmup", 5],
     ["sight", 5],
-    ["song", 15],
-    ["review", 5],
+    ["ear", 4],
+    ["song", 12],
+    ["review", 4],
   ],
 };
 
@@ -133,6 +144,17 @@ function sightChoices({ level, hands, log }: RoutineContext): Choice[] {
   return choices;
 }
 
+/** Each kind of ear training: those never practised first, then the longest ago */
+function earChoices({ level, log }: RoutineContext): Choice[] {
+  const last = lastPractised(log);
+  return EAR_KINDS.map(({ value, label }): Choice => ({
+    id: earTrainingId(value),
+    spec: { kind: "ear", ear: value, level },
+    title: `${label} by ear`,
+    detail: `Ear training · ${EXERCISE_LEVELS[level].label}`,
+  })).sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""));
+}
+
 /** Your songs, the most practised of the last days first, then the last opened */
 function songChoices({ library, log, today }: RoutineContext): Choice[] {
   const recent = new Map<string, number>();
@@ -175,6 +197,7 @@ function choicesFor(slot: RoutineSlot, ctx: RoutineContext, taken: Set<string>):
   const free = (list: Choice[]) => list.filter((c) => !taken.has(c.id));
   if (slot === "warmup") return free(exerciseChoices(ctx, "Warm-up"));
   if (slot === "sight") return free(sightChoices(ctx));
+  if (slot === "ear") return free(earChoices(ctx));
   const songs = free(slot === "song" ? songChoices(ctx) : reviewChoices(ctx));
   return songs.length ? songs : free(exerciseChoices(ctx, "Technique"));
 }
@@ -255,6 +278,12 @@ export function leaveStep(routine: Routine): Routine {
 export function stepAfter(routine: Routine, index: number): number | null {
   const next = routine.steps.findIndex((s, i) => i > index && !s.done);
   return next < 0 ? null : next;
+}
+
+/** The ear training being practised in the routine, if that's the step it's on */
+export function activeEar(routine: Routine | null): EarSpec | null {
+  const spec = routine && routine.active !== null ? routine.steps[routine.active]?.spec : null;
+  return spec?.kind === "ear" ? spec : null;
 }
 
 export const allDone = (routine: Routine) => routine.steps.every((s) => s.done);

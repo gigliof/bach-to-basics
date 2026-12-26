@@ -23,7 +23,7 @@ import {
   type EarQuestion,
   type Tap,
 } from "../../utils/earTraining";
-import { EAR_TRAINING_ID } from "../../utils/exerciseId";
+import { earTrainingId } from "../../utils/exerciseId";
 import { keyName, pitchLabel, type Pitch } from "../../utils/musicTheory";
 import { DialogButton } from "../Dialog/Dialog";
 import { Keys } from "./Keys";
@@ -241,7 +241,7 @@ export function EarTraining({ kind, level }: { kind: EarKind; level: number }) {
     // The song must not go on underneath, nor Wait mode take these keys as its own
     const { status, pause } = useAppStore.getState();
     if (status !== "stopped" && status !== "paused") pause();
-    setPracticeSubject(EAR_TRAINING_ID);
+    setPracticeSubject(earTrainingId(kind));
     const onNote = ({ midi, audition }: { midi: number; audition?: boolean }) => {
       if (!audition) play(midi);
     };
@@ -252,7 +252,7 @@ export function EarTraining({ kind, level }: { kind: EarKind; level: number }) {
       syncEngine.stopPhrase();
       setPracticeSubject(null);
     };
-  }, [play]);
+  }, [kind, play]);
 
   const { phase, question, answers, misses, at, chosen, taps, isBest } = round;
   const words = KINDS[kind];

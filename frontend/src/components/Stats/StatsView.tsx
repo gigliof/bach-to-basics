@@ -19,7 +19,8 @@ import {
   songTotals,
   totalSeconds,
 } from "../../store/practiceLog";
-import { EAR_TRAINING_ID, NOTE_READING_ID } from "../../utils/exerciseId";
+import { EAR_KINDS } from "../../utils/earTraining";
+import { NOTE_READING_ID, earTrainingId } from "../../utils/exerciseId";
 import { relativeDay } from "../../store/library";
 import { flushPracticeLog } from "../../hooks/usePracticeTracker";
 
@@ -61,7 +62,13 @@ export function StatsView() {
     library.map((s) => [s.id, s])
   );
   titles.set(NOTE_READING_ID, { title: "Note reading" });
-  titles.set(EAR_TRAINING_ID, { title: "Ear training" });
+  for (const { value, label } of EAR_KINDS)
+    titles.set(earTrainingId(value), { title: `${label} by ear` });
+  /** Practised in Exercises, not as a piece that opens */
+  const inExercises = new Set([
+    NOTE_READING_ID,
+    ...EAR_KINDS.map(({ value }) => earTrainingId(value)),
+  ]);
   // Songs deleted since still count in the totals, but aren't listed
   const top = stats.songs.filter((s) => titles.has(s.songId)).slice(0, TOP_SONGS);
 
@@ -139,7 +146,7 @@ export function StatsView() {
                     <li key={s.songId}>
                       <button
                         onClick={() =>
-                          s.songId === NOTE_READING_ID || s.songId === EAR_TRAINING_ID
+                          inExercises.has(s.songId)
                             ? setAppMode("exercises")
                             : openDoc?.id === s.songId
                               ? setAppMode("practice")

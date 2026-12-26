@@ -1,20 +1,21 @@
 /**
- * Over the practice screen while a step of today's routine is open: what it
- * is, the time left, and on to the next. The clock runs while you practise, by
+ * Over the practice screen, or ear training, while a step of today's routine is
+ * open: what it is, the time left, and on to the next. The clock runs while you practise, by
  * the same rule as Stats. When it runs out nothing stops: it only says so.
  */
 import { useEffect } from "react";
 import { dayKey } from "../../store/practiceLog";
 import { useRoutine } from "../../store/routine";
 import { useAppStore } from "../../store/useAppStore";
-import { stepAfter, timeLeft } from "../../utils/routine";
+import { activeEar, stepAfter, timeLeft } from "../../utils/routine";
 import { DialogButton } from "../Dialog/Dialog";
+import { ROUTINE_BAR_HEIGHT } from "./routineBarHeight";
 
 export function RoutineBar() {
   const { routine, begin, next, end } = useRoutine();
   const openId = useAppStore((s) => s.document?.id);
   const loading = useAppStore((s) => s.isLoadingDocument);
-  const inPractice = useAppStore((s) => s.appMode === "practice");
+  const appMode = useAppStore((s) => s.appMode);
   const going = routine !== null && routine.active !== null;
 
   // Left open since another day: that session is over
@@ -33,16 +34,18 @@ export function RoutineBar() {
   const { steps, active } = routine;
   const step = steps[active];
   const over = step.seconds >= step.minutes * 60;
-  // Another song was opened meanwhile: the clock waits for this one
-  const away = openId !== step.id && !loading;
+  // Ear training is in Exercises, everything else in Practice. Gone elsewhere,
+  // or to another song: the clock waits
+  const inEar = activeEar(routine) !== null && appMode === "exercises";
+  const away = activeEar(routine) ? !inEar : openId !== step.id && !loading;
 
   return (
     <section
       aria-label="Today's routine"
       data-testid="routine-bar"
-      inert={!inPractice}
+      inert={appMode !== "practice" && !inEar}
       className="flex-shrink-0"
-      style={{ background: "var(--color-surface)" }}
+      style={{ height: ROUTINE_BAR_HEIGHT, background: "var(--color-surface)" }}
     >
       <div
         style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 10px" }}
