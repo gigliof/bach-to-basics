@@ -1,9 +1,9 @@
 /**
  * Exercises, by level, made by the app: today's routine (Today.tsx), scales, arpeggios and chords
  * (utils/exercises.ts), pieces to play at sight (utils/sightReading.ts) and
- * note reading cards (NoteReading.tsx). Opening an exercise or a piece takes
+ * note reading cards (NoteReading.tsx) and ear training (EarTraining.tsx). Opening an exercise or a piece takes
  * it to Practice like any song, so Wait mode, Test Mode and the hands work
- * with it; the cards stay here.
+ * with it; the cards and the ear stay here.
  *
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice.
@@ -25,6 +25,7 @@ import {
 } from "../../utils/exercises";
 import { DEFAULT_LENGTH, useRoutine } from "../../store/routine";
 import type { RoutineLength } from "../../utils/routine";
+import type { EarKind } from "../../utils/earTraining";
 import type { ClefChoice } from "../../utils/noteReading";
 import {
   practiceId,
@@ -35,11 +36,12 @@ import {
 import { DialogButton } from "../Dialog/Dialog";
 import { Pill } from "../Library/LibraryView";
 import { ChoiceMenu } from "./ChoiceMenu";
+import { EarTraining } from "./EarTraining";
 import { NoteReading } from "./NoteReading";
 import { PillGroup } from "./PillGroup";
 import { Today } from "./Today";
 
-type Kind = "today" | "scales" | "chords" | "sight" | "notes";
+type Kind = "today" | "scales" | "chords" | "sight" | "notes" | "ear";
 
 interface Choices {
   kind: Kind;
@@ -49,6 +51,7 @@ interface Choices {
   hands: ExerciseHands;
   minorForm: MinorForm;
   clefs: ClefChoice;
+  ear: EarKind;
 }
 
 const STORAGE_KEY = "b2b-exercises";
@@ -59,6 +62,7 @@ const DEFAULT_CHOICES: Choices = {
   hands: "right",
   minorForm: "harmonic",
   clefs: "treble",
+  ear: "intervals",
 };
 
 const KINDS: { value: Kind; label: string }[] = [
@@ -67,6 +71,7 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: "chords", label: "Chords" },
   { value: "sight", label: "Sight-reading" },
   { value: "notes", label: "Note reading" },
+  { value: "ear", label: "Ear" },
 ];
 const LEVELS = EXERCISE_LEVELS.map((l, i) => ({ value: i, label: l.label }));
 const OCTAVES: { value: Octaves; label: string }[] = [
@@ -90,6 +95,12 @@ const CLEFS: { value: ClefChoice; label: string }[] = [
   { value: "bass", label: "Bass clef" },
   { value: "both", label: "Both clefs" },
 ];
+const EARS: { value: EarKind; label: string }[] = [
+  { value: "intervals", label: "Intervals" },
+  { value: "chords", label: "Chords" },
+  { value: "melodies", label: "Melodies" },
+  { value: "rhythms", label: "Rhythms" },
+];
 const LENGTHS: { value: RoutineLength; label: string }[] = [
   { value: 10, label: "10 minutes" },
   { value: 20, label: "20 minutes" },
@@ -111,6 +122,7 @@ function loadChoices(): Choices {
       hands: pick(HANDS, c.hands, DEFAULT_CHOICES.hands),
       minorForm: pick(MINOR_FORMS, c.minorForm, DEFAULT_CHOICES.minorForm),
       clefs: pick(CLEFS, c.clefs, DEFAULT_CHOICES.clefs),
+      ear: pick(EARS, c.ear, DEFAULT_CHOICES.ear),
     };
   } catch {
     return DEFAULT_CHOICES;
@@ -140,7 +152,7 @@ export function ExercisesView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [setAppMode]);
 
-  const { kind, level, clefs } = choices;
+  const { kind, level, clefs, ear } = choices;
   // Only scales go in contrary motion, up to two octaves and not in the
   // melodic minor; chords go up to two octaves. The choice made for the
   // others is kept.
@@ -242,6 +254,14 @@ export function ExercisesView() {
                 value={clefs}
                 onChange={(c) => choose({ clefs: c })}
               />
+            ) : kind === "ear" ? (
+              <ChoiceMenu
+                label="Exercise"
+                align="right"
+                options={EARS}
+                value={ear}
+                onChange={(e) => choose({ ear: e })}
+              />
             ) : (
               <ChoiceMenu
                 label="Hands"
@@ -276,6 +296,7 @@ export function ExercisesView() {
 
         {/* A new round for each grade and clef */}
         {kind === "notes" && <NoteReading key={`${level}:${clefs}`} level={level} clefs={clefs} />}
+        {kind === "ear" && <EarTraining key={`${level}:${ear}`} level={level} kind={ear} />}
 
         {sections.map(
           ([heading, specs]) =>

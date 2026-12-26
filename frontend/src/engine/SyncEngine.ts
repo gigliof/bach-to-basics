@@ -2,7 +2,7 @@ import * as Tone from "tone";
 import bus from "./EventBus";
 import { MidiClock } from "./MidiClock";
 import { AudioEngine } from "./AudioEngine";
-import type { InstrumentId } from "./AudioEngine";
+import type { InstrumentId, PhraseNote } from "./AudioEngine";
 import type { MusicDocument, NoteEvent, PlaybackStatus } from "@bach-to-basics/shared";
 import { pedalReleaseTimes } from "../utils/sustainPlayback";
 
@@ -32,6 +32,14 @@ const YT_DRIFT_THRESHOLD = 0.25;
 // Audio contexts render (silence) continuously while running, which drains
 // tablet batteries; suspend them this long after playback pauses or stops.
 const AUDIO_SLEEP_MS = 8000;
+
+/** The metronome's sound */
+const createClick = () =>
+  new Tone.Synth({
+    oscillator: { type: "triangle" },
+    envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 },
+    volume: -8,
+  }).toDestination();
 
 export interface SyncEngineState {
   status: PlaybackStatus;
@@ -248,11 +256,7 @@ class SyncEngine {
 
     // Ensure metronome synth exists
     if (!this.metronome) {
-      this.metronome = new Tone.Synth({
-        oscillator: { type: "triangle" },
-        envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 },
-        volume: -8,
-      }).toDestination();
+      this.metronome = createClick();
     }
 
     this.emitState("playing"); // Show as playing during count-in
@@ -400,11 +404,7 @@ class SyncEngine {
     this._state.metronomeEnabled = on;
     if (on && !this.metronome) {
       // Lazy-create the synth so AudioContext is already started
-      this.metronome = new Tone.Synth({
-        oscillator: { type: "triangle" },
-        envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 },
-        volume: -8,
-      }).toDestination();
+      this.metronome = createClick();
     }
     if (!on) this.lastBeatCrossed = -1;
     this.emitState(this._state.status);
@@ -519,6 +519,49 @@ class SyncEngine {
       this.pendingMidiPlays.delete(midi);
       this.audio.playMidi(midi, velocity);
     }
+  }
+
+  private phrase = 0;
+
+  /**
+   * Play notes to be heard and answered (ear training), after clicks at
+   * `clicks` (seconds, like the notes). Resolves when they start, once the
+   * instrument is ready; false if stopPhrase() or another phrase came first.
+   */
+  async playPhrase(notes: PhraseNote[], clicks: number[] = []): Promise<boolean> {
+    this.stopPhrase();
+    const id = ++this.phrase;
+    this.cancelAudioSleep();
+    // Not awaited: without a press on the screen first, the browser never answers
+    void this.wakeAudio();
+    await this.audio.load();
+    if (id !== this.phrase) return false;
+    this.audio.playPhrase(notes);
+    if (clicks.length) {
+      this.phraseClick = createClick();
+      const now = Tone.immediate();
+      for (const at of clicks) this.phraseClick.triggerAttackRelease("G5", "32n", now + at);
+    }
+    // Longer than the usual wait: the phrase itself must not be cut
+    const seconds = Math.max(0, ...notes.map((n) => n.at + n.duration), ...clicks);
+    this.phraseTimer = setTimeout(() => {
+      const { status } = this._state;
+      if (status === "paused" || status === "stopped") this.scheduleAudioSleep();
+    }, seconds * 1000);
+    return true;
+  }
+
+  private phraseTimer: ReturnType<typeof setTimeout> | undefined;
+  private phraseClick: Tone.Synth | null = null;
+
+  stopPhrase() {
+    this.phrase++;
+    clearTimeout(this.phraseTimer);
+    this.audio.stopPhrase();
+    this.phraseClick?.dispose(); // with the clicks still to come
+    this.phraseClick = null;
+    const { status } = this._state;
+    if (status === "paused" || status === "stopped") this.scheduleAudioSleep();
   }
 
   stopMidi(midi: number) {

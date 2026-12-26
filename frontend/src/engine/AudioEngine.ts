@@ -78,6 +78,14 @@ export async function createPlayer(
 
 // ── AudioEngine ───────────────────────────────────────────────────────────────
 
+/** A note played by the app for you to hear, not part of the open song */
+export interface PhraseNote {
+  midi: number;
+  /** Seconds from the start of the phrase */
+  at: number;
+  duration: number;
+}
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private player: Player | null = null;
@@ -185,6 +193,18 @@ export class AudioEngine {
     // Resume in case the AudioContext was created before a user gesture.
     this.ctx?.resume();
     this.player.start({ note: midi, velocity, stopId: midi });
+  }
+
+  /** Notes to hear, `at` and `duration` in seconds from now. stopPhrase() cancels the rest */
+  playPhrase(notes: PhraseNote[]) {
+    if (!this.player || !this._loaded || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (const { midi, at, duration } of notes)
+      this.player.start({ note: midi, velocity: 85, time: now + at, duration, stopId: "phrase" });
+  }
+
+  stopPhrase() {
+    this.player?.stop({ stopId: "phrase" });
   }
 
   stopNote(midi: number) {

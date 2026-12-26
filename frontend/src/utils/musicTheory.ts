@@ -50,3 +50,9 @@ export const keyLabel = (name: string) => name.replace("#", "♯").replace(/(?<=
 /** The name of a pitch without its octave: "B♭" */
 export const pitchLabel = ({ step, alter }: Pick<Pitch, "step" | "alter">) =>
   step + (alter > 0 ? (alter === 2 ? "𝄪" : "♯") : alter < 0 ? "♭".repeat(-alter) : "");
+
+const SHARPS = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const FLATS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+/** The name of a key, "C♯4" */
+export const keyName = (midi: number, flat = false) =>
+  `${(flat ? FLATS : SHARPS)[midi % 12]}${Math.floor(midi / 12) - 1}`;

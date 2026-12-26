@@ -61,6 +61,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
   - **Chords**: major and minor chords through their inversions, solid and broken, and dominant sevenths from Grade 3.
   - **Sight-reading**: short pieces written for each grade, as many as you like, for one hand or both; no fingering is given.
   - **Note reading**: a note on the treble or bass staff to find on the piano (or on the screen), in rounds of 20; missed notes come back, and your best round is kept.
+  - **Ear**: intervals, chords, melodies and rhythms to play back by ear on the piano (or on the screen), in rounds of 10. Listen as often as you like; a rhythm is written out after your first try, with each of your notes marked in time, early or late.
 - **Stats**: days in a row, minutes per day, a practice calendar and your most practised songs. Time counts while a song plays and while you play with it paused, and stays on your device.
 - **Fingering**: generated when the score has none, kept when it has, with the gaps filled in. It's worked out in the browser for the whole piece, chords included; a number is in the colour of the hand that plays it, which can be the other one when a chord is too wide. Fingers show on the keys ahead of time and on the falling notes. Change any finger by tapping a note with the Pencil or right-clicking it, and revert your edits.
 
