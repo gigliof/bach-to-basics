@@ -438,6 +438,28 @@ export const sightTitle = ({ level, piece, hands }: SightSpec) =>
 export const sightId = ({ level, piece, hands }: SightSpec) =>
   `${EXERCISE_ID_PREFIX}sight:${level}:${piece}:${hands}`;
 
+/** The piece an id stands for; null: it's of something else */
+export function sightFromId(id: string): SightSpec | null {
+  const m = id.match(/^exercise:sight:(\d+):(\d+):(right|left|both)$/);
+  if (!m || !EXERCISE_LEVELS[Number(m[1])]) return null;
+  return {
+    kind: "sight",
+    level: Number(m[1]),
+    piece: Number(m[2]),
+    hands: m[3] as SightSpec["hands"],
+  };
+}
+
+/** The first piece of a grade that isn't among `taken` (ids) */
+export function unreadSight(
+  { level, hands }: Pick<SightSpec, "level" | "hands">,
+  taken: ReadonlySet<string>
+): SightSpec {
+  const spec: SightSpec = { kind: "sight", level, piece: 1, hands };
+  while (taken.has(sightId(spec))) spec.piece++;
+  return spec;
+}
+
 export function buildSight(spec: SightSpec): MusicDocument {
   const { tonic, mode, metre, parts } = sightParts(spec);
   const [numerator, denominator] = metre.split("/").map(Number);

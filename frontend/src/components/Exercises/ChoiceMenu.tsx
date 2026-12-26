@@ -14,7 +14,7 @@ export function ChoiceMenu<T extends string | number>({
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  /** The side of the button the menu lines up with */
+  /** The side of the button the menu lines up with (the left, if there's no room for the right) */
   align?: "left" | "right";
   /** Opens above the button: for one at the bottom of the screen */
   up?: boolean;
@@ -106,6 +106,12 @@ export function ChoiceMenu<T extends string | number>({
       </button>
       {open && (
         <div
+          ref={(menu) => {
+            // On a narrow screen the row wraps, and the button can end up at the left
+            if (!menu || menu.getBoundingClientRect().left >= 0) return;
+            menu.style.right = "auto";
+            menu.style.left = "0";
+          }}
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKey}

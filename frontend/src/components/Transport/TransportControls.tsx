@@ -59,7 +59,8 @@ export function TransportControls() {
     !!(doc?.musicXml || doc?.mxlBuffer);
   const testRunning = testState?.phase === "running";
   const { fixing, setFixing } = useScoreFix();
-  const canFix = !!doc?.musicXml && !isExerciseId(doc.id) && !testRunning;
+  // (Not before its notes are in: they'd come without what was fixed)
+  const canFix = !!doc?.musicXml && doc.notes.length > 0 && !isExerciseId(doc.id) && !testRunning;
 
   const [speedOpen, setSpeedOpen] = useState(false);
   const [speedRect, setSpeedRect] = useState<{ bottom: number; right: number } | null>(null);
@@ -634,7 +635,9 @@ export function TransportControls() {
               title={
                 canFix
                   ? "Fix a note on the score that was read or written wrong"
-                  : "Notes can be fixed in your own songs, not in the app's exercises"
+                  : doc && isExerciseId(doc.id)
+                    ? "Notes can be fixed in your own songs, not in the app's exercises"
+                    : "Notes can't be fixed yet: the score isn't ready to play, or a test is running"
               }
               aria-label="Fix notes on the score"
               aria-pressed={fixing}

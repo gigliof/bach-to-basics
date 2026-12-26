@@ -278,7 +278,11 @@ export function computeMeasureSeconds(
     const sec = tickToSeconds(measureTick, tempoMap, ppq);
     if (sec > totalDuration + 1) break;
     measures.push(sec);
-    measureTick += ticksPerMeasure;
+    // A time signature always starts a bar: the one before may be an upbeat
+    measureTick = Math.min(
+      measureTick + ticksPerMeasure,
+      timeSignatures[tsIdx + 1]?.tick ?? Infinity
+    );
     if (measures.length > 2000) break; // safety cap
   }
 
@@ -308,7 +312,7 @@ export function computeBeatSeconds(
     const sec = tickToSeconds(beatTick, tempoMap, ppq);
     if (sec > totalDuration + 1) break;
     beats.push(sec);
-    beatTick += ticksPerBeat;
+    beatTick = Math.min(beatTick + ticksPerBeat, timeSignatures[tsIdx + 1]?.tick ?? Infinity);
     if (beats.length > 20000) break; // safety cap
   }
 

@@ -20,6 +20,16 @@ frontend/public/demo.musicxml
     after the Bach-Gesellschaft edition), which its typesetter placed in the
     public domain: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=75
 
+frontend/src/studies/*.mxl
+    65 studies by J. S. Bach, Beyer, Burgmüller, Czerny, Duvernoy, Gurlitt,
+    Heller and Lemoine. The music and the scores are in the public domain
+    (Public Domain Mark or CC0). They were picked by the Keyframe Library
+    (https://github.com/NobiDevs/keyframe-library) from PDMX, a dataset by
+    Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick and Julian McAuley,
+    licensed under CC BY 4.0: https://doi.org/10.5281/zenodo.15571083
+    Changed here: titles, headers, chord symbols and page layout were cleaned
+    up, some tempos set, and a few mistakes in the notation corrected.
+
 ────────────────────────────────────────────────────────────────────────────
 Frontend dependencies (selected - full list in frontend/package.json)
 ────────────────────────────────────────────────────────────────────────────

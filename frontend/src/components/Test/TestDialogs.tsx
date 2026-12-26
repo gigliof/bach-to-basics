@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Buttons, Dialog, DialogButton, Segmented } from "../Dialog/Dialog";
 import { useAppStore } from "../../store/useAppStore";
+import { nextPiece, useSkipped } from "../../store/nextPiece";
+import { useRoutine } from "../../store/routine";
+import { sightFromId } from "../../utils/sightReading";
 import type { TestHand } from "../../engine/TestScorer";
 import type { BestScore } from "../../utils/bestScores";
 
@@ -111,9 +114,23 @@ function scoreColor(score: number): string {
 
 function TestResults() {
   const testState = useAppStore((s) => s.testState);
-  const { startTest, closeTest } = useAppStore();
+  const { startTest, closeTest, openExercise, document: doc } = useAppStore();
+  const { routine } = useRoutine();
   if (testState?.phase !== "results") return null;
   const { result, hands, tempoPct, section, previousBest, isNewBest } = testState;
+  // Reading at sight goes on with another piece; in today's routine, its bar
+  // says what's next
+  const inRoutine =
+    !!routine && routine.active !== null && routine.steps[routine.active]?.id === doc?.id;
+  const sight = doc && !inRoutine ? sightFromId(doc.id) : null;
+  const again = () => startTest(handsFor(choiceFor(hands)));
+  const openNext = () => {
+    if (!sight) return;
+    closeTest();
+    void openExercise(
+      nextPiece(sight, useAppStore.getState().library, useSkipped.getState().skipped)
+    );
+  };
   const handLabel =
     hands.length === 2 ? "Both hands" : `${hands[0] === "left" ? "Left" : "Right"} hand`;
 
@@ -159,9 +176,14 @@ function TestResults() {
 
       <Buttons>
         <DialogButton onClick={closeTest}>Close</DialogButton>
-        <DialogButton primary onClick={() => startTest(handsFor(choiceFor(hands)))} autoFocus>
+        <DialogButton primary={!sight} onClick={again} autoFocus={!sight}>
           Try again
         </DialogButton>
+        {sight && (
+          <DialogButton primary onClick={openNext} autoFocus>
+            Next piece
+          </DialogButton>
+        )}
       </Buttons>
     </Dialog>
   );

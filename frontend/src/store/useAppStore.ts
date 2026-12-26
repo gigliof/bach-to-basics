@@ -44,6 +44,8 @@ import { midiAsFixed } from "../utils/fixedMidi";
 import type { PitchColorMode } from "../utils/pitchColors";
 import { buildPractice, practiceHands, practiceId, type PracticeSpec } from "../utils/sightReading";
 import { isExerciseId } from "../utils/exerciseId";
+import { playScore } from "../utils/scoreDocument";
+import { loadStudy, studyId, type Study } from "../utils/studies";
 
 /** Practice: the player; Library: your songs; Exercises: scales, chords and
  * reading, made by the app; Stats: your practice time */
@@ -129,7 +131,12 @@ export interface AppSettings {
   noteFilter: NoteFilter;
   colorTheme: ColorTheme;
   customColors: CustomColors;
+  /** The view showing: of these two, the one for what's open */
   layoutMode: LayoutMode;
+  /** The view last chosen for your songs ("": saved before the two were apart) */
+  songLayoutMode: LayoutMode | "";
+  /** The same for exercises, studies and sight-reading, which are there to be read */
+  exerciseLayoutMode: LayoutMode;
   metronomeEnabled: boolean;
   // ── New settings ──────────────────────────────────────────────────────────
   /** Note labels on the piano keyboard */
@@ -316,8 +323,8 @@ export interface AppState {
   refreshLibrary: () => Promise<void>;
   /** Open a song from the library, with its practice settings */
   openSong: (id: string) => Promise<void>;
-  /** Open a scale, a chord or a sight-reading piece, with its practice settings from last time */
-  openExercise: (spec: PracticeSpec) => Promise<void>;
+  /** Open a scale, a chord, a sight-reading piece or a study, with its practice settings from last time */
+  openExercise: (spec: PracticeSpec | Study) => Promise<void>;
   /** Rename a song or (un)mark it as a favourite */
   updateSong: (
     id: string,
@@ -365,9 +372,22 @@ function getInitialTheme(): "dark" | "light" {
 /** A view this version doesn't have (saved by another build) falls back to the default. */
 function knownLayout(settings: AppSettings): AppSettings {
   const known: LayoutMode[] = ["falling", "sheet", "piano", "all"];
-  return known.includes(settings.layoutMode)
-    ? settings
-    : { ...settings, layoutMode: DEFAULT_SETTINGS.layoutMode };
+  const or = (mode: LayoutMode | "", fallback: LayoutMode) =>
+    known.includes(mode as LayoutMode) ? (mode as LayoutMode) : fallback;
+  const layoutMode = or(settings.layoutMode, "falling");
+  return {
+    ...settings,
+    layoutMode,
+    songLayoutMode: or(settings.songLayoutMode, layoutMode),
+    exerciseLayoutMode: or(settings.exerciseLayoutMode, "sheet"),
+  };
+}
+
+/** The view to open a document in: exercises and your songs each keep their own */
+function layoutFor(doc: MusicDocument, settings: AppSettings): LayoutMode {
+  return isExerciseId(doc.id)
+    ? settings.exerciseLayoutMode
+    : settings.songLayoutMode || settings.layoutMode;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -385,6 +405,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   colorTheme: "cascade",
   customColors: { leftHand: "#9333ea", rightHand: "#22d3ee", unknown: "#a855f7" },
   layoutMode: "falling",
+  songLayoutMode: "",
+  exerciseLayoutMode: "sheet",
   metronomeEnabled: false,
   // ── New defaults ──────────────────────────────────────────────────────────
   noteLabelMode: "c_only",
@@ -1073,7 +1095,15 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     updateSettings: (patch) => {
-      set((s) => ({ settings: { ...s.settings, ...patch } }));
+      set((s) => {
+        const settings = { ...s.settings, ...patch };
+        if (patch.layoutMode) {
+          if (s.document && isExerciseId(s.document.id))
+            settings.exerciseLayoutMode = patch.layoutMode;
+          else settings.songLayoutMode = patch.layoutMode;
+        }
+        return { settings };
+      });
       // Sync practice settings to the engine immediately
       if ("transposeSemitones" in patch && patch.transposeSemitones !== undefined)
         syncEngine.setTranspose(patch.transposeSemitones);
@@ -1107,7 +1137,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
     resetSettings: () => {
       // Keep the current theme: it has its own toggle and storage
-      set((s) => ({ settings: { ...DEFAULT_SETTINGS, theme: s.settings.theme } }));
+      set((s) => {
+        const settings = knownLayout({ ...DEFAULT_SETTINGS, theme: s.settings.theme });
+        if (s.document) settings.layoutMode = layoutFor(s.document, settings);
+        return { settings };
+      });
       applySettingsToEngine(DEFAULT_SETTINGS);
       syncEngine.setMetronome(DEFAULT_SETTINGS.metronomeEnabled);
     },
@@ -1143,16 +1177,28 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     openExercise: async (spec) => {
-      const id = practiceId(spec);
+      const study = spec.kind === "study";
+      const id = study ? studyId(spec) : practiceId(spec);
       const known = get().library.some((e) => e.id === id);
       const kept = known ? await loadSong(id) : null;
       // Fingers or drawings of your own: that copy. Else it's made again, so
       // a correction to the app's exercises reaches the ones already opened.
-      const edited = !!kept && (!!kept.fingerSnapshot || !!kept.annotations?.length);
-      const doc = edited ? kept : buildPractice(spec);
+      // (A study may come without fingers: the ones generated for it stay)
+      const edited =
+        !!kept &&
+        (!!kept.fingerSnapshot ||
+          !!kept.annotations?.length ||
+          (study && kept.fingeringVersion === "auto"));
+      let doc: MusicDocument;
+      try {
+        doc = edited ? kept : study ? await loadStudy(spec) : buildPractice(spec);
+      } catch {
+        set({ loadError: "Couldn't open this study. Check your connection and try again." });
+        return;
+      }
       // A hand switched off earlier would leave a one-hand exercise silent
       const { activeHands } = get().settings;
-      const played = practiceHands(spec);
+      const played = study ? (["right", "left"] as const) : practiceHands(spec);
       if (played.some((h) => !activeHands.has(h)))
         get().setActiveHands(new Set([...activeHands, ...played]));
       set((s) => ({
@@ -1160,9 +1206,11 @@ export const useAppStore = create<AppState>((set, get) => {
         appMode: "practice",
         loadError: null,
         // The fingering is the point of a scale: shown the first time.
-        // (A sight-reading piece has none)
+        // (A sight-reading piece has none, nor do some studies)
         settings:
-          known || spec.kind === "sight" ? s.settings : { ...s.settings, showFingering: true },
+          known || doc.fingeringVersion === "none" || spec.kind === "sight"
+            ? s.settings
+            : { ...s.settings, showFingering: true },
       }));
       await syncEngine.loadDocument(doc);
     },
@@ -1304,6 +1352,15 @@ let docSaveTimer: ReturnType<typeof setTimeout> | undefined;
 let practiceSaveTimer: ReturnType<typeof setTimeout> | undefined;
 /** The song whose practice settings are in effect (applied when it loaded) */
 let practiceSongId: string | null = null;
+
+// Another piece: in the view its kind was last seen in. (Set here, first, so
+// it's in place wherever the piece came from)
+useAppStore.subscribe(({ document: doc, settings }, prev) => {
+  if (!doc || doc.id === prev.document?.id) return;
+  const layoutMode = layoutFor(doc, settings);
+  if (layoutMode !== settings.layoutMode)
+    useAppStore.setState((s) => ({ settings: { ...s.settings, layoutMode } }));
+});
 
 useAppStore.subscribe((state, prev) => {
   if (state.settings !== prev.settings) {
@@ -1716,6 +1773,29 @@ function applyFingeringFromXml(notes: NoteEvent[], annotatedXml: string): NoteEv
   return applyFingeringMarks(notes, marks);
 }
 
+/** The server couldn't say how a score is played: work it out here */
+async function playWithoutServer(doc: MusicDocument): Promise<void> {
+  let played: MusicDocument | null = null;
+  try {
+    played = doc.musicXml ? playScore(doc.id, doc.title, doc.musicXml) : null;
+  } catch (err) {
+    console.warn(err);
+  }
+  if (useAppStore.getState().document?.id !== doc.id) return;
+  if (!played?.notes.length) {
+    useAppStore.setState({
+      loadError: "Couldn't work out the notes of this score: it can be read, but not played.",
+    });
+    return;
+  }
+  const fingers = played.fingeringVersion === "manual";
+  useAppStore.setState((s) => ({
+    document: played,
+    settings: fingers ? { ...s.settings, showFingering: true } : s.settings,
+  }));
+  await syncEngine.loadDocument(played);
+}
+
 async function fetchMidiFromXml(
   xmlBytes: ArrayBuffer,
   filename: string,
@@ -1726,10 +1806,15 @@ async function fetchMidiFromXml(
   const form = new FormData();
   form.append("file", blob, filename);
 
-  const res = await fetch("/api/transcribe/musicxml2midi", { method: "POST", body: form });
-  if (!res.ok) return;
-
-  const midiBuffer = await res.arrayBuffer();
+  let midiBuffer: ArrayBuffer;
+  try {
+    const res = await fetch("/api/transcribe/musicxml2midi", { method: "POST", body: form });
+    if (!res.ok) throw new Error(`The server answered ${res.status}`);
+    midiBuffer = await res.arrayBuffer();
+  } catch {
+    await playWithoutServer(doc);
+    return;
+  }
   const bufferForDoc = midiBuffer.slice(0);
 
   // Parse notes from the returned MIDI

@@ -4,10 +4,12 @@ import { isExerciseId } from "../utils/exerciseId";
 import { tonicPc } from "../utils/musicTheory";
 import {
   buildSight,
+  sightFromId,
   sightId,
   sightParts,
   sightPlan,
   sightSummary,
+  unreadSight,
   type SightSpec,
 } from "../utils/sightReading";
 
@@ -26,6 +28,21 @@ const melodyOf = (s: SightSpec) =>
   sightParts(s).parts[0].events.flatMap((e) => e.notes.map((n) => n.midi));
 
 describe("sight-reading pieces", () => {
+  it("are found again from their ids", () => {
+    for (const s of all) expect(sightFromId(sightId(s))).toEqual(s);
+    for (const id of ["exercise:study:x", "a-song", "exercise:sight:99:1:both"])
+      expect(sightFromId(id)).toBeNull();
+  });
+
+  it("go on with the first one not taken, for each grade and hands", () => {
+    const of = { level: 2, hands: "both" as const };
+    const id = (piece: number, hands: SightSpec["hands"] = "both") =>
+      sightId({ kind: "sight", level: 2, piece, hands });
+    expect(unreadSight(of, new Set()).piece).toBe(1);
+    expect(unreadSight(of, new Set([id(1), id(2), id(4)])).piece).toBe(3);
+    expect(unreadSight(of, new Set([id(1, "left")])).piece).toBe(1);
+  });
+
   it("come out the same every time, and differ from each other", () => {
     const s = all[50];
     expect(buildSight(s).musicXml).toBe(buildSight(s).musicXml);

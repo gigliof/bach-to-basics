@@ -55,11 +55,12 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
-- **Exercises**, made by the app, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score:
+- **Exercises**, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score. They open in the Sheet view; pick another and they keep it, apart from your songs:
   - **Today**: a daily session of 10, 20 or 30 minutes, planned from what you've been playing: a warm-up from your grade, a piece to read at sight, some ear training, the song you're working on and one you haven't played for a while (10 minutes leave out the ear and the old song). Swap any step, stop halfway and carry on later the same day.
   - **Scales**: major, the three minors, chromatic and arpeggios in every key, with the usual fingering, up to three octaves; right hand, left hand, both, or contrary motion.
   - **Chords**: major and minor chords through their inversions, solid and broken, and dominant sevenths from Grade 3.
-  - **Sight-reading**: short pieces written for each grade, as many as you like, for one hand or both; no fingering is given.
+  - **Studies**: 65 by Bach, Beyer, Burgmüller, Czerny, Duvernoy, Gurlitt, Heller and Lemoine, in five levels, from Czerny's first recreations to _The Art of Finger Dexterity_. They come with the app and open without the server.
+  - **Sight-reading**: short pieces written for each grade, as many as you like, for one hand or both; no fingering is given. It always offers one you haven't seen, also after a Test, and keeps those you've played below.
   - **Note reading**: a note on the treble or bass staff to find on the piano (or on the screen), in rounds of 20; missed notes come back, and your best round is kept.
   - **Ear**: intervals, chords, melodies and rhythms to play back by ear on the piano (or on the screen), in rounds of 10. Listen as often as you like; a rhythm is written out after your first try, with each of your notes marked in time, early or late.
 - **Stats**: days in a row, minutes per day, a practice calendar and your most practised songs. Time counts while a song plays and while you play with it paused, and stays on your device.
@@ -76,7 +77,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr). The file's **sustain pedal** is played as on a piano.
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose, at the same level whatever the instrument). **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog, no LilyPond needed.
-- **Installable** as an app (PWA) and usable offline once loaded. **Clear all data** erases everything the app keeps on the device.
+- **Installable** as an app (PWA) and usable offline once loaded: a MusicXML score plays without the backend too. **Clear all data** erases everything the app keeps on the device.
 - **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected.
 
 ## Getting started
@@ -201,4 +202,4 @@ Bug reports, ideas and pull requests are welcome: open an [issue](https://github
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own licenses; see [NOTICE](NOTICE). alphaTab is MPL-2.0 (fine as long as its own files aren't modified), and Audiveris is AGPL-3.0 and not bundled: you install it separately.
+[MIT](LICENSE). Third-party components keep their own licenses; see [NOTICE](NOTICE). The studies are public domain scores from [PDMX](https://doi.org/10.5281/zenodo.15571083) (CC BY 4.0), by way of the [Keyframe Library](https://github.com/NobiDevs/keyframe-library). alphaTab is MPL-2.0 (fine as long as its own files aren't modified), and Audiveris is AGPL-3.0 and not bundled: you install it separately.

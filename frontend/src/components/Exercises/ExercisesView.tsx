@@ -1,9 +1,11 @@
 /**
- * Exercises, by level, made by the app: today's routine (Today.tsx), scales, arpeggios and chords
- * (utils/exercises.ts), pieces to play at sight (utils/sightReading.ts) and
- * note reading cards (NoteReading.tsx) and ear training (EarTraining.tsx). Opening an exercise or a piece takes
- * it to Practice like any song, so Wait mode, Test Mode and the hands work
- * with it; the cards and the ear stay here.
+ * Exercises, by level: today's routine (Today.tsx), scales, arpeggios and
+ * chords made by the app (utils/exercises.ts), studies by the composers who
+ * taught with them (utils/studies.ts), pieces to play at sight
+ * (utils/sightReading.ts), note reading cards (NoteReading.tsx) and ear
+ * training (EarTraining.tsx). Opening an exercise, a study or a piece takes it
+ * to Practice like any song, so Wait mode, Test Mode and the hands work with
+ * it; the cards and the ear stay here.
  *
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice.
@@ -23,16 +25,19 @@ import {
   type MinorForm,
   type Octaves,
 } from "../../utils/exercises";
+import { nextPiece, useSkipped } from "../../store/nextPiece";
 import { DEFAULT_LENGTH, useRoutine } from "../../store/routine";
 import { activeEar, type RoutineLength } from "../../utils/routine";
 import { EAR_KINDS, type EarKind } from "../../utils/earTraining";
 import type { ClefChoice } from "../../utils/noteReading";
 import {
   practiceId,
+  sightFromId,
   sightSummary,
   type PracticeSpec,
   type SightSpec,
 } from "../../utils/sightReading";
+import { STUDY_LEVELS, levelStudies, studyId, studySummary, type Study } from "../../utils/studies";
 import { DialogButton } from "../Dialog/Dialog";
 import { Pill } from "../Library/LibraryView";
 import { ChoiceMenu } from "./ChoiceMenu";
@@ -42,7 +47,7 @@ import { PillGroup } from "./PillGroup";
 import { ROUTINE_BAR_HEIGHT } from "./routineBarHeight";
 import { Today } from "./Today";
 
-type Kind = "today" | "scales" | "chords" | "sight" | "notes" | "ear";
+type Kind = "today" | "scales" | "chords" | "studies" | "sight" | "notes" | "ear";
 
 interface Choices {
   kind: Kind;
@@ -53,6 +58,7 @@ interface Choices {
   minorForm: MinorForm;
   clefs: ClefChoice;
   ear: EarKind;
+  studyLevel: number;
 }
 
 const STORAGE_KEY = "b2b-exercises";
@@ -64,17 +70,20 @@ const DEFAULT_CHOICES: Choices = {
   minorForm: "harmonic",
   clefs: "treble",
   ear: "intervals",
+  studyLevel: 1,
 };
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: "today", label: "Today" },
   { value: "scales", label: "Scales" },
   { value: "chords", label: "Chords" },
+  { value: "studies", label: "Studies" },
   { value: "sight", label: "Sight-reading" },
   { value: "notes", label: "Note reading" },
   { value: "ear", label: "Ear" },
 ];
 const LEVELS = EXERCISE_LEVELS.map((l, i) => ({ value: i, label: l.label }));
+const STUDY_LEVEL_OPTIONS = STUDY_LEVELS.map((n) => ({ value: n, label: `Level ${n}` }));
 const OCTAVES: { value: Octaves; label: string }[] = [
   { value: 1, label: "1 octave" },
   { value: 2, label: "2 octaves" },
@@ -101,8 +110,6 @@ const LENGTHS: { value: RoutineLength; label: string }[] = [
   { value: 20, label: "20 minutes" },
   { value: 30, label: "30 minutes" },
 ];
-/** Sight-reading pieces shown at a time */
-const PIECES = 12;
 
 /** What was chosen last time; anything unknown falls back to the default */
 function loadChoices(): Choices {
@@ -118,6 +125,7 @@ function loadChoices(): Choices {
       minorForm: pick(MINOR_FORMS, c.minorForm, DEFAULT_CHOICES.minorForm),
       clefs: pick(CLEFS, c.clefs, DEFAULT_CHOICES.clefs),
       ear: pick(EAR_KINDS, c.ear, DEFAULT_CHOICES.ear),
+      studyLevel: pick(STUDY_LEVEL_OPTIONS, c.studyLevel, DEFAULT_CHOICES.studyLevel),
     };
   } catch {
     return DEFAULT_CHOICES;
@@ -147,7 +155,7 @@ export function ExercisesView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [setAppMode]);
 
-  const { kind, level, clefs, ear } = choices;
+  const { kind, level, clefs, ear, studyLevel } = choices;
   /** Today's routine is on ear training: only that, under its bar */
   const routineEar = activeEar(routine);
   // Only scales go in contrary motion, up to two octaves and not in the
@@ -163,8 +171,7 @@ export function ExercisesView() {
   const minorForm = contrary && choices.minorForm === "melodic" ? "harmonic" : choices.minorForm;
 
   const entries = new Map(library.map((e) => [e.id, e]));
-  const [morePieces, setMorePieces] = useState(0);
-  const sections = ((): [string, PracticeSpec[]][] => {
+  const sections = ((): [string, (PracticeSpec | Study)[]][] => {
     const grade = EXERCISE_LEVELS[level];
     if (kind === "scales") {
       const { scales, arpeggios } = levelExercises(grade, { octaves, hands, minorForm });
@@ -181,23 +188,15 @@ export function ExercisesView() {
         ["Dominant sevenths", seventh],
       ];
     }
+    if (kind === "studies") return levelStudies(studyLevel);
     if (kind === "sight") {
-      const piece = (n: number) =>
-        ({
-          kind: "sight",
-          level,
-          piece: n,
-          hands: oneOrBoth,
-        }) satisfies SightSpec;
-      // As far as you've got, and as many more as asked for
-      let opened = 0;
-      for (const id of entries.keys()) {
-        const [, of, l, n, h] = id.split(":");
-        if (of === "sight" && Number(l) === level && h === hands)
-          opened = Math.max(opened, Number(n));
-      }
-      const count = (Math.max(1, Math.ceil(opened / PIECES)) + morePieces) * PIECES;
-      return [["Pieces", Array.from({ length: count }, (_, i) => piece(i + 1))]];
+      const last = (e: SongEntry) => e.playedAt ?? e.openedAt;
+      const played = [...library]
+        .sort((a, b) => last(b).localeCompare(last(a)))
+        .map((e) => sightFromId(e.id))
+        .filter((s) => s !== null)
+        .filter((s) => s.level === level && s.hands === oneOrBoth);
+      return [["Played", played]];
     }
     return [];
   })();
@@ -240,14 +239,24 @@ export function ExercisesView() {
                 onChange={(k) => choose({ kind: k })}
               />
               <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                <ChoiceMenu
-                  label="Grade"
-                  options={LEVELS}
-                  value={level}
-                  // Each level has its usual length; it can be changed after
-                  onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
-                />
-                {kind === "notes" ? (
+                {kind === "studies" ? (
+                  <ChoiceMenu
+                    label="Level"
+                    align="right"
+                    options={STUDY_LEVEL_OPTIONS}
+                    value={studyLevel}
+                    onChange={(l) => choose({ studyLevel: l })}
+                  />
+                ) : (
+                  <ChoiceMenu
+                    label="Grade"
+                    options={LEVELS}
+                    value={level}
+                    // Each level has its usual length; it can be changed after
+                    onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
+                  />
+                )}
+                {kind === "studies" ? null : kind === "notes" ? (
                   <ChoiceMenu
                     label="Clef"
                     align="right"
@@ -301,6 +310,8 @@ export function ExercisesView() {
             )}
             {kind === "ear" && <EarTraining key={`${level}:${ear}`} level={level} kind={ear} />}
 
+            {kind === "sight" && <NextPiece level={level} hands={oneOrBoth} />}
+
             {sections.map(
               ([heading, specs]) =>
                 specs.length > 0 && (
@@ -338,7 +349,7 @@ export function ExercisesView() {
                       }}
                     >
                       {specs.map((spec) => {
-                        const id = practiceId(spec);
+                        const id = spec.kind === "study" ? studyId(spec) : practiceId(spec);
                         const isOpen = openDoc?.id === id;
                         return (
                           <ExerciseCard
@@ -356,8 +367,10 @@ export function ExercisesView() {
                   </section>
                 )
             )}
-            {kind === "sight" && (
-              <DialogButton onClick={() => setMorePieces((n) => n + 1)}>More pieces</DialogButton>
+            {kind === "studies" && (
+              <p style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
+                Public domain scores from PDMX, by way of the Keyframe Library.
+              </p>
             )}
           </>
         )}
@@ -374,13 +387,72 @@ function signatureLabel(spec: ExerciseSpec): string {
   return `${Math.abs(n)} ${sign}${Math.abs(n) === 1 ? "" : "s"}`;
 }
 
+function cardTitle(spec: PracticeSpec | Study): string {
+  if (spec.kind === "study") return spec.name;
+  return spec.kind === "sight" ? `Piece ${spec.piece}` : exerciseName(spec);
+}
+
+function cardSummary(spec: PracticeSpec | Study): string {
+  if (spec.kind === "study") return studySummary(spec);
+  return spec.kind === "sight" ? sightSummary(spec) : signatureLabel(spec);
+}
+
+/** One you haven't seen: which one makes no difference, so there's no list to choose from */
+function NextPiece({ level, hands }: Pick<SightSpec, "level" | "hands">) {
+  const { library, openExercise } = useAppStore();
+  const { skipped, skip } = useSkipped();
+  const spec = nextPiece({ level, hands }, library, skipped);
+
+  return (
+    <section aria-labelledby="next-piece" style={{ marginBottom: 20 }}>
+      <h2
+        id="next-piece"
+        style={{ marginBottom: 8, fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}
+      >
+        Next piece
+      </h2>
+      <div
+        data-testid="next-piece"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          padding: "12px 14px",
+          background: "var(--color-surface)",
+          border: "1px solid var(--color-border)",
+          borderRadius: 12,
+        }}
+      >
+        <div aria-live="polite" aria-atomic="true">
+          <div
+            style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: "var(--color-text)" }}
+          >
+            {cardTitle(spec)}
+          </div>
+          <div style={{ marginTop: 4, fontSize: 11, color: "var(--color-text-muted)" }}>
+            {cardSummary(spec)}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <DialogButton onClick={() => skip(spec)}>Skip</DialogButton>
+          <DialogButton primary onClick={() => void openExercise(spec)}>
+            Start
+          </DialogButton>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ExerciseCard({
   spec,
   entry,
   isOpen,
   onOpen,
 }: {
-  spec: PracticeSpec;
+  spec: PracticeSpec | Study;
   /** There once it has been opened */
   entry: SongEntry | null;
   isOpen: boolean;
@@ -419,7 +491,7 @@ function ExerciseCard({
         <span
           style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: "var(--color-text)" }}
         >
-          {spec.kind === "sight" ? `Piece ${spec.piece}` : exerciseName(spec)}
+          {cardTitle(spec)}
         </span>
         <span
           style={{
@@ -432,7 +504,7 @@ function ExerciseCard({
             color: "var(--color-text-muted)",
           }}
         >
-          {spec.kind === "sight" ? sightSummary(spec) : signatureLabel(spec)}
+          {cardSummary(spec)}
           <span
             style={{
               display: "flex",
