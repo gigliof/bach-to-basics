@@ -5,8 +5,9 @@
  * Wait mode, Test Mode and Fix. The other keys it takes light up as they sound,
  * and the player isn't marked down for playing them.
  *
- * They start on the written note, except turns, and take the notes of the key
- * or those the bar has already altered, unless a sign says otherwise.
+ * They start on the written note, except turns (and trills, when set to start
+ * from above), and take the notes of the key or those the bar has already
+ * altered, unless a sign says otherwise.
  */
 import type { MusicDocument, OrnamentNote } from "@bach-to-basics/shared";
 import { howPlayed } from "./scoreReplay";
@@ -45,11 +46,20 @@ export function ornamentNotes(
   kind: OrnamentKind,
   midi: number,
   { upper, lower }: { upper: number; lower: number },
-  seconds: number
+  seconds: number,
+  trillFromAbove = false
 ): OrnamentNote[] {
   if (seconds < SHORTEST) return [];
   const every = (pitches: number[], step: number, from = 0) =>
     pitches.map((p, i) => ({ midi: p, at: from + i * step }));
+  if (kind === "trill" && trillFromAbove) {
+    // An even number of notes, to end on the written one: four, given room
+    const pairs = Math.max(seconds < 2 * SHORTEST ? 1 : 2, Math.floor(seconds / TRILL / 2));
+    return every(
+      Array.from({ length: 2 * pairs }, (_, i) => (i % 2 ? midi : upper)),
+      seconds / (2 * pairs)
+    );
+  }
   if (kind === "trill") {
     // An odd number of notes, to end on the written one
     const pairs = Math.max(1, Math.floor((seconds / TRILL - 1) / 2));
@@ -125,7 +135,8 @@ function signOf(text: string) {
 
 /** The ornaments of a piece: what each playback note that has one plays, by its id */
 export function ornamentsOf(
-  doc: Pick<MusicDocument, "musicXml" | "notes" | "ppq" | "tempoMap" | "timeSignatures">
+  doc: Pick<MusicDocument, "musicXml" | "notes" | "ppq" | "tempoMap" | "timeSignatures">,
+  trillFromAbove = false
 ): Map<string, OrnamentNote[]> {
   const out = new Map<string, OrnamentNote[]>();
   if (!doc.musicXml || !doc.notes.length || !/<ornaments\b/.test(doc.musicXml)) return out;
@@ -161,7 +172,8 @@ export function ornamentsOf(
         sign.kind,
         event.midi,
         around,
-        event.endSeconds - event.startSeconds
+        event.endSeconds - event.startSeconds,
+        trillFromAbove
       );
       if (notes.length) out.set(event.id, notes);
     }

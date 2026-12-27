@@ -2,6 +2,8 @@
  * Pasted text that is music: ABC notation or MusicXML. It becomes a file with
  * a name from the piece's own title, opened like an imported one.
  */
+import { abcTunes } from "./abcTunes";
+
 export type PastedScore = { text: string; fileName: string };
 
 const clean = (title: string) =>
@@ -55,7 +57,8 @@ export function describePasted(raw: string): string {
   if (score) {
     const dot = score.fileName.lastIndexOf(".");
     const kind = score.fileName.slice(dot) === ".abc" ? "ABC" : "MusicXML";
-    return `${kind}: ${score.fileName.slice(0, dot)}`;
+    const tunes = kind === "ABC" ? abcTunes(text).length : 1;
+    return `${kind}: ${tunes > 1 ? `${tunes} tunes` : score.fileName.slice(0, dot)}`;
   }
   if (text.startsWith("<")) return "This isn't a MusicXML score.";
   if (/^[A-Z]:/m.test(text)) return "This ABC has no K: (key) line, such as K:G.";

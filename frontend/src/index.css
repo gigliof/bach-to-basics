@@ -442,6 +442,47 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
 }
 
+/* ── Choose a tune ─────────────────────────────────────────────────────────── */
+.tune-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -10px;
+  padding: 0;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  list-style: none;
+}
+.tune-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.tune-list button:hover {
+  background: var(--color-surface-2);
+}
+.tune-list button:focus-visible {
+  outline-offset: -2px;
+}
+.tune-list button > :last-child {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
 /* ── Focus mode ──────────────────────────────────────────────────────────── */
 /* The corner pill steps back while you play; full again under the pointer */
 .focus-controls {

@@ -92,6 +92,7 @@ class SyncEngine {
   private playFilePedal = true;
   /** What the notes with a trill, mordent or turn play (see utils/ornaments) */
   private ornaments = new Map<string, OrnamentNote[]>();
+  private trillFromAbove = false;
   private noteIndex = 0;
   private activeNotes = new Set<string>();
 
@@ -265,7 +266,7 @@ class SyncEngine {
 
   private findOrnaments() {
     try {
-      this.ornaments = ornamentsOf(this.doc!);
+      this.ornaments = ornamentsOf(this.doc!, this.trillFromAbove);
     } catch (err) {
       // An unusual score still plays, as written
       console.warn("The ornaments couldn't be read:", err);
@@ -499,6 +500,13 @@ class SyncEngine {
   /** Let the file's sustain pedal hold notes in playback, as a piano would */
   setPlayFilePedal(on: boolean) {
     this.playFilePedal = on;
+  }
+
+  /** How trills are played from now on */
+  setTrillFromAbove(on: boolean) {
+    if (on === this.trillFromAbove) return;
+    this.trillFromAbove = on;
+    if (this.doc) this.findOrnaments();
   }
 
   setRequireHeldNotes(on: boolean) {

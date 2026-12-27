@@ -1,6 +1,6 @@
 /**
- * ABC notation made into MusicXML, here in the browser. A file with several
- * tunes gives the first.
+ * An ABC tune made into MusicXML, here in the browser. A file with several is
+ * split by abcTunes first.
  *
  * It follows the ABC 2.1 standard: keys and modes, note lengths, broken rhythm,
  * tuplets, ties, slurs, grace notes, chords, chord names, ornaments and other
@@ -10,6 +10,7 @@
  * Two voices are a piano's two staves; more than that, a part each, unless
  * %%score puts them on two.
  */
+import { plainText } from "./abcTunes";
 import { STEPS, type Step } from "./scoreXml";
 
 /** What a quarter note lasts: enough for 128ths in triplets, fives and sevens */
@@ -678,25 +679,6 @@ function readStaves(text: string): string[][] {
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** ABC writes accents and signs like TeX: \'e, \u00e9, &eacute; */
-const ACCENTS: Record<string, string> = {
-  "'": "\u0301",
-  "`": "\u0300",
-  "^": "\u0302",
-  '"': "\u0308",
-  "~": "\u0303",
-  c: "\u0327",
-};
-const plainText = (text: string) =>
-  text
-    .replace(/\\u([0-9a-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
-    .replace(/\\(['`^"~c])([A-Za-z])/g, (_, a: string, letter: string) => letter + ACCENTS[a])
-    .replace(/&amp;/g, "&")
-    .replace(/\\([%&\\])/g, "$1")
-    .normalize("NFC")
-    .replace(/[\x00-\x1f\x7f]/g, "")
-    .trim();
-
 const TYPES = ["breve", "whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th"];
 
 /** Written lengths that add up to this one: most are one note, 5 eighths are two */
@@ -1150,7 +1132,7 @@ const restOf = (length: number): AbcNote => ({
   slurStops: 0,
 });
 
-/** The first tune of an ABC text as MusicXML; null if there's no music in it */
+/** An ABC tune (the first, if there are more: see abcTunes) as MusicXML; null if there's no music in it */
 export function abcToMusicXml(text: string): { title: string; xml: string } | null {
   const tune = new Tune();
   for (const line of text.replace(/^\uFEFF/, "").split(/\r\n?|\n/)) if (!tune.line(line)) break;

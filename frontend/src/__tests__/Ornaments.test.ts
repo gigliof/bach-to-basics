@@ -26,6 +26,16 @@ describe("ornamentNotes", () => {
     expect(trill.length).toBeGreaterThan(35);
   });
 
+  it("starts trills from above when asked, still ending on the written note", () => {
+    expect(pitches("trill", 60, around, 0.5, true)).toEqual([62, 60, 62, 60]);
+    expect(pitches("trill", 60, around, 0.15, true)).toEqual([62, 60]);
+    const long = ornamentNotes("trill", 60, around, 4, true);
+    expect([long[0].midi, long.at(-1)!.midi, long.length % 2]).toEqual([62, 60, 0]);
+    expect(long.at(-1)!.at).toBeLessThan(4);
+    expect(ornamentNotes("trill", 60, around, 0.1, true)).toEqual([]);
+    expect(pitches("mordent", 60, around, 1, true)).toEqual([60, 59, 60]);
+  });
+
   it("fits in a short note, and leaves the shortest alone", () => {
     const short = ornamentNotes("mordent", 60, around, 0.15);
     expect(short.map((n) => Math.round(n.at * 1000))).toEqual([0, 50, 100]);

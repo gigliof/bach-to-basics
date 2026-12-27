@@ -1882,6 +1882,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
+              label="Trills from above"
+              sublabel="start on the upper note, as in Bach"
+              title="Trills written in the score start on the note above and end on the written one, the usual way in Bach and other Baroque music. Off, they start on the written note."
+            >
+              <Toggle
+                active={settings.trillFromAbove}
+                onClick={() => updateSettings({ trillFromAbove: !settings.trillFromAbove })}
+              />
+            </Row>
+
+            <Row
               label="Wait hand"
               sublabel="which hand triggers wait mode pauses"
               title="When Wait mode is active, choose which hand's notes cause playback to pause until you play them"

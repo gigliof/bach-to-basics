@@ -44,6 +44,7 @@ import { midiAsFixed } from "../utils/fixedMidi";
 import type { PitchColorMode } from "../utils/pitchColors";
 import { buildPractice, practiceHands, practiceId, type PracticeSpec } from "../utils/sightReading";
 import { isExerciseId } from "../utils/exerciseId";
+import { abcTunes, type AbcTune } from "../utils/abcTunes";
 import { ornamentsOf } from "../utils/ornaments";
 import { playScore } from "../utils/scoreDocument";
 import { loadStudy, studyId, type Study } from "../utils/studies";
@@ -183,6 +184,8 @@ export interface AppSettings {
   waitForHand: "left" | "right" | "both";
   /** Wait mode also pauses when a note that should still sound was let go early */
   waitRequireHeld: boolean;
+  /** Trills start on the note above, as in Bach, not on the written one */
+  trillFromAbove: boolean;
   /** Live accuracy pill while playing along outside Test Mode */
   showLiveAccuracy: boolean;
   /** Draw a colored outline stroke around falling note bars */
@@ -288,6 +291,10 @@ export interface AppState {
   loadMusicXmlFile: (file: File) => Promise<void>;
   /** ABC notation: made into MusicXML, then opened like one */
   loadAbcFile: (file: File) => Promise<void>;
+  /** The tunes of an ABC file, waiting for one to be chosen */
+  pendingTunes: AbcTune[] | null;
+  /** Close the choice of tune; with a tune, open it */
+  finishTuneChoice: (tune: AbcTune | null) => void;
   /** Sheet music read by OMR: a PDF, or a photo / scan of a page */
   loadScanFile: (file: File) => Promise<void>;
   /** A PDF is read straight away; a photo or screenshot first opens the crop dialog */
@@ -444,6 +451,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   instrument: "grand" as InstrumentId,
   waitForHand: "both" as "left" | "right" | "both",
   waitRequireHeld: false,
+  trillFromAbove: false,
   playFilePedal: true,
   showLiveAccuracy: false,
   showNoteOutline: false,
@@ -475,6 +483,7 @@ function applySettingsToEngine(st: AppSettings) {
   syncEngine.setHandVolume(st.handVolume);
   syncEngine.setWaitForHand(st.waitForHand);
   syncEngine.setRequireHeldNotes(st.waitRequireHeld);
+  syncEngine.setTrillFromAbove(st.trillFromAbove);
   syncEngine.setPlayFilePedal(st.playFilePedal);
   syncEngine.setInstrument(st.instrument).catch(console.warn);
   syncEngine.setRenderOffset(st.renderOffset);
@@ -506,6 +515,27 @@ export const useAppStore = create<AppState>((set, get) => {
     }));
   });
 
+  /** One ABC tune, made into MusicXML and opened like it: named by its own
+   *  title (T:), else the file's */
+  const openAbcTune = async (abc: string, fallbackTitle: string) => {
+    set({ isLoadingDocument: true, loadError: null });
+    try {
+      const { abcToMusicXml } = await import("../utils/abc");
+      const tune = abcToMusicXml(abc);
+      if (!tune)
+        throw new Error(
+          "Couldn't read the ABC notation. Check that it has a K: (key) line and notes."
+        );
+      const name = (tune.title || fallbackTitle) + ".musicxml";
+      await get().loadMusicXmlFile(new File([tune.xml], name, { type: "application/xml" }));
+    } catch (err) {
+      set({
+        isLoadingDocument: false,
+        loadError: err instanceof Error ? err.message : "Couldn't read the ABC notation.",
+      });
+    }
+  };
+
   return {
     document: null,
     isLoadingDocument: false,
@@ -522,6 +552,7 @@ export const useAppStore = create<AppState>((set, get) => {
     library: [],
     appMode: "practice",
     pendingScan: null,
+    pendingTunes: null,
     status: "stopped",
     currentSeconds: 0,
     tempoMultiplier: 1.0,
@@ -566,23 +597,14 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     loadAbcFile: async (file: File) => {
-      set({ isLoadingDocument: true, loadError: null });
-      try {
-        const { abcToMusicXml } = await import("../utils/abc");
-        const tune = abcToMusicXml(await file.text());
-        if (!tune)
-          throw new Error(
-            "Couldn't read the ABC notation. Check that it has a K: (key) line and notes."
-          );
-        // Named by the tune's own title (T:), else the file's
-        const name = (tune.title || file.name.replace(/\.abc$/i, "")) + ".musicxml";
-        await get().loadMusicXmlFile(new File([tune.xml], name, { type: "application/xml" }));
-      } catch (err) {
-        set({
-          isLoadingDocument: false,
-          loadError: err instanceof Error ? err.message : "Couldn't read the ABC notation.",
-        });
-      }
+      const tunes = abcTunes(await file.text());
+      if (tunes.length > 1) set({ pendingTunes: tunes, loadError: null });
+      else await openAbcTune(tunes[0]?.text ?? "", file.name.replace(/\.abc$/i, ""));
+    },
+
+    finishTuneChoice: (tune) => {
+      set({ pendingTunes: null });
+      if (tune) void openAbcTune(tune.text, tune.title);
     },
 
     loadMusicXmlFile: async (file: File) => {
@@ -998,7 +1020,7 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         // Rendered with the instrument chosen for playback, in the key played
         const { settings } = get();
-        const wavBlob = await renderSongWav(doc, settings.instrument, settings.transposeSemitones);
+        const wavBlob = await renderSongWav(doc, settings);
         const wavBuffer = await wavBlob.arrayBuffer();
         const wavBase64 = arrayBufferToBase64(wavBuffer);
 
@@ -1030,7 +1052,7 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         // Same render as the MP3, saved as is: no server needed
         const { settings } = get();
-        const wavBlob = await renderSongWav(doc, settings.instrument, settings.transposeSemitones);
+        const wavBlob = await renderSongWav(doc, settings);
         triggerDownload(wavBlob, `${exportName(doc, settings)}.wav`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1119,6 +1141,8 @@ export const useAppStore = create<AppState>((set, get) => {
         syncEngine.setWaitForHand(patch.waitForHand);
       if ("waitRequireHeld" in patch && patch.waitRequireHeld !== undefined)
         syncEngine.setRequireHeldNotes(patch.waitRequireHeld);
+      if ("trillFromAbove" in patch && patch.trillFromAbove !== undefined)
+        syncEngine.setTrillFromAbove(patch.trillFromAbove);
       if ("playFilePedal" in patch && patch.playFilePedal !== undefined)
         syncEngine.setPlayFilePedal(patch.playFilePedal);
       if ("renderOffset" in patch && patch.renderOffset !== undefined)
@@ -1564,8 +1588,7 @@ function exportName(doc: MusicDocument, settings: AppSettings): string {
  */
 async function renderSongWav(
   doc: MusicDocument,
-  instrument: InstrumentId,
-  transpose: number
+  { instrument, transposeSemitones: transpose, trillFromAbove }: AppSettings
 ): Promise<Blob> {
   // Lazy-load smplr so this code path doesn't bloat the initial bundle
   // for users who never export.
@@ -1601,7 +1624,7 @@ async function renderSongWav(
       // Velocity/duration straight from the doc, in the key it's played in
       // (Transpose), like every export. Tempo and hand volumes are practice
       // settings, so they're left out: the song is rendered as written.
-      const ornaments = ornamentsOf(doc);
+      const ornaments = ornamentsOf(doc, trillFromAbove);
       const startNote = (note: NoteEvent) => {
         const length = note.endSeconds - note.startSeconds;
         const parts = ornaments.get(note.id) ?? [{ midi: note.midi, at: 0 }];

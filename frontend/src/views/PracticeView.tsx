@@ -33,6 +33,7 @@ import { ExercisesView } from "../components/Exercises/ExercisesView";
 import { RoutineBar } from "../components/Exercises/RoutineBar";
 import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
+import { ChooseTuneDialog } from "../components/ChooseTune/ChooseTuneDialog";
 import { PasteScoreDialog } from "../components/PasteScore/PasteScoreDialog";
 import { scoreFromText } from "../utils/pasteScore";
 import { OriginalPanel } from "../components/Original/OriginalPanel";
@@ -678,6 +679,7 @@ export function PracticeView() {
       <TestDialogs />
       <ScanCropDialog />
       <PasteScoreDialog onImport={loadFile} />
+      <ChooseTuneDialog />
     </div>
   );
 }

@@ -28,7 +28,7 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 
 ### Open almost anything
 
-- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). ABC and MusicXML text can be pasted too: **Import > Paste ABC or MusicXML…**, or `Ctrl/Cmd+V` anywhere in the app.
+- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). ABC and MusicXML text can be pasted too: **Import > Paste ABC or MusicXML…**, or `Ctrl/Cmd+V` anywhere in the app. A file with several ABC tunes asks which one to open.
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera. Afterwards the **original** can be shown next to the sheet music, to spot what the reading got wrong.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
 - Drag and drop anywhere, or use **Import**; or open the demo piece from the start screen.
@@ -55,7 +55,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
 - **Play along with a YouTube video** of the piece, next to the sheet music: paste its link and the app listens to it once and finds each bar by itself (on a computer, at `localhost` or an `https://` address: Chrome and Edge hear the tab itself, Safari and Firefox hear your speakers through the microphone), or tap at the start of each bar as it plays. From then on the sheet, the keyboard, the loop and the speed control go with the video, however freely it's played.
-- **Trills, mordents and turns** written in a MusicXML or ABC score are played, and light up their keys. Wait mode and Test Mode ask only for the written note, and don't count the others as wrong.
+- **Trills, mordents and turns** written in a MusicXML or ABC score are played, and light up their keys. Wait mode and Test Mode ask only for the written note, and don't count the others as wrong. **Settings > Trills from above** starts trills on the upper note, as in Bach.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
 - **Exercises**, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score. They open in the Sheet view; pick another and they keep it, apart from your songs:
   - **Today**: a daily session of 10, 20 or 30 minutes, planned from what you've been playing: a warm-up from your grade, a study, a piece to read at sight, some ear training, the song you're working on and, in 30 minutes, one you haven't played for a while (10 minutes are only the warm-up, the reading and your song). A study comes back until you've practised it on five days, then another takes its place. Swap any step, stop halfway and carry on later the same day.
