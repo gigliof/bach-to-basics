@@ -105,7 +105,7 @@ export function DialogButton({
         fontSize: 13,
         fontWeight: 600,
         fontFamily: "inherit",
-        cursor: disabled ? "wait" : "pointer",
+        cursor: disabled ? "not-allowed" : "pointer",
         border: primary ? "none" : "1px solid var(--color-border)",
         background: primary ? "var(--color-accent)" : "var(--color-surface-2)",
         color: primary ? "var(--color-on-accent)" : "var(--color-text)",

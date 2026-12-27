@@ -44,6 +44,7 @@ import { midiAsFixed } from "../utils/fixedMidi";
 import type { PitchColorMode } from "../utils/pitchColors";
 import { buildPractice, practiceHands, practiceId, type PracticeSpec } from "../utils/sightReading";
 import { isExerciseId } from "../utils/exerciseId";
+import { ornamentsOf } from "../utils/ornaments";
 import { playScore } from "../utils/scoreDocument";
 import { loadStudy, studyId, type Study } from "../utils/studies";
 import type { SongVideo } from "../utils/videoSync";
@@ -239,6 +240,9 @@ export interface AppState {
   /** True while a transposed MusicXML is made on the backend */
   isExportingMusicXml: boolean;
   loadError: string | null;
+  /** The "Paste music" dialog is open */
+  pasteOpen: boolean;
+  setPasteOpen: (open: boolean) => void;
   /** Non-null during slow imports (e.g. OMR) to show a descriptive message */
   loadingMessage: string | null;
   /** A short message that isn't an error (e.g. "already in your library") */
@@ -282,7 +286,7 @@ export interface AppState {
   // ── Actions ──────────────────────────────────────────────────────────────
   loadMidiFile: (file: File) => Promise<void>;
   loadMusicXmlFile: (file: File) => Promise<void>;
-  /** ABC notation: made into MusicXML by the server, then opened like one */
+  /** ABC notation: made into MusicXML, then opened like one */
   loadAbcFile: (file: File) => Promise<void>;
   /** Sheet music read by OMR: a PDF, or a photo / scan of a page */
   loadScanFile: (file: File) => Promise<void>;
@@ -511,6 +515,8 @@ export const useAppStore = create<AppState>((set, get) => {
     isExportingWav: false,
     isExportingMusicXml: false,
     loadError: null,
+    pasteOpen: false,
+    setPasteOpen: (pasteOpen) => set({ pasteOpen }),
     loadingMessage: null,
     notice: null,
     library: [],
@@ -560,36 +566,20 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     loadAbcFile: async (file: File) => {
-      set({
-        isLoadingDocument: true,
-        loadingMessage: "Reading the ABC notation…",
-        loadError: null,
-      });
+      set({ isLoadingDocument: true, loadError: null });
       try {
-        const abc = await file.text();
-        const res = await fetch("/api/transcribe/abc2musicxml", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ abc }),
-        });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+        const { abcToMusicXml } = await import("../utils/abc");
+        const tune = abcToMusicXml(await file.text());
+        if (!tune)
           throw new Error(
-            typeof body.detail === "string"
-              ? body.detail
-              : "Couldn't read the ABC notation. Is the server running?"
+            "Couldn't read the ABC notation. Check that it has a K: (key) line and notes."
           );
-        }
-        const { musicxml } = (await res.json()) as { musicxml: string };
         // Named by the tune's own title (T:), else the file's
-        const titled = abc.match(/^T:(.*)$/m)?.[1]?.trim();
-        const name = (titled || file.name.replace(/\.abc$/i, "")) + ".musicxml";
-        await get().loadMusicXmlFile(new File([musicxml], name, { type: "application/xml" }));
-        set({ loadingMessage: null });
+        const name = (tune.title || file.name.replace(/\.abc$/i, "")) + ".musicxml";
+        await get().loadMusicXmlFile(new File([tune.xml], name, { type: "application/xml" }));
       } catch (err) {
         set({
           isLoadingDocument: false,
-          loadingMessage: null,
           loadError: err instanceof Error ? err.message : "Couldn't read the ABC notation.",
         });
       }
@@ -1611,13 +1601,19 @@ async function renderSongWav(
       // Velocity/duration straight from the doc, in the key it's played in
       // (Transpose), like every export. Tempo and hand volumes are practice
       // settings, so they're left out: the song is rendered as written.
-      const startNote = (note: NoteEvent) =>
-        player.start({
-          note: Math.max(0, Math.min(127, note.midi + transpose)),
-          velocity: note.velocity,
-          time: RENDER_LEAD_SEC + note.startSeconds,
-          duration: Math.max(0.05, note.endSeconds - note.startSeconds),
-        });
+      const ornaments = ornamentsOf(doc);
+      const startNote = (note: NoteEvent) => {
+        const length = note.endSeconds - note.startSeconds;
+        const parts = ornaments.get(note.id) ?? [{ midi: note.midi, at: 0 }];
+        parts.forEach(({ midi, at }, i) =>
+          player.start({
+            note: Math.max(0, Math.min(127, midi + transpose)),
+            velocity: note.velocity,
+            time: RENDER_LEAD_SEC + note.startSeconds + at,
+            duration: Math.max(0.05, (parts[i + 1]?.at ?? length) - at),
+          })
+        );
+      };
 
       // Schedule the notes a block at a time while rendering, not all up
       // front: every note scheduled but not yet played is still processed on

@@ -2,7 +2,7 @@
 // All inter-component communication flows through these events.
 // Views subscribe; only SyncEngine emits (except input:note from MIDI/WebMidi).
 
-import type { NoteEvent, PlaybackStatus } from "./MusicData";
+import type { NoteEvent, PlayedNote, PlaybackStatus } from "./MusicData";
 
 export interface SyncEventMap {
   // ── Playback events ──────────────────────────────────────────────────────────
@@ -17,13 +17,20 @@ export interface SyncEventMap {
    * Emitted at the exact moment a note begins playing.
    * PianoKeyboard highlights the key; Tone.js triggers the sample.
    */
-  "note:on": NoteEvent;
+  "note:on": PlayedNote;
 
   /**
    * Emitted at the exact moment a note stops playing.
    * PianoKeyboard un-highlights the key.
    */
   "note:off": NoteEvent;
+
+  /**
+   * The other keys of a trill, mordent or turn, while each sounds. Only to be
+   * seen: scoring counts the written note.
+   */
+  "ornament:on": NoteEvent;
+  "ornament:off": NoteEvent;
 
   /**
    * Emitted every animation frame (~16ms) with the current playback position.

@@ -29,6 +29,17 @@ export interface NoteEvent {
   channel: number;
 }
 
+/** A note of an ornament: seconds from the start of the written one, at normal speed */
+export interface OrnamentNote {
+  midi: number;
+  at: number;
+}
+
+/** A note as it's played, with the notes of its trill, mordent or turn */
+export interface PlayedNote extends NoteEvent {
+  ornament?: OrnamentNote[];
+}
+
 export interface TempoEvent {
   tick: number;
   bpm: number;

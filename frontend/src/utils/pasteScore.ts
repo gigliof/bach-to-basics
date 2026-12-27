@@ -35,3 +35,29 @@ export function scoreFromText(raw: string): PastedScore | null {
   }
   return null;
 }
+
+/**
+ * The same for the "Paste music" box, where the text is meant to be music:
+ * ABC there needs only its key line.
+ */
+export function scoreFromPasteBox(raw: string): PastedScore | null {
+  const found = scoreFromText(raw);
+  if (found) return found;
+  const text = raw.trim();
+  return /^K:/m.test(text) ? { text, fileName: "Pasted tune.abc" } : null;
+}
+
+/** What the "Paste music" box says about its text: what it is, or what it lacks */
+export function describePasted(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  const score = scoreFromPasteBox(text);
+  if (score) {
+    const dot = score.fileName.lastIndexOf(".");
+    const kind = score.fileName.slice(dot) === ".abc" ? "ABC" : "MusicXML";
+    return `${kind}: ${score.fileName.slice(0, dot)}`;
+  }
+  if (text.startsWith("<")) return "This isn't a MusicXML score.";
+  if (/^[A-Z]:/m.test(text)) return "This ABC has no K: (key) line, such as K:G.";
+  return "This doesn't look like ABC or MusicXML.";
+}

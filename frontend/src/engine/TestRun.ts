@@ -3,7 +3,7 @@
  * and the player's key presses into a TestScorer, and reports when the run
  * finishes (end of the tested section) or is cancelled (pause, stop, seek).
  */
-import type { NoteEvent } from "@bach-to-basics/shared";
+import type { NoteEvent, PlayedNote } from "@bach-to-basics/shared";
 import bus from "./EventBus";
 import { syncEngine } from "./SyncEngine";
 import {
@@ -31,8 +31,15 @@ export function startTestRun(opts: TestRunOptions): () => void {
   let active = true;
 
   const push = () => opts.onUpdate(scorer.totals);
-  const onNote = (n: NoteEvent) => {
-    scorer.noteStarted({ midi: n.midi, hand: n.hand as TestHand | "unknown" }, now(), isScored(n));
+  const onNote = (n: PlayedNote) => {
+    const at = now();
+    const ms = ((n.endSeconds - n.startSeconds) * 1000) / syncEngine.state.tempoMultiplier;
+    const ornament = n.ornament && {
+      midis: new Set(n.ornament.map((o) => o.midi)),
+      until: at + ms,
+    };
+    const { midi } = n;
+    scorer.noteStarted({ midi, hand: n.hand as TestHand | "unknown" }, at, isScored(n), ornament);
     push();
   };
   const onInput = ({ midi, audition }: { midi: number; audition?: boolean }) => {

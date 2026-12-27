@@ -100,4 +100,20 @@ describe("TestScorer", () => {
   it("scores 0 when nothing happened", () => {
     expect(new TestScorer().finish()).toMatchObject({ correct: 0, missed: 0, wrong: 0, score: 0 });
   });
+
+  it("doesn't count the keys of a trill, but still wants its written note", () => {
+    const trill = () => ({ midis: new Set([60, 62]), until: 2000 });
+    const s = new TestScorer(300);
+    s.input(62, 950); // from the note above, a little early
+    s.noteStarted(R(60), 1000, true, trill());
+    for (let at = 1050; at < 2100; at += 100) s.input(at % 200 === 50 ? 60 : 62, at);
+    s.input(61, 1500);
+    expect(s.finish()).toMatchObject({ correct: 1, wrong: 1, missed: 0 });
+
+    const missed = new TestScorer(300);
+    missed.noteStarted(R(60), 1000, true, trill());
+    missed.input(62, 1100);
+    missed.input(62, 2500); // long over
+    expect(missed.finish()).toMatchObject({ correct: 0, wrong: 1, missed: 1 });
+  });
 });

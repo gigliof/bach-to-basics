@@ -419,16 +419,27 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
 }
 
-/* ── Start screen format chips ─────────────────────────────────────────────── */
-/* Each has its details on hover: the chip answers, like the other buttons */
-.format-chip {
-  transition:
-    border-color 0.12s,
-    color 0.12s;
+/* ── Paste music ───────────────────────────────────────────────────────────── */
+.paste-text {
+  width: 100%;
+  padding: 10px 12px;
+  resize: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
 }
-.format-chip:hover {
-  border-color: var(--color-accent-subtle-border) !important;
-  color: var(--color-text) !important;
+.paste-text::placeholder {
+  color: var(--color-text-muted);
+}
+/* The iPad zooms the page into a field with smaller text */
+@media (pointer: coarse) {
+  .paste-text {
+    font-size: 16px;
+  }
 }
 
 /* ── Focus mode ──────────────────────────────────────────────────────────── */

@@ -10,7 +10,9 @@
  * the window is missed; a key press that matches nothing is wrong.
  *
  * Notes of hands that aren't being tested are tracked but not scored, so
- * playing along with them is neither rewarded nor counted as wrong.
+ * playing along with them is neither rewarded nor counted as wrong. The same
+ * goes for the keys of a trill, mordent or turn, while it lasts: only its
+ * written note counts.
  */
 
 export const TEST_WINDOW_MS = 300;
@@ -23,6 +25,12 @@ interface Expected {
   at: number;
   hit: boolean;
   scored: boolean;
+}
+
+/** The keys of an ornament, and when it ends */
+export interface TestOrnament {
+  midis: Set<number>;
+  until: number;
 }
 
 export interface TestTotals {
@@ -40,6 +48,7 @@ export interface TestResult extends TestTotals {
 
 export class TestScorer {
   private expected: Expected[] = [];
+  private ornaments: TestOrnament[] = [];
   private unmatched: { midi: number; at: number }[] = [];
   private correct = 0;
   private missed = 0;
@@ -52,7 +61,12 @@ export class TestScorer {
   constructor(private readonly windowMs = TEST_WINDOW_MS) {}
 
   /** A note of the piece starts sounding (or would, for the player's own notes). */
-  noteStarted(note: { midi: number; hand: TestHand | "unknown" }, at: number, scored: boolean) {
+  noteStarted(
+    note: { midi: number; hand: TestHand | "unknown" },
+    at: number,
+    scored: boolean,
+    ornament?: TestOrnament
+  ) {
     this.advance(at);
     const e: Expected = { midi: note.midi, hand: note.hand, at, hit: false, scored };
     // Claim a key pressed just before this note arrived
@@ -64,6 +78,9 @@ export class TestScorer {
       this.markHit(e);
     }
     this.expected.push(e);
+    if (!ornament) return;
+    this.ornaments.push(ornament);
+    this.unmatched = this.unmatched.filter((u) => !ornament.midis.has(u.midi));
   }
 
   /** The player pressed a key. */
@@ -76,11 +93,13 @@ export class TestScorer {
       if (!best || Math.abs(at - e.at) < Math.abs(at - best.at)) best = e;
     }
     if (best) this.markHit(best);
+    else if (this.ornaments.some((o) => o.midis.has(midi))) return;
     else this.unmatched.push({ midi, at });
   }
 
   /** Settle everything whose window has closed by `now`. */
   advance(now: number) {
+    this.ornaments = this.ornaments.filter((o) => now - o.until <= this.windowMs);
     this.unmatched = this.unmatched.filter((u) => {
       if (now - u.at <= this.windowMs) return true;
       this.wrong++;

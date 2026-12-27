@@ -12,6 +12,7 @@ import {
   EXERCISE_LEVELS,
   exerciseId,
   exerciseName,
+  keyPatterns,
   levelChords,
   levelExercises,
   type ExerciseSpec,
@@ -119,6 +120,9 @@ function exerciseChoices({ level, hands, log }: RoutineContext, label: string): 
   const options = { octaves: grade.octaves, hands, minorForm: "harmonic" } as const;
   const { scales, arpeggios } = levelExercises(grade, options);
   const { triad, broken, seventh } = levelChords(grade, options);
+  const { five, wide } = keyPatterns({ tonic: grade.major[0], mode: "major" }, options);
+  // The hand opens to a sixth once it goes over two octaves
+  const patterns = grade.octaves === 1 ? five : wide;
   const last = lastPractised(log);
   const detail = (s: ExerciseSpec) =>
     `${label} · ${s.octaves === 1 ? "1 octave" : `${s.octaves} octaves`}, ${
@@ -126,7 +130,7 @@ function exerciseChoices({ level, hands, log }: RoutineContext, label: string): 
         s.hands
       ]
     }`;
-  return alternate([scales, arpeggios, triad, broken, seventh])
+  return alternate([scales, arpeggios, triad, broken, seventh, patterns])
     .map((spec) => ({ spec, id: exerciseId(spec) }))
     .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""))
     .map(({ spec, id }) => ({ id, spec, title: exerciseName(spec), detail: detail(spec) }));

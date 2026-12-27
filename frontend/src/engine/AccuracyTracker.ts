@@ -6,13 +6,14 @@
  *   - When the user plays (input:note:on), check if any expected note in the
  *     ±HIT_WINDOW_MS tolerance matches the MIDI number. If yes: correct hit.
  *   - When a note's off-time passes without a matching input: missed.
- *   - If the user plays a MIDI that doesn't match any expected note: wrong.
+ *   - If the user plays a MIDI that doesn't match any expected note: wrong,
+ *     unless it belongs to the trill, mordent or turn being played.
  *
  * Emits bus event "accuracy:update" with running totals after every event.
  */
 
 import bus from "./EventBus";
-import type { NoteEvent } from "@bach-to-basics/shared";
+import type { NoteEvent, PlayedNote } from "@bach-to-basics/shared";
 
 /** How many milliseconds before/after note start counts as a "hit" */
 const HIT_WINDOW_MS = 300;
@@ -23,19 +24,27 @@ interface PendingNote {
   hit: boolean;
 }
 
+/** The keys of an ornament, which may be played as often as it takes */
+interface Ornament {
+  noteId: string;
+  midis: Set<number>;
+  untilMs: number;
+}
+
 class AccuracyTracker {
   private enabled = false;
   /** Keys only count while playback runs: paused or stopped, nothing is
    *  expected, so playing around (or a tap that wakes a tablet) isn't "wrong". */
   private transportRunning = false;
   private pending: PendingNote[] = [];
+  private ornaments: Ornament[] = [];
 
   private correct = 0;
   private wrong = 0;
   private missed = 0;
 
   constructor() {
-    bus.on("note:on", (note) => this.onNoteOn(note as NoteEvent));
+    bus.on("note:on", (note) => this.onNoteOn(note as PlayedNote));
     bus.on("note:off", (note) => this.onNoteOff(note as NoteEvent));
     bus.on("input:note:on", ({ midi, audition }) => {
       if (!audition) this.onInput(midi);
@@ -47,6 +56,7 @@ class AccuracyTracker {
     bus.on("transport:seek", () => {
       // Clear pending notes on seek - they're no longer relevant
       this.pending = [];
+      this.ornaments = [];
     });
   }
 
@@ -57,6 +67,7 @@ class AccuracyTracker {
 
   reset() {
     this.pending = [];
+    this.ornaments = [];
     this.correct = 0;
     this.wrong = 0;
     this.missed = 0;
@@ -68,13 +79,20 @@ class AccuracyTracker {
     return total === 0 ? 0 : Math.round((this.correct / total) * 100);
   }
 
-  private onNoteOn(note: NoteEvent) {
+  private onNoteOn(note: PlayedNote) {
     if (!this.enabled) return;
-    this.pending.push({ note, startMs: performance.now(), hit: false });
+    const startMs = performance.now();
+    this.pending.push({ note, startMs, hit: false });
+    if (!note.ornament) return;
+    const midis = new Set(note.ornament.map((o) => o.midi));
+    this.ornaments = this.ornaments.filter((o) => o.untilMs >= startMs);
+    this.ornaments.push({ noteId: note.id, midis, untilMs: Infinity });
   }
 
   private onNoteOff(note: NoteEvent) {
     if (!this.enabled) return;
+    const ornament = this.ornaments.find((o) => o.noteId === note.id);
+    if (ornament) ornament.untilMs = performance.now() + HIT_WINDOW_MS;
     const idx = this.pending.findIndex((p) => p.note.id === note.id);
     if (idx === -1) return;
     const [pending] = this.pending.splice(idx, 1);
@@ -105,6 +123,8 @@ class AccuracyTracker {
     if (bestIdx >= 0) {
       this.pending[bestIdx].hit = true;
       this.correct++;
+    } else if (this.ornaments.some((o) => o.midis.has(midi) && now <= o.untilMs)) {
+      return;
     } else {
       this.wrong++;
     }

@@ -36,6 +36,7 @@ export function TransportControls() {
     loadMidiFile,
     loadMusicXmlFile,
     openScanFile,
+    setPasteOpen,
     loadAudioFile,
     isLoadingDocument,
     loadingMessage,
@@ -67,6 +68,11 @@ export function TransportControls() {
   const [speedRect, setSpeedRect] = useState<{ bottom: number; right: number } | null>(null);
   const speedContainerRef = useRef<HTMLDivElement>(null);
 
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRect, setImportRect] = useState<{ bottom: number; left: number } | null>(null);
+  const importContainerRef = useRef<HTMLDivElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
   const [exportOpen, setExportOpen] = useState(false);
   const [exportRect, setExportRect] = useState<{ bottom: number; left: number } | null>(null);
   const exportContainerRef = useRef<HTMLDivElement>(null);
@@ -87,6 +93,34 @@ export function TransportControls() {
     }
     setExportOpen((v) => !v);
   };
+
+  const toggleImport = () => {
+    if (!importOpen && importContainerRef.current) {
+      const r = importContainerRef.current.getBoundingClientRect();
+      setImportRect({ bottom: window.innerHeight - r.top + 8, left: r.left });
+    }
+    setImportOpen((v) => !v);
+  };
+
+  // Close import popover on outside click
+  useEffect(() => {
+    if (!importOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (!importContainerRef.current?.contains(e.target as Node)) setImportOpen(false);
+    };
+    // Escape closes it and puts focus back on the button that opened it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setImportOpen(false);
+      importContainerRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("mousedown", handler);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [importOpen]);
 
   // Close export popover on outside click
   useEffect(() => {
@@ -302,43 +336,51 @@ export function TransportControls() {
         }}
       >
         {/* ── Zone 1: File import - accent-styled to stand out ── */}
-        <label
-          className="touch-hit"
-          title="Open MIDI, MusicXML, ABC, PDF or photo of sheet music (PNG/JPG), or an audio recording (MP3/WAV/etc.). You can also paste ABC or MusicXML text."
-          aria-label="Import MIDI, MusicXML, PDF, image, or audio file"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            height: 32,
-            padding: "0 12px",
-            borderRadius: 7,
-            cursor: "pointer",
-            fontSize: 12,
-            fontWeight: 600,
-            fontFamily: "inherit",
-            flexShrink: 0,
-            background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
-            border: "1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)",
-            color: "var(--color-accent-text)",
-            transition: "background 0.12s",
-          }}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLElement).style.background =
-              "color-mix(in srgb, var(--color-accent) 24%, transparent)")
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLElement).style.background =
-              "color-mix(in srgb, var(--color-accent) 14%, transparent)")
-          }
-        >
-          {isLoadingDocument ? <SpinnerIcon /> : <UploadIcon />}
-          {isLoadingDocument && loadingMessage ? (
-            <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{loadingMessage}</span>
-          ) : (
-            <span>Import</span>
-          )}
+        <div ref={importContainerRef} style={{ position: "relative", flexShrink: 0 }}>
+          <button
+            onClick={toggleImport}
+            className="touch-hit"
+            title="Open MIDI, MusicXML, ABC, PDF or photo of sheet music (PNG/JPG), or an audio recording (MP3/WAV/etc.)"
+            aria-label="Import a piece"
+            aria-haspopup="menu"
+            aria-expanded={importOpen}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              height: 32,
+              padding: "0 12px",
+              borderRadius: 7,
+              cursor: "pointer",
+              fontSize: 12,
+              fontWeight: 600,
+              fontFamily: "inherit",
+              flexShrink: 0,
+              background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
+              border: "1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)",
+              color: "var(--color-accent-text)",
+              transition: "background 0.12s",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background =
+                "color-mix(in srgb, var(--color-accent) 24%, transparent)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background =
+                "color-mix(in srgb, var(--color-accent) 14%, transparent)";
+            }}
+          >
+            {isLoadingDocument ? <SpinnerIcon /> : <UploadIcon />}
+            {isLoadingDocument && loadingMessage ? (
+              <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
+                {loadingMessage}
+              </span>
+            ) : (
+              <span>Import</span>
+            )}
+          </button>
           <input
+            ref={importInputRef}
             type="file"
             accept={FILE_ACCEPT}
             className="hidden"
@@ -348,7 +390,32 @@ export function TransportControls() {
               e.target.value = "";
             }}
           />
-        </label>
+          {importOpen && importRect && (
+            <div role="menu" style={{ ...popoverMenu, ...importRect }}>
+              <MenuItem
+                label="Choose a file…"
+                sublabel=""
+                title="Open a file from this device"
+                enabled
+                onClick={() => {
+                  setImportOpen(false);
+                  importInputRef.current?.click();
+                }}
+              />
+              <MenuItem
+                label="Paste ABC or MusicXML…"
+                sublabel=""
+                title="Paste music written as text"
+                enabled
+                onClick={() => {
+                  setImportOpen(false);
+                  importContainerRef.current?.querySelector("button")?.focus();
+                  setPasteOpen(true);
+                }}
+              />
+            </div>
+          )}
+        </div>
 
         {/* ── Zone 1b: Export dropdown - visually paired with Import (same accent style) ── */}
         <div ref={exportContainerRef} style={{ position: "relative", flexShrink: 0 }}>
@@ -401,24 +468,7 @@ export function TransportControls() {
             )}
           </button>
           {exportOpen && exportRect && (
-            <div
-              role="menu"
-              style={{
-                position: "fixed",
-                bottom: exportRect.bottom,
-                left: exportRect.left,
-                zIndex: 1100,
-                minWidth: 180,
-                padding: 6,
-                background: "var(--color-surface)",
-                border: "1px solid var(--color-border)",
-                borderRadius: 8,
-                boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-              }}
-            >
+            <div role="menu" style={{ ...popoverMenu, ...exportRect }}>
               {settings.transposeSemitones !== 0 && (
                 <div
                   data-testid="export-transposed"
@@ -437,7 +487,7 @@ export function TransportControls() {
                   )}
                 </div>
               )}
-              <ExportMenuItem
+              <MenuItem
                 label="MIDI"
                 sublabel=".midi"
                 enabled={!!doc?.midiBuffer}
@@ -447,7 +497,7 @@ export function TransportControls() {
                 }}
                 disabledReason="No MIDI data in this document"
               />
-              <ExportMenuItem
+              <MenuItem
                 label="MusicXML"
                 sublabel={isExportingMusicXml ? "converting..." : ".musicxml"}
                 enabled={!!doc?.musicXml && !isExportingMusicXml}
@@ -461,7 +511,7 @@ export function TransportControls() {
                     : "Already converting the MusicXML"
                 }
               />
-              <ExportMenuItem
+              <MenuItem
                 label="PDF sheet music"
                 sublabel={isExportingPdf ? "rendering..." : ".pdf"}
                 enabled={!!doc?.musicXml && !isExportingPdf}
@@ -473,7 +523,7 @@ export function TransportControls() {
                   !doc?.musicXml ? "No MusicXML data in this document" : "Already rendering a PDF"
                 }
               />
-              <ExportMenuItem
+              <MenuItem
                 label="Print"
                 sublabel="with annotations"
                 title="Print the sheet music as it is on screen, with your annotations (or save it as a PDF from the print dialog)"
@@ -484,7 +534,7 @@ export function TransportControls() {
                 }}
                 disabledReason="No sheet music in this document"
               />
-              <ExportMenuItem
+              <MenuItem
                 label="MP3 audio"
                 sublabel={
                   isExportingMp3
@@ -500,7 +550,7 @@ export function TransportControls() {
                   !doc?.notes?.length ? "No notes to render" : "Already rendering an MP3"
                 }
               />
-              <ExportMenuItem
+              <MenuItem
                 label="WAV audio"
                 sublabel={
                   isExportingWav
@@ -910,6 +960,22 @@ function transposedLabel(
   return `Transposed ${semitones > 0 ? "+" : ""}${semitones} semitones`;
 }
 
+/** The box of the Import and Export menus, above their button (`fixed`: it
+ *  escapes the row, which clips) */
+const popoverMenu: React.CSSProperties = {
+  position: "fixed",
+  zIndex: 1100,
+  minWidth: 180,
+  padding: 6,
+  background: "var(--color-surface)",
+  border: "1px solid var(--color-border)",
+  borderRadius: 8,
+  boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+};
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function Btn({
@@ -1004,7 +1070,7 @@ function Divider() {
 
 // ── Sub-components ───────────────────────────────────────────────────────────
 
-function ExportMenuItem({
+function MenuItem({
   label,
   sublabel,
   enabled,
@@ -1016,7 +1082,7 @@ function ExportMenuItem({
   sublabel: string;
   enabled: boolean;
   onClick: () => void;
-  disabledReason: string;
+  disabledReason?: string;
   /** In place of "Save as <sublabel>" */
   title?: string;
 }) {

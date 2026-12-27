@@ -1,6 +1,6 @@
 /**
- * Exercises, by level: today's routine (Today.tsx), scales, arpeggios and
- * chords made by the app (utils/exercises.ts), studies by the composers who
+ * Exercises, by level: today's routine (Today.tsx), scales, arpeggios, chords
+ * and finger patterns made by the app (utils/exercises.ts), studies by the composers who
  * taught with them (utils/studies.ts), pieces to play at sight
  * (utils/sightReading.ts), note reading cards (NoteReading.tsx) and ear
  * training (EarTraining.tsx). Opening an exercise, a study or a piece takes it
@@ -17,7 +17,10 @@ import { bestForSong } from "../../utils/bestScores";
 import {
   EXERCISE_LEVELS,
   exerciseName,
+  fingerSummary,
   keyFifths,
+  keyLabel,
+  keyPatterns,
   levelChords,
   levelExercises,
   type ExerciseHands,
@@ -38,6 +41,7 @@ import {
   type SightSpec,
 } from "../../utils/sightReading";
 import { STUDY_LEVELS, levelStudies, studyId, studySummary, type Study } from "../../utils/studies";
+import type { Mode } from "../../utils/musicTheory";
 import { DialogButton } from "../Dialog/Dialog";
 import { Pill } from "../Library/LibraryView";
 import { ChoiceMenu } from "./ChoiceMenu";
@@ -47,7 +51,7 @@ import { PillGroup } from "./PillGroup";
 import { ROUTINE_BAR_HEIGHT } from "./routineBarHeight";
 import { Today } from "./Today";
 
-type Kind = "today" | "scales" | "chords" | "studies" | "sight" | "notes" | "ear";
+type Kind = "today" | "scales" | "chords" | "patterns" | "studies" | "sight" | "notes" | "ear";
 
 interface Choices {
   kind: Kind;
@@ -56,6 +60,8 @@ interface Choices {
   octaves: Octaves;
   hands: ExerciseHands;
   minorForm: MinorForm;
+  /** Of the finger patterns: "C:major" */
+  patternKey: string;
   clefs: ClefChoice;
   ear: EarKind;
   studyLevel: number;
@@ -68,6 +74,7 @@ const DEFAULT_CHOICES: Choices = {
   octaves: 1,
   hands: "right",
   minorForm: "harmonic",
+  patternKey: "C:major",
   clefs: "treble",
   ear: "intervals",
   studyLevel: 1,
@@ -77,12 +84,19 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: "today", label: "Today" },
   { value: "scales", label: "Scales" },
   { value: "chords", label: "Chords" },
+  { value: "patterns", label: "Patterns" },
   { value: "studies", label: "Studies" },
   { value: "sight", label: "Sight-reading" },
   { value: "notes", label: "Note reading" },
   { value: "ear", label: "Ear" },
 ];
 const LEVELS = EXERCISE_LEVELS.map((l, i) => ({ value: i, label: l.label }));
+/** Every key, the major ones first, from few sharps and flats to many */
+const PATTERN_KEYS = (["major", "minor"] as const).flatMap((mode) =>
+  EXERCISE_LEVELS.flatMap((l) =>
+    l[mode].map((tonic) => ({ value: `${tonic}:${mode}`, label: `${keyLabel(tonic)} ${mode}` }))
+  )
+);
 const STUDY_LEVEL_OPTIONS = STUDY_LEVELS.map((n) => ({ value: n, label: `Level ${n}` }));
 const OCTAVES: { value: Octaves; label: string }[] = [
   { value: 1, label: "1 octave" },
@@ -123,6 +137,7 @@ function loadChoices(): Choices {
       octaves: pick(OCTAVES, c.octaves, DEFAULT_CHOICES.octaves),
       hands: pick(HANDS, c.hands, DEFAULT_CHOICES.hands),
       minorForm: pick(MINOR_FORMS, c.minorForm, DEFAULT_CHOICES.minorForm),
+      patternKey: pick(PATTERN_KEYS, c.patternKey, DEFAULT_CHOICES.patternKey),
       clefs: pick(CLEFS, c.clefs, DEFAULT_CHOICES.clefs),
       ear: pick(EAR_KINDS, c.ear, DEFAULT_CHOICES.ear),
       studyLevel: pick(STUDY_LEVEL_OPTIONS, c.studyLevel, DEFAULT_CHOICES.studyLevel),
@@ -159,13 +174,14 @@ export function ExercisesView() {
   /** Today's routine is on ear training: only that, under its bar */
   const routineEar = activeEar(routine);
   // Only scales go in contrary motion, up to two octaves and not in the
-  // melodic minor; chords go up to two octaves. The choice made for the
+  // melodic minor; chords and patterns go up to two octaves. The choice made for the
   // others is kept.
   const contrary = kind === "scales" && choices.hands === "contrary";
   const handOptions = kind === "scales" ? HANDS : HANDS.slice(0, 3);
   const hands = choices.hands === "contrary" && !contrary ? "both" : choices.hands;
   const oneOrBoth = hands === "contrary" ? "both" : hands;
-  const octaveOptions = contrary || kind === "chords" ? OCTAVES.slice(0, 2) : OCTAVES;
+  const octaveOptions =
+    contrary || kind === "chords" || kind === "patterns" ? OCTAVES.slice(0, 2) : OCTAVES;
   const octaves = octaveOptions.length < 3 && choices.octaves === 3 ? 2 : choices.octaves;
   const minorForms = contrary ? MINOR_FORMS.filter((f) => f.value !== "melodic") : MINOR_FORMS;
   const minorForm = contrary && choices.minorForm === "melodic" ? "harmonic" : choices.minorForm;
@@ -186,6 +202,14 @@ export function ExercisesView() {
         ["Chords and inversions", triad],
         ["Broken chords", broken],
         ["Dominant sevenths", seventh],
+      ];
+    }
+    if (kind === "patterns") {
+      const [tonic, mode] = choices.patternKey.split(":") as [string, Mode];
+      const { five, wide } = keyPatterns({ tonic, mode }, { octaves, hands });
+      return [
+        ["Five notes", five],
+        ["With a stretch", wide],
       ];
     }
     if (kind === "studies") return levelStudies(studyLevel);
@@ -247,6 +271,13 @@ export function ExercisesView() {
                     value={studyLevel}
                     onChange={(l) => choose({ studyLevel: l })}
                   />
+                ) : kind === "patterns" ? (
+                  <ChoiceMenu
+                    label="Key"
+                    options={PATTERN_KEYS}
+                    value={choices.patternKey}
+                    onChange={(patternKey) => choose({ patternKey })}
+                  />
                 ) : (
                   <ChoiceMenu
                     label="Grade"
@@ -290,7 +321,7 @@ export function ExercisesView() {
                     onChange={(length) => prepare({ level, hands: oneOrBoth, length })}
                   />
                 )}
-                {(kind === "scales" || kind === "chords") && (
+                {(kind === "scales" || kind === "chords" || kind === "patterns") && (
                   <ChoiceMenu
                     label="Octaves"
                     align="right"
@@ -389,11 +420,14 @@ function signatureLabel(spec: ExerciseSpec): string {
 
 function cardTitle(spec: PracticeSpec | Study): string {
   if (spec.kind === "study") return spec.name;
+  if (spec.kind === "pattern") return `Pattern ${spec.pattern}`;
   return spec.kind === "sight" ? `Piece ${spec.piece}` : exerciseName(spec);
 }
 
 function cardSummary(spec: PracticeSpec | Study): string {
   if (spec.kind === "study") return studySummary(spec);
+  if (spec.kind === "pattern")
+    return `Fingers ${fingerSummary(spec, spec.hands === "left" ? "left" : "right")}`;
   return spec.kind === "sight" ? sightSummary(spec) : signatureLabel(spec);
 }
 

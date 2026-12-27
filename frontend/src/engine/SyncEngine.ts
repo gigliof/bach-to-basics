@@ -3,7 +3,14 @@ import bus from "./EventBus";
 import { MidiClock } from "./MidiClock";
 import { AudioEngine } from "./AudioEngine";
 import type { InstrumentId, PhraseNote } from "./AudioEngine";
-import type { MusicDocument, NoteEvent, PlaybackStatus } from "@bach-to-basics/shared";
+import type {
+  MusicDocument,
+  NoteEvent,
+  OrnamentNote,
+  PlaybackStatus,
+  PlayedNote,
+} from "@bach-to-basics/shared";
+import { ornamentsOf } from "../utils/ornaments";
 import { pedalReleaseTimes } from "../utils/sustainPlayback";
 import type { VideoMap } from "../utils/videoSync";
 
@@ -18,7 +25,9 @@ export interface VideoPlayer {
 
 /** A note of the piece sounding while a video plays */
 interface VideoNote {
-  note: NoteEvent;
+  note: PlayedNote;
+  /** The note of its ornament that's sounding */
+  step: number;
   /** When its sound ends (the key goes up at the note's end) */
   soundEnd: number;
   down: boolean;
@@ -81,6 +90,8 @@ class SyncEngine {
   /** Sustain pedal from the file: when pedalled notes' sound stops (see utils/sustainPlayback) */
   private pedalReleases = new Map<string, number>();
   private playFilePedal = true;
+  /** What the notes with a trill, mordent or turn play (see utils/ornaments) */
+  private ornaments = new Map<string, OrnamentNote[]>();
   private noteIndex = 0;
   private activeNotes = new Set<string>();
 
@@ -170,6 +181,7 @@ class SyncEngine {
     this.stop();
     this.doc = doc;
     this.pedalReleases = pedalReleaseTimes(doc.notes, doc.sustainRanges);
+    this.findOrnaments();
     this.noteIndex = 0;
     this.activeNotes.clear();
     this.waitingMidis.clear();
@@ -248,6 +260,17 @@ class SyncEngine {
     if (!this.doc) return;
     this.doc = { ...this.doc, notes };
     this.pedalReleases = pedalReleaseTimes(notes, this.doc.sustainRanges);
+    this.findOrnaments();
+  }
+
+  private findOrnaments() {
+    try {
+      this.ornaments = ornamentsOf(this.doc!);
+    } catch (err) {
+      // An unusual score still plays, as written
+      console.warn("The ornaments couldn't be read:", err);
+      this.ornaments = new Map();
+    }
   }
 
   async play(fromSeconds?: number) {
@@ -611,6 +634,11 @@ class SyncEngine {
       return;
     }
 
+    for (const v of this.videoNotes) {
+      const { ornament, startSeconds } = v.note;
+      while (v.down && ornament && startSeconds + ornament[v.step + 1]?.at <= seconds)
+        this.playOrnamentStep(v.note, ++v.step, this.videoPiano);
+    }
     this.videoNotes = this.videoNotes.filter((v) => {
       if (v.down && v.note.endSeconds <= seconds) {
         bus.emit("note:off", v.note);
@@ -628,10 +656,15 @@ class SyncEngine {
       const pedalEnd = this.playFilePedal ? this.pedalReleases.get(note.id) : undefined;
       this.videoNotes.push({
         note: played,
+        step: 0,
         soundEnd: Math.max(note.endSeconds, pedalEnd ?? 0),
         down: true,
       });
       bus.emit("note:on", played);
+      if (played.ornament) {
+        this.playOrnamentStep(played, 0, this.videoPiano);
+        continue;
+      }
       const sounding = this.withHandVolume(played);
       if (this.videoPiano && sounding) this.audio.playNote(sounding);
     }
@@ -850,7 +883,9 @@ class SyncEngine {
     }
     for (const { note, tNote } of group) {
       if (!this.isWaitTarget(note)) continue;
-      if (this._state.requireHeldNotes) this.pendingHolds.set(note.id, { note, midi: tNote.midi });
+      // (No key of a trill is held: the finger keeps leaving it)
+      if (this._state.requireHeldNotes && !this.ornaments.has(note.id))
+        this.pendingHolds.set(note.id, { note, midi: tNote.midi });
       const hitAt = this.recentInputs.get(tNote.midi);
       if (hitAt !== undefined && now - hitAt <= WAIT_EARLY_HIT_MS) {
         this.recentInputs.delete(tNote.midi); // consume the early hit once
@@ -866,12 +901,29 @@ class SyncEngine {
 
   /**
    * Applies transposition to a note, clamping to the 88-key range (A0-C8).
-   * Returns the original note object unchanged if transposeSemitones is 0.
+   * Its ornament, if it has one, comes with it. Returns the original note
+   * object unchanged if there's neither.
    */
-  private transposeNote(note: NoteEvent): NoteEvent {
-    if (this.transposeSemitones === 0) return note;
-    const tMidi = Math.max(21, Math.min(108, note.midi + this.transposeSemitones));
-    return { ...note, midi: tMidi };
+  private transposeNote(note: NoteEvent): PlayedNote {
+    const written = this.ornaments.get(note.id);
+    if (this.transposeSemitones === 0) return written ? { ...note, ornament: written } : note;
+    const move = (midi: number) => Math.max(21, Math.min(108, midi + this.transposeSemitones));
+    const ornament = written?.map((o) => ({ ...o, midi: move(o.midi) }));
+    return { ...note, midi: move(note.midi), ...(ornament && { ornament }) };
+  }
+
+  /** One note of an ornament, in place of the one before it */
+  private playOrnamentStep(note: PlayedNote, step: number, heard: boolean) {
+    const { midi } = note.ornament![step];
+    const before = note.ornament![step - 1]?.midi;
+    // Its own key stays down in the picture; the others light up in turn
+    if (before !== undefined && before !== note.midi)
+      bus.emit("ornament:off", { ...note, midi: before });
+    if (midi !== note.midi) bus.emit("ornament:on", { ...note, midi, finger: null });
+    if (!heard) return;
+    if (step > 0) this.audio.stopScheduledNote(note);
+    const sounding = this.withHandVolume(note);
+    if (sounding) this.audio.playNote({ ...sounding, midi });
   }
 
   /** The note at its hand's volume; null: that hand is silent */
@@ -988,20 +1040,33 @@ class SyncEngine {
       }
       group.push({ note, tNote });
 
+      // Read activeHands at fire-time so hand toggles take effect immediately
+      // (not at schedule-time, which would lag up to LOOKAHEAD_DOC_SECONDS).
+      const isActive = () =>
+        note.hand === "unknown" || this._state.activeHands.has(note.hand as "left" | "right");
+      // In wait mode the player performs target notes themselves - show them,
+      // but don't play them (avoids doubling a piano that has its own sound).
+      const isHeard = () => !this.isWaitTarget(note) && !this.isTestNote(note);
+
       Tone.getTransport().scheduleOnce(() => {
-        // Read activeHands at fire-time so hand toggles take effect immediately
-        // (not at schedule-time, which would lag up to LOOKAHEAD_DOC_SECONDS).
-        const isActive =
-          note.hand === "unknown" || this._state.activeHands.has(note.hand as "left" | "right");
-        if (!isActive) return;
+        if (!isActive()) return;
         bus.emit("note:on", tNote);
-        // In wait mode the player performs target notes themselves - show them,
-        // but don't play them (avoids doubling a piano that has its own sound).
-        if (this.isWaitTarget(note) || this.isTestNote(note)) return;
+        if (tNote.ornament) return this.playOrnamentStep(tNote, 0, isHeard());
+        if (!isHeard()) return;
         // (The volume is also read at fire-time, for instant effect)
         const sounding = this.withHandVolume(tNote);
         if (sounding) this.audio.playNote(sounding);
       }, `+${onDelay}`);
+
+      tNote.ornament?.slice(1).forEach(({ at }, i) => {
+        const delay = (note.startSeconds + at - docSeconds) / tempoMultiplier - offsetSec;
+        Tone.getTransport().scheduleOnce(
+          () => {
+            if (isActive()) this.playOrnamentStep(tNote, i + 1, isHeard());
+          },
+          `+${Math.max(0, delay)}`
+        );
+      });
 
       if (soundOffDelay === offDelay) {
         Tone.getTransport().scheduleOnce(() => {

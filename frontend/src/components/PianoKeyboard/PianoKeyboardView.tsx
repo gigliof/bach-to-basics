@@ -108,6 +108,8 @@ export function PianoKeyboardView() {
 
     bus.on("note:on", onNoteOn as never);
     bus.on("note:off", onNoteOff as never);
+    bus.on("ornament:on", onNoteOn as never);
+    bus.on("ornament:off", onNoteOff as never);
     bus.on("input:note:on", onInputOn as never);
     bus.on("input:note:off", onInputOff as never);
     bus.on("transport:stateChange", onStateChange as never);
@@ -127,6 +129,8 @@ export function PianoKeyboardView() {
     return () => {
       bus.off("note:on", onNoteOn as never);
       bus.off("note:off", onNoteOff as never);
+      bus.off("ornament:on", onNoteOn as never);
+      bus.off("ornament:off", onNoteOff as never);
       bus.off("input:note:on", onInputOn as never);
       bus.off("input:note:off", onInputOff as never);
       bus.off("transport:stateChange", onStateChange as never);

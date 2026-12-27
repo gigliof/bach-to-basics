@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Midi } from "@tonejs/midi";
 import {
   EXERCISE_LEVELS,
+  PATTERNS,
   buildExercise,
   chordPositions,
   exerciseId,
@@ -9,8 +10,10 @@ import {
   exerciseTitle,
   fingerSummary,
   keyFifths,
+  keyPatterns,
   levelChords,
   levelExercises,
+  patternNotes,
   type ExerciseSpec,
   type MinorForm,
   type Octaves,
@@ -273,5 +276,65 @@ describe("the Library", () => {
     const entries = [entry("song"), entry(exerciseId(spec({})))];
     expect(importedSongs(entries).map((e) => e.id)).toEqual(["song"]);
     expect(visibleSongs(entries).map((e) => e.id)).toEqual(["song"]);
+  });
+});
+
+describe("finger patterns", () => {
+  const keys = EXERCISE_LEVELS.flatMap((l) => [
+    ...l.major.map((tonic) => ({ tonic, mode: "major" }) as const),
+    ...l.minor.map((tonic) => ({ tonic, mode: "minor" }) as const),
+  ]);
+  const allPatterns = keys.flatMap((key) =>
+    ([1, 2] as Octaves[]).flatMap((octaves) => {
+      const { five, wide } = keyPatterns(key, { octaves, hands: "both" });
+      return [...five, ...wide];
+    })
+  );
+
+  it("come in every key, each with an id of its own", () => {
+    expect(keys).toHaveLength(24);
+    expect(allPatterns).toHaveLength(24 * 2 * PATTERNS.length);
+    expect(new Set(allPatterns.map(exerciseId)).size).toBe(allPatterns.length);
+  });
+
+  it("go up a step a bar, and back down upside down", () => {
+    const s = spec({ kind: "pattern", pattern: 7 });
+    const text = (hand: "right" | "left") =>
+      patternNotes(s, hand)
+        .map((n) => n.step + n.finger)
+        .join(" ");
+    expect(text("right").startsWith("C1 E2 F3 G4 A5 G4 F3 E2 D1 F2")).toBe(true);
+    expect(text("right").endsWith("B5 G4 F3 E2 D1 E2 F3 G4 A5 F4 E3 D2 C1 D2 E3 F4 C1")).toBe(true);
+    expect(text("left").startsWith("C5 E4 F3 G2 A1 G2 F3 E4")).toBe(true);
+    expect(fingerSummary(s, "left")).toBe("5 4 3 2 1 2 3 4");
+  });
+
+  it("never repeat a note, and move the fingers the way the notes go", () => {
+    for (const s of allPatterns)
+      for (const hand of ["right", "left"] as const) {
+        const notes = patternNotes(s, hand);
+        notes.slice(1).forEach((n, i) => {
+          const where = `${exerciseTitle(s)} (${hand}), note ${i + 1}`;
+          const before = notes[i];
+          expect(n.midi, where).not.toBe(before.midi);
+          if ((i + 1) % 8 === 0) return; // the hand moves along
+          const up = n.midi > before.midi === (hand === "right");
+          expect(Math.sign(n.finger - before.finger), where).toBe(up ? 1 : -1);
+        });
+      }
+  });
+
+  it("fill their bars and stay on the piano", () => {
+    for (const s of allPatterns) {
+      const doc = buildExercise(s);
+      expect(doc.totalDuration % 4, exerciseTitle(s)).toBeCloseTo(0);
+      expect(Math.min(...doc.notes.map((n) => n.midi))).toBeGreaterThanOrEqual(36);
+      expect(Math.max(...doc.notes.map((n) => n.midi))).toBeLessThanOrEqual(96);
+    }
+  });
+
+  it("have no contrary motion, and go up to two octaves", () => {
+    const { five } = keyPatterns({ tonic: "C", mode: "major" }, { octaves: 3, hands: "contrary" });
+    expect(five[0]).toMatchObject({ octaves: 2, hands: "both", pattern: 1 });
   });
 });

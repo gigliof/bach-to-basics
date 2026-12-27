@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scoreFromText } from "../utils/pasteScore";
+import { describePasted, scoreFromPasteBox, scoreFromText } from "../utils/pasteScore";
 import { fileKind } from "../utils/fileKinds";
 
 describe("scoreFromText", () => {
@@ -27,5 +27,23 @@ describe("scoreFromText", () => {
 
   it("opens .abc files", () => {
     expect(fileKind("tune.ABC")).toBe("abc");
+  });
+});
+
+describe("the Paste music box", () => {
+  it("takes ABC with only a key line", () => {
+    expect(scoreFromText("K:G\nGABc|")).toBeNull();
+    expect(scoreFromPasteBox("K:G\nGABc|")?.fileName).toBe("Pasted tune.abc");
+    expect(scoreFromPasteBox("X:1\nT:Jig\nK:G\nGAB|")?.fileName).toBe("Jig.abc");
+    expect(scoreFromPasteBox("GABc|")).toBeNull();
+  });
+
+  it("says what the text is, or what it lacks", () => {
+    expect(describePasted("  ")).toBe("");
+    expect(describePasted("X:1\nT:No. 1 Jig\nK:G\nGAB|")).toBe("ABC: No. 1 Jig");
+    expect(describePasted("<score-partwise></score-partwise>")).toBe("MusicXML: Pasted score");
+    expect(describePasted("X:1\nT:Jig\nGAB|")).toMatch(/no K:/);
+    expect(describePasted("<html></html>")).toMatch(/isn't a MusicXML/);
+    expect(describePasted("hello")).toMatch(/doesn't look like/);
   });
 });

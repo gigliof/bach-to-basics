@@ -5,7 +5,7 @@
  * is the right hand's, the second the left's; of parts with a staff each, only
  * the first is the right hand's.
  *
- * Trills and mordents stay on the sheet but aren't played.
+ * Trills, mordents and turns are one note here: utils/ornaments.ts plays them out.
  */
 import {
   midiToPitch,

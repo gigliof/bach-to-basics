@@ -28,7 +28,7 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 
 ### Open almost anything
 
-- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). You can also paste ABC or MusicXML text anywhere in the app.
+- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). ABC and MusicXML text can be pasted too: **Import > Paste ABC or MusicXML…**, or `Ctrl/Cmd+V` anywhere in the app.
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera. Afterwards the **original** can be shown next to the sheet music, to spot what the reading got wrong.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
 - Drag and drop anywhere, or use **Import**; or open the demo piece from the start screen.
@@ -55,11 +55,13 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
 - **Play along with a YouTube video** of the piece, next to the sheet music: paste its link and the app listens to it once and finds each bar by itself (on a computer, at `localhost` or an `https://` address: Chrome and Edge hear the tab itself, Safari and Firefox hear your speakers through the microphone), or tap at the start of each bar as it plays. From then on the sheet, the keyboard, the loop and the speed control go with the video, however freely it's played.
+- **Trills, mordents and turns** written in a MusicXML or ABC score are played, and light up their keys. Wait mode and Test Mode ask only for the written note, and don't count the others as wrong.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
 - **Exercises**, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score. They open in the Sheet view; pick another and they keep it, apart from your songs:
   - **Today**: a daily session of 10, 20 or 30 minutes, planned from what you've been playing: a warm-up from your grade, a study, a piece to read at sight, some ear training, the song you're working on and, in 30 minutes, one you haven't played for a while (10 minutes are only the warm-up, the reading and your song). A study comes back until you've practised it on five days, then another takes its place. Swap any step, stop halfway and carry on later the same day.
   - **Scales**: major, the three minors, chromatic and arpeggios in every key, with the usual fingering, up to three octaves; right hand, left hand, both, or contrary motion.
   - **Chords**: major and minor chords through their inversions, solid and broken, and dominant sevenths from Grade 3.
+  - **Patterns**: twelve finger patterns in the style of Hanon, in every major and minor key, up and down one or two octaves; six stay over five notes, six open the hand to a sixth.
   - **Studies**: 65 by Bach, Beyer, Burgmüller, Czerny, Duvernoy, Gurlitt, Heller and Lemoine, in five levels, from Czerny's first recreations to _The Art of Finger Dexterity_. They come with the app and open without the server.
   - **Sight-reading**: short pieces written for each grade, as many as you like, for one hand or both; no fingering is given. It always offers one you haven't seen, also after a Test, and keeps those you've played below.
   - **Note reading**: a note on the treble or bass staff to find on the piano (or on the screen), in rounds of 20; missed notes come back, and your best round is kept.
@@ -78,7 +80,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr). The file's **sustain pedal** is played as on a piano.
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose, at the same level whatever the instrument). **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog, no LilyPond needed.
-- **Installable** as an app (PWA) and usable offline once loaded: a MusicXML score plays without the backend too. **Clear all data** erases everything the app keeps on the device.
+- **Installable** as an app (PWA) and usable offline once loaded: MusicXML and ABC open and play without the backend too. **Clear all data** erases everything the app keeps on the device.
 - **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected. YouTube is contacted only when you open a video, and what the app hears of it stays in memory until its bars are found.
 
 ## Getting started

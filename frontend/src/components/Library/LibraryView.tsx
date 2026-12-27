@@ -634,6 +634,14 @@ function EmptyLibrary({ onImport, onDemo }: { onImport: () => void; onDemo: () =
       </span>
       <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
         or{" "}
+        <button
+          onClick={() => useAppStore.getState().setPasteOpen(true)}
+          title="Paste music written as text: ABC notation or MusicXML"
+          style={{ ...linkStyle, fontSize: 11 }}
+        >
+          paste ABC or MusicXML
+        </button>
+        , or{" "}
         <button onClick={onDemo} style={{ ...linkStyle, fontSize: 11 }}>
           try a demo piece
         </button>

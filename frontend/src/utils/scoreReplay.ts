@@ -22,7 +22,7 @@ export type Playback = Pick<
   "notes" | "ppq" | "tempoMap" | "timeSignatures" | "scoreSnapshot"
 >;
 
-interface Played {
+export interface Played {
   /** The bars in the order they're played, and the document's tick each starts at */
   order: number[];
   starts: number[];
@@ -30,7 +30,12 @@ interface Played {
   notes: Map<number, Map<number, NoteEvent>>;
 }
 
-function howPlayed(score: Score, heard: HeardNote[], doc: Playback): Played {
+/** Finds each note of the score in the playback, each time it comes */
+export function howPlayed(
+  score: Score,
+  heard: HeardNote[],
+  doc: Pick<Playback, "notes" | "ppq">
+): Played {
   const straight = Array.from(
     { length: Math.max(0, ...score.parts.map((p) => p.length)) },
     (_, i) => i

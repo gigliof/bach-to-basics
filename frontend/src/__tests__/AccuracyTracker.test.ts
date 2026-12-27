@@ -288,4 +288,16 @@ describe("AccuracyTracker", () => {
     bus.emit("input:note:on", { midi: 61, velocity: 80 });
     expect(updates.filter((u) => u.wrong > 0)).toEqual([]);
   });
+
+  it("doesn't count the other keys of a trill as wrong", () => {
+    const trill = {
+      ...makeNote("t", 60),
+      ornament: [60, 62, 60].map((midi, i) => ({ midi, at: i / 10 })),
+    };
+    bus.emit("note:on", trill);
+    for (const midi of [62, 60, 62, 60]) bus.emit("input:note:on", { midi, velocity: 80 });
+    expect(updates.at(-1)).toMatchObject({ correct: 1, wrong: 0 });
+    bus.emit("input:note:on", { midi: 61, velocity: 80 });
+    expect(updates.at(-1)).toMatchObject({ correct: 1, wrong: 1 });
+  });
 });

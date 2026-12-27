@@ -197,6 +197,8 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
       ["transport:stateChange", onState],
       ["note:on", onNoteOn],
       ["note:off", onNoteOff],
+      ["ornament:on", onNoteOn],
+      ["ornament:off", onNoteOff],
       ["input:note:on", onInputOn],
       ["input:note:off", onInputOff],
       ["preview:note", onPreview],

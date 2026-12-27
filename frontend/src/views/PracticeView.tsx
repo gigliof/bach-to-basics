@@ -33,6 +33,7 @@ import { ExercisesView } from "../components/Exercises/ExercisesView";
 import { RoutineBar } from "../components/Exercises/RoutineBar";
 import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
+import { PasteScoreDialog } from "../components/PasteScore/PasteScoreDialog";
 import { scoreFromText } from "../utils/pasteScore";
 import { OriginalPanel } from "../components/Original/OriginalPanel";
 import { VideoPanel } from "../components/Video/VideoPanel";
@@ -676,6 +677,7 @@ export function PracticeView() {
       {/* ── Test Mode setup / results ──────────────────────────────────────── */}
       <TestDialogs />
       <ScanCropDialog />
+      <PasteScoreDialog onImport={loadFile} />
     </div>
   );
 }
@@ -723,6 +725,21 @@ const recentLine = (fontSize: number, fontWeight: number, color: string): React.
   overflow: "hidden",
   textOverflow: "ellipsis",
 });
+
+/** A link within the line under Import */
+const textLink: React.CSSProperties = {
+  pointerEvents: "all",
+  padding: 0,
+  border: "none",
+  background: "none",
+  color: "var(--color-accent-text)",
+  fontSize: 11,
+  fontWeight: 600,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  textDecoration: "underline",
+  textUnderlineOffset: 2,
+};
 
 /** How many recent songs the start screen offers */
 const RECENT_COUNT = 3;
@@ -865,10 +882,9 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
               <span
                 key={label}
                 title={title}
-                className="format-chip"
                 style={{
                   pointerEvents: "all",
-                  cursor: "help",
+                  cursor: "default",
                   padding: "3px 9px",
                   borderRadius: 999,
                   fontSize: 11,
@@ -889,24 +905,21 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
       <ImportFileButton onClick={() => fileInputRef.current?.click()} />
 
       <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -10 }}>
-        or drag &amp; drop anywhere, or{" "}
+        or drag &amp; drop anywhere,{" "}
+        <button
+          data-testid="paste-music"
+          onClick={() => useAppStore.getState().setPasteOpen(true)}
+          title="Paste music written as text: ABC notation or MusicXML"
+          style={textLink}
+        >
+          paste ABC or MusicXML
+        </button>
+        , or{" "}
         <button
           data-testid="try-demo"
           onClick={onDemo}
           title="Open the demo piece: Minuet in G major, BWV Anh. 114 (J. S. Bach, attr. C. Petzold)"
-          style={{
-            pointerEvents: "all",
-            padding: 0,
-            border: "none",
-            background: "none",
-            color: "var(--color-accent-text)",
-            fontSize: 11,
-            fontWeight: 600,
-            fontFamily: "inherit",
-            cursor: "pointer",
-            textDecoration: "underline",
-            textUnderlineOffset: 2,
-          }}
+          style={textLink}
         >
           try a demo piece
         </button>

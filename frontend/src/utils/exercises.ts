@@ -1,6 +1,6 @@
 /**
- * Scales, arpeggios and chords made by the app, with the usual textbook
- * fingering. exerciseScore.ts turns them into pieces. An exercise's id says
+ * Scales, arpeggios, chords and finger patterns made by the app, with the
+ * usual textbook fingering. exerciseScore.ts turns them into pieces. An exercise's id says
  * which one it is, so opening it again finds its practice settings, best
  * score and practice time.
  */
@@ -31,7 +31,9 @@ export interface FingeredNote extends Pitch {
 export type ScaleKind = "major" | "harmonic" | "melodic" | "natural" | "chromatic" | "arpeggio";
 /** Chords one after the other, their notes together or one by one */
 export type ChordKind = "triad" | "broken" | "seventh";
-export type ExerciseKind = ScaleKind | ChordKind;
+/** A figure repeated from each step of the scale, like Hanon's exercises */
+export type PatternKind = "pattern";
+export type ExerciseKind = ScaleKind | ChordKind | PatternKind;
 /** "contrary": both, the left hand going down while the right goes up */
 export type ExerciseHands = "right" | "left" | "both" | "contrary";
 export type Octaves = 1 | 2 | 3;
@@ -44,6 +46,8 @@ export interface ExerciseSpec {
   mode: Mode;
   octaves: Octaves;
   hands: ExerciseHands;
+  /** Which finger pattern, by its number in PATTERNS */
+  pattern?: number;
 }
 
 const CHORD_KINDS: ReadonlySet<ExerciseKind> = new Set(["triad", "broken", "seventh"]);
@@ -301,6 +305,70 @@ function chordEvents(spec: ExerciseSpec, hand: "right" | "left"): ScoreEvent[] {
   );
 }
 
+// ── Finger patterns ───────────────────────────────────────────────────────────
+
+export interface FingerPattern {
+  /** Scale steps above the lowest note of each bar, one digit an eighth note */
+  steps: string;
+  /** The right hand's fingers going up; the left's are their mirror image */
+  fingers: string;
+  /** Over six notes, with a stretch between two fingers, not five in a row */
+  wide: boolean;
+}
+
+const p = (steps: string, fingers: string): FingerPattern => ({
+  steps,
+  fingers,
+  wide: steps.includes("5"),
+});
+
+/**
+ * From a hand resting on five notes to one opening to a sixth. None ends on
+ * its second or highest note: the next bar, or the turn, would repeat it.
+ */
+export const PATTERNS: FingerPattern[] = [
+  p("01234323", "12345434"),
+  p("02132432", "13243543"),
+  p("01020343", "12131454"),
+  p("04241432", "15352543"),
+  p("01212343", "12323454"),
+  p("02323432", "13434543"),
+  p("02345432", "12345432"),
+  p("02543432", "12543432"),
+  p("02543234", "12543234"),
+  p("01025432", "12125432"),
+  p("05453423", "15453423"),
+  p("05352543", "15352543"),
+];
+
+/**
+ * What one hand plays in a pattern: from each step of the scale up, then
+ * turned upside down from each step down, to end on the keynote. Every key has
+ * the same fingers, thumb on a black key or not: that's the exercise.
+ */
+export function patternNotes(spec: ExerciseSpec, hand: "right" | "left"): FingeredNote[] {
+  const { steps, fingers, wide } = PATTERNS[(spec.pattern ?? 1) - 1];
+  const scale = SCALE_STEPS[spec.mode === "major" ? "major" : "natural"];
+  const usual = rightStart(tonicPc(spec.tonic), spec.octaves);
+  // The figures go on above the last octave: from a high keynote, too far
+  const right = usual + 12 * spec.octaves > 88 ? usual - 12 : usual;
+  const start = right - (hand === "left" ? 12 : 0);
+  const note = (step: number, finger: number): FingeredNote => ({
+    ...spell(start + 12 * Math.floor(step / 7) + scale[step % 7], letterAbove(spec.tonic, step)),
+    finger: (hand === "right" ? finger : 6 - finger) as Finger,
+  });
+  const top = wide ? 5 : 4;
+  const from = Array.from({ length: 7 * spec.octaves }, (_, i) => i);
+  const figure = [...steps].map((s, i) => [Number(s), Number(fingers[i])]);
+  return [
+    ...from.flatMap((low) => figure.map(([s, finger]) => note(low + s, finger))),
+    ...from
+      .reverse()
+      .flatMap((low) => figure.map(([s, finger]) => note(low + top - s, 6 - finger))),
+    note(0, 1),
+  ];
+}
+
 /** The last event holds to the end of its bar */
 function fillLastBar(events: ScoreEvent[], eighths: number): ScoreEvent[] {
   const last = events[events.length - 1];
@@ -310,6 +378,11 @@ function fillLastBar(events: ScoreEvent[], eighths: number): ScoreEvent[] {
 
 /** The fingers of one octave going up, or of each position of a chord, as text */
 export function fingerSummary(spec: ExerciseSpec, hand: "right" | "left"): string {
+  if (spec.kind === "pattern")
+    return patternNotes(spec, hand)
+      .slice(0, 8)
+      .map((n) => n.finger)
+      .join(" ");
   if (isChordKind(spec.kind))
     return chordPositions({ ...spec, octaves: 1 }, hand)
       .slice(0, -1)
@@ -342,6 +415,7 @@ export function exerciseName(spec: ExerciseSpec): string {
   if (spec.kind === "arpeggio") return `${key} ${spec.mode} arpeggio`;
   if (spec.kind === "triad") return `${key} ${spec.mode} chord`;
   if (spec.kind === "broken") return `${key} ${spec.mode} broken chord`;
+  if (spec.kind === "pattern") return `Pattern ${spec.pattern} in ${key} ${spec.mode}`;
   if (spec.kind === "seventh") return `${dominantName(spec.tonic)} in ${key} ${spec.mode}`;
   return `${key} ${KIND_NAMES[spec.kind]}`;
 }
@@ -359,7 +433,8 @@ export function exerciseTitle(spec: ExerciseSpec): string {
 }
 
 export function exerciseId(spec: ExerciseSpec): string {
-  return `${EXERCISE_ID_PREFIX}${spec.kind}:${spec.tonic}:${spec.mode}:${spec.octaves}:${spec.hands}`;
+  const which = spec.kind === "pattern" ? `${spec.kind}${spec.pattern}` : spec.kind;
+  return `${EXERCISE_ID_PREFIX}${which}:${spec.tonic}:${spec.mode}:${spec.octaves}:${spec.hands}`;
 }
 
 /** A level's exercises, in the order they're shown */
@@ -411,6 +486,23 @@ export function levelChords(
   };
 }
 
+/** The finger patterns in a key: those over five notes, and the wider ones */
+export function keyPatterns(
+  key: Pick<ExerciseSpec, "tonic" | "mode">,
+  { octaves, hands }: { octaves: Octaves; hands: ExerciseHands }
+): { five: ExerciseSpec[]; wide: ExerciseSpec[] } {
+  const base = {
+    ...key,
+    kind: "pattern",
+    octaves: octaves === 3 ? 2 : octaves,
+    // The figures go the same way in both hands
+    hands: hands === "contrary" ? "both" : hands,
+  } as const;
+  const of = (wide: boolean) =>
+    PATTERNS.flatMap((q, i) => (q.wide === wide ? [{ ...base, pattern: i + 1 }] : []));
+  return { five: of(false), wide: of(true) };
+}
+
 /** The exercise as a piece, ready to open */
 export function buildExercise(spec: ExerciseSpec): MusicDocument {
   // 6/8 where three notes make a beat
@@ -420,7 +512,10 @@ export function buildExercise(spec: ExerciseSpec): MusicDocument {
     isChordKind(spec.kind)
       ? chordEvents(spec, hand)
       : fillLastBar(
-          exerciseNotes(spec, hand).map((n) => ({ length: 1, notes: [n] })),
+          (spec.kind === "pattern" ? patternNotes : exerciseNotes)(spec, hand).map((n) => ({
+            length: 1,
+            notes: [n],
+          })),
           eighths
         );
   return buildScore({

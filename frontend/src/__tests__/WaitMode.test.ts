@@ -57,6 +57,7 @@ vi.stubGlobal("cancelAnimationFrame", (id: number) => raf.live.delete(id));
 
 import { syncEngine } from "../engine/SyncEngine";
 import bus from "../engine/EventBus";
+import { playScore } from "../utils/scoreDocument";
 
 /** Fire every not-yet-fired event due at or before `delay`, in time then insertion order. */
 function runUntil(delay: number) {
@@ -496,5 +497,47 @@ describe("scheduled playback audio", () => {
     const released = audio.stopScheduledNote.mock.calls.map((c) => (c[0] as NoteEvent).id);
     expect(released).toEqual(["a"]); // only a's own voice
     expect(audio.stopNote).not.toHaveBeenCalled(); // never a pitch-wide stop
+  });
+
+  // A quarter note C at 60, with a mordent
+  const mordent = async (waitMode: boolean) => {
+    const xml = `<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes><sound tempo="60"/><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><notations><ornaments><mordent/></ornaments></notations></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`;
+    await syncEngine.loadDocument(playScore("x", "x", xml));
+    syncEngine.setWaitMode(waitMode);
+    eng._state.status = "playing";
+  };
+
+  it("plays a mordent, one key at a time, in the key it's transposed to", async () => {
+    await mordent(false);
+    syncEngine.setTranspose(2);
+    const lit: string[] = [];
+    const on = (n: NoteEvent) => lit.push(`+${n.midi}`);
+    const off = (n: NoteEvent) => lit.push(`-${n.midi}`);
+    bus.on("ornament:on", on);
+    bus.on("ornament:off", off);
+    eng.onTick(0);
+    runUntil(0.5);
+    bus.off("ornament:on", on);
+    bus.off("ornament:off", off);
+    expect(audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).midi)).toEqual([62, 61, 62]);
+    expect(audio.stopScheduledNote).toHaveBeenCalledTimes(2); // each lets go of the one before
+    expect(lit).toEqual(["+61", "-61"]);
+  });
+
+  it("asks only for the written note of a mordent, and never to hold it", async () => {
+    await mordent(true);
+    syncEngine.setRequireHeldNotes(true);
+    eng.onTick(0);
+    runUntil(0);
+    expect(syncEngine.state.status).toBe("waiting");
+    syncEngine.onMidiInput(60, 80);
+    expect(syncEngine.state.status).toBe("playing");
+    runUntil(0.9);
+    expect(audio.playNote).not.toHaveBeenCalled(); // the player's to play
+    syncEngine.onMidiInputOff(60);
+    runUntil(1);
+    syncEngine.onMidiInput(64, 80);
+    expect(syncEngine.state.status).toBe("playing");
+    syncEngine.setRequireHeldNotes(false);
   });
 });
