@@ -284,7 +284,9 @@ export function DevicePanel() {
         <span className="truncate" style={{ maxWidth: 130 }}>
           {connected ? shortDeviceName(midiDeviceName) : "No MIDI device"}
         </span>
+        {/* (No room for the arrow below 1180 px, with everything else on) */}
         <svg
+          className="hidden min-[1180px]:block"
           width="8"
           height="8"
           viewBox="0 0 24 24"

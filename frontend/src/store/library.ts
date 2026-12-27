@@ -15,6 +15,7 @@
 import type { KeySignature, MusicDocument, SourceType } from "@bach-to-basics/shared";
 import { songFingerprint } from "../utils/bestScores";
 import { isExerciseId } from "../utils/exerciseId";
+import type { SongVideo } from "../utils/videoSync";
 import { DB_NAME, isRestorable } from "./persistence";
 
 const DB_VERSION = 2;
@@ -31,6 +32,8 @@ export interface SongPractice {
   tempoMultiplier: number;
   loopStart: number | null;
   loopEnd: number | null;
+  /** A YouTube video to play along with */
+  video?: SongVideo | null;
 }
 
 export const DEFAULT_PRACTICE: SongPractice = {
@@ -38,6 +41,7 @@ export const DEFAULT_PRACTICE: SongPractice = {
   tempoMultiplier: 1,
   loopStart: null,
   loopEnd: null,
+  video: null,
 };
 
 export interface SongEntry {

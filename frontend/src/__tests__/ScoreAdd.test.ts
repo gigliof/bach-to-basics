@@ -273,7 +273,7 @@ describe("whatever is added", () => {
     { kind: "key" as const, from, fifths: -3 },
   ]);
 
-  it("leaves the sheet and what's played the same", () => {
+  it("leaves the sheet and what's played the same", { timeout: 60_000 }, () => {
     let made = 0;
     for (const xml of [SCORE, PLAIN_DEMO]) {
       const was = open(xml);

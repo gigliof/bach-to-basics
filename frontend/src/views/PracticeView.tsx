@@ -35,6 +35,7 @@ import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
 import { scoreFromText } from "../utils/pasteScore";
 import { OriginalPanel } from "../components/Original/OriginalPanel";
+import { VideoPanel } from "../components/Video/VideoPanel";
 import { FocusControls, FocusIcon } from "../components/Focus/FocusMode";
 import { useFocusMode } from "../hooks/useFocusMode";
 import { importedSongs, relativeDay, visibleSongs } from "../store/library";
@@ -109,6 +110,8 @@ export function PracticeView() {
   const [focus, setFocus] = useFocusMode();
   // The photo / PDF a score was read from, next to it (Sheet view)
   const [originalShown, setOriginalShown] = useState(false);
+  // The YouTube video, in the same place: open for this song only
+  const [videoFor, setVideoFor] = useState<string | null>(null);
 
   const {
     loadMidiFile,
@@ -259,6 +262,9 @@ export function PracticeView() {
   );
 
   const { layoutMode } = settings;
+  const testing = useAppStore((s) => s.testState?.phase === "running");
+  const hasSheet = !!(doc?.musicXml || doc?.mxlBuffer);
+  const videoShown = !!doc && videoFor === doc.id && layoutMode === "sheet";
   const setLayout = (mode: LayoutMode) => {
     updateSettings({ layoutMode: mode });
     setAppMode("practice");
@@ -315,10 +321,10 @@ export function PracticeView() {
             <PianoKeysIcon />
           </div>
           {/* Typographic pun: "Bach" and "Basics" bold, "to" muted */}
-          {/* Name hidden below 1320 px (logo only) so the modes keep their labels
+          {/* Name hidden below 1400 px (logo only) so the modes keep their labels
               and the view tabs their place in the centre */}
           <span
-            className="hidden min-[1320px]:inline"
+            className="hidden min-[1400px]:inline"
             style={{ fontSize: 15, whiteSpace: "nowrap", letterSpacing: "-0.3px", lineHeight: 1 }}
           >
             <span style={{ fontWeight: 700, color: "var(--color-text)" }}>Bach</span>
@@ -380,15 +386,15 @@ export function PracticeView() {
         </div>
 
         {/* The centre holds the current mode's controls: in Practice, the view
-            tabs. From 1080 px (iPad in landscape, laptops) exactly centred in the
+            tabs. From 1180 px (iPad in landscape, laptops) exactly centred in the
             header, apart from the mode switcher. Narrower (iPad in portrait):
             next to the mode switcher, a little further from it so the two
             groups don't read as one; centring there would collide with the
             right-hand group once it grows (device name, live score). */}
         {appMode === "practice" && (
-          <div className="flex flex-none items-center min-[1080px]:absolute min-[1080px]:left-1/2 min-[1080px]:-translate-x-1/2">
+          <div className="flex flex-none items-center min-[1180px]:absolute min-[1180px]:left-1/2 min-[1180px]:-translate-x-1/2">
             {/* Extra space from the mode switcher, only while they sit side by side */}
-            <span aria-hidden="true" className="min-[1080px]:hidden" style={{ width: 8 }} />
+            <span aria-hidden="true" className="min-[1180px]:hidden" style={{ width: 8 }} />
             <div
               role="radiogroup"
               aria-label="View"
@@ -435,6 +441,7 @@ export function PracticeView() {
                 <button
                   onClick={() => {
                     const show = !(originalShown && layoutMode === "sheet");
+                    if (show) setVideoFor(null);
                     if (show && layoutMode !== "sheet") setLayout("sheet");
                     setOriginalShown(show);
                   }}
@@ -458,6 +465,46 @@ export function PracticeView() {
                   }}
                 >
                   <OriginalIcon />
+                </button>
+              </>
+            )}
+            {/* A YouTube video to play along with, beside it too */}
+            {doc && (
+              <>
+                <span aria-hidden="true" style={{ width: 6 }} />
+                <button
+                  onClick={() => {
+                    if (!videoShown) {
+                      setOriginalShown(false);
+                      if (layoutMode !== "sheet") setLayout("sheet");
+                    }
+                    setVideoFor(videoShown ? null : doc.id);
+                  }}
+                  disabled={!hasSheet || testing}
+                  title={
+                    testing
+                      ? "Not during a test"
+                      : hasSheet
+                        ? "Play along with a YouTube video, next to the sheet music"
+                        : "A video needs sheet music to go with"
+                  }
+                  aria-label="Show a video next to the sheet music"
+                  aria-pressed={videoShown}
+                  data-testid="video-toggle"
+                  className="flex items-center justify-center rounded transition-colors shrink-0 touch-hit hit-icon"
+                  style={{
+                    width: 30,
+                    height: 30,
+                    background: videoShown
+                      ? "var(--color-accent-subtle)"
+                      : "var(--color-surface-2)",
+                    border: `1px solid ${videoShown ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+                    color: videoShown ? "var(--color-accent-text)" : "var(--color-text-muted)",
+                    opacity: hasSheet && !testing ? 1 : 0.45,
+                    cursor: hasSheet && !testing ? "pointer" : "default",
+                  }}
+                >
+                  <VideoIcon />
                 </button>
               </>
             )}
@@ -561,6 +608,11 @@ export function PracticeView() {
               // Side by side from 900 px, one above the other below (iPad upright)
               <div key="sheet-split" className="original-split">
                 <OriginalPanel original={doc.original} onClose={() => setOriginalShown(false)} />
+                <SheetMusicView key="sheet-full" />
+              </div>
+            ) : videoShown ? (
+              <div key="sheet-video" className="original-split">
+                <VideoPanel key={doc.id} />
                 <SheetMusicView key="sheet-full" />
               </div>
             ) : (
@@ -1218,6 +1270,24 @@ const LibraryIcon = () => (
   >
     <path d="M4 4v16M9 4v16" />
     <path d="M14 5l4 15" />
+  </svg>
+);
+
+/** A screen with a play mark: the YouTube video */
+const VideoIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="2" y="5" width="20" height="14" rx="4" />
+    <path d="M10 9l5 3-5 3z" />
   </svg>
 );
 

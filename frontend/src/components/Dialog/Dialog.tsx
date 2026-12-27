@@ -76,12 +76,15 @@ export function DialogButton({
   onClick,
   autoFocus,
   disabled,
+  label,
   children,
 }: {
   primary?: boolean;
   onClick: () => void;
   autoFocus?: boolean;
   disabled?: boolean;
+  /** Spoken instead of its text, where that alone isn't clear */
+  label?: string;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -93,6 +96,7 @@ export function DialogButton({
       ref={ref}
       onClick={onClick}
       disabled={disabled}
+      aria-label={label}
       style={{
         opacity: disabled ? 0.6 : 1,
         height: 32,

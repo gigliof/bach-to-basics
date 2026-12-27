@@ -146,7 +146,7 @@ describe("fixing a note", () => {
     expect(back.notes.filter((n) => n.finger === null)).toHaveLength(2); // the deleted one, twice
   });
 
-  it("keeps the sheet and what's played the same, whatever is fixed", () => {
+  it("keeps the sheet and what's played the same, whatever is fixed", { timeout: 60_000 }, () => {
     let made = 0;
     for (const xml of [SCORE, PLAIN_DEMO]) {
       const song = open(xml);

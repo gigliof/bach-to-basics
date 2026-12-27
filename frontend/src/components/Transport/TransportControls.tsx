@@ -22,6 +22,7 @@ export function TransportControls() {
     loopStart,
     loopEnd,
     waitMode,
+    videoOn,
     document: doc,
     play,
     pause,
@@ -648,14 +649,18 @@ export function TransportControls() {
           {/* A test is played straight through: Wait is switched off for the run
               (and restored afterwards), so the button can't be used meanwhile. */}
           <ChipBtn
-            active={waitMode}
+            active={waitMode && !videoOn}
             onClick={() => setWaitMode(!waitMode)}
-            disabled={testRunning}
+            disabled={testRunning || videoOn}
             title={
-              testRunning ? "Wait is off during a test" : "Pause until you play the correct note"
+              testRunning
+                ? "Wait is off during a test"
+                : videoOn
+                  ? "A video can't wait for you: hide it to use Wait"
+                  : "Pause until you play the correct note"
             }
             aria-label="Wait mode"
-            aria-pressed={waitMode}
+            aria-pressed={waitMode && !videoOn}
           >
             <WaitIcon /> Wait
           </ChipBtn>
@@ -663,8 +668,14 @@ export function TransportControls() {
           <ChipBtn
             active={testRunning}
             onClick={testRunning ? cancelTest : openTestSetup}
-            disabled={!doc || doc.notes.length === 0}
-            title={testRunning ? "Cancel the test" : "Play the piece once and get a score"}
+            disabled={!doc || doc.notes.length === 0 || videoOn}
+            title={
+              testRunning
+                ? "Cancel the test"
+                : videoOn
+                  ? "Hide the video to take a test"
+                  : "Play the piece once and get a score"
+            }
             aria-label={testRunning ? "Cancel test" : "Test"}
             aria-pressed={testRunning}
           >
@@ -760,11 +771,16 @@ export function TransportControls() {
           </div>
 
           <ChipBtn
-            active={settings.metronomeEnabled}
+            active={settings.metronomeEnabled && !videoOn}
+            disabled={videoOn}
             onClick={() => setMetronome(!settings.metronomeEnabled)}
-            title="Metronome (auto-syncs to MIDI BPM)"
+            title={
+              videoOn
+                ? "The metronome can't follow a video: hide it first"
+                : "Metronome (auto-syncs to MIDI BPM)"
+            }
             aria-label="Toggle metronome"
-            aria-pressed={settings.metronomeEnabled}
+            aria-pressed={settings.metronomeEnabled && !videoOn}
           >
             <MetronomeIcon /> <span className="hidden min-[900px]:inline">Metronome</span>
           </ChipBtn>

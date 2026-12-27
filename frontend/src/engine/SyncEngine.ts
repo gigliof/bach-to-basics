@@ -5,10 +5,23 @@ import { AudioEngine } from "./AudioEngine";
 import type { InstrumentId, PhraseNote } from "./AudioEngine";
 import type { MusicDocument, NoteEvent, PlaybackStatus } from "@bach-to-basics/shared";
 import { pedalReleaseTimes } from "../utils/sustainPlayback";
+import type { VideoMap } from "../utils/videoSync";
 
-interface YTPlayer {
-  getCurrentTime(): number;
-  seekTo(seconds: number, allowSeekAhead: boolean): void;
+/** A video that playback follows; times are in seconds of the video */
+export interface VideoPlayer {
+  readonly time: number;
+  play(): void;
+  pause(): void;
+  seek(seconds: number): void;
+  setRate(rate: number): void;
+}
+
+/** A note of the piece sounding while a video plays */
+interface VideoNote {
+  note: NoteEvent;
+  /** When its sound ends (the key goes up at the note's end) */
+  soundEnd: number;
+  down: boolean;
 }
 
 interface SpeedTrainerOpts {
@@ -28,7 +41,10 @@ const WAIT_EARLY_HIT_MS = 150;
 // phrasing, not an early release. The larger of the two applies.
 const HOLD_TOLERANCE_SECONDS = 0.15;
 const HOLD_TOLERANCE_FRACTION = 0.25;
-const YT_DRIFT_THRESHOLD = 0.25;
+// Following a video: a larger step than this isn't playing on, it's a jump
+const VIDEO_JUMP_SECONDS = 1;
+// From the start, the video comes in a little before the first bar
+const VIDEO_LEAD_SECONDS = 1;
 // Audio contexts render (silence) continuously while running, which drains
 // tablet batteries; suspend them this long after playback pauses or stops.
 const AUDIO_SLEEP_MS = 8000;
@@ -82,7 +98,14 @@ class SyncEngine {
     requireHeldNotes: false,
   };
 
-  private ytPlayer: YTPlayer | null = null;
+  // ── Video ───────────────────────────────────────────────────────────────────
+  // While there's a video, it sets the time: the clock above stands still, and
+  // notes come from where the video is in the piece (null: not matched yet).
+  private video: VideoPlayer | null = null;
+  private videoMap: VideoMap | null = null;
+  private videoPiano = false;
+  private videoNotes: VideoNote[] = [];
+
   private animFrameId: number | null = null;
   private stateListeners = new Set<(s: SyncEngineState) => void>();
 
@@ -231,6 +254,11 @@ class SyncEngine {
     if (!this.doc) return;
     // Resume audio first, while still inside the click that started playback
     const woke = this.wakeAudio();
+    if (this.video) {
+      if (fromSeconds !== undefined) this.seek(fromSeconds);
+      this.video.play(); // it says when it plays: onVideoPlaying
+      return;
+    }
     await this.audio.load();
     await woke;
 
@@ -300,6 +328,8 @@ class SyncEngine {
 
   pause() {
     this._cancelCountIn();
+    this.video?.pause();
+    this.releaseVideoNotes();
     this.clock.pause();
     this.stopAnimLoop();
     this.emitState("paused");
@@ -318,11 +348,22 @@ class SyncEngine {
     this.pendingHolds.clear();
     this._state.currentSeconds = 0;
     this.lastBeatCrossed = -1;
+    if (this.video) {
+      this.video.pause();
+      this.releaseVideoNotes();
+      this.videoToStart();
+    }
     this.emitState("stopped");
     bus.emit("transport:tick", { seconds: 0, tick: 0 });
   }
 
   seek(seconds: number) {
+    if (this.video) {
+      if (this.videoMap) this.video.seek(this.videoMap.toVideo(seconds));
+      this.jumpTo(seconds);
+      this.emitState(this._state.status);
+      return;
+    }
     const wasPlaying = this._state.status === "playing" || this._state.status === "waiting";
     if (wasPlaying) this.clock.pause();
 
@@ -360,6 +401,7 @@ class SyncEngine {
     // Update clock rate - its setter recalculates _startOffset so currentSeconds
     // stays the same despite the new multiplier.
     this.clock.tempoMultiplier = clamped;
+    this.video?.setRate(clamped);
 
     // If playing, all Tone.js note:on/note:off callbacks were scheduled at the
     // OLD tempo rate and will now fire at the wrong wall-clock time.
@@ -375,6 +417,7 @@ class SyncEngine {
    * instead of seconds later.
    */
   private rescheduleIfActive() {
+    if (this.video) return; // nothing is scheduled ahead
     const isActive = this._state.status === "playing" || this._state.status === "waiting";
     if (!isActive) return;
     const currentSec = this._state.currentSeconds;
@@ -460,8 +503,139 @@ class SyncEngine {
     await this.audio.setInstrument(id);
   }
 
-  setYouTubePlayer(player: YTPlayer | null) {
-    this.ytPlayer = player;
+  // ── Video ───────────────────────────────────────────────────────────────────
+
+  /** Play along with a video from here on; null: by itself again, from where it is */
+  followVideo(video: VideoPlayer | null) {
+    if (this._state.status !== "stopped") this.pause();
+    this.video = video;
+    this.videoMap = null;
+    video?.setRate(this._state.tempoMultiplier);
+  }
+
+  /** Where the video is in the piece; null: not known yet, so the sheet stays put */
+  setVideoMap(map: VideoMap | null) {
+    const matched = !this.videoMap && !!map;
+    this.videoMap = map;
+    if (!this.video) return;
+    if (matched && this._state.status !== "playing") {
+      if (this._state.currentSeconds > 0) this.video.seek(map!.toVideo(this._state.currentSeconds));
+      else this.videoToStart();
+    }
+    if (this._state.status !== "playing") return;
+    if (map) this.startVideoLoop();
+    else this.stopAnimLoop();
+  }
+
+  /** The app's piano plays along with the video */
+  setVideoPiano(on: boolean) {
+    this.videoPiano = on;
+    if (on) void this.audio.load();
+    else this.audio.stopAll();
+  }
+
+  /** The video started, from the app's Play or its own */
+  onVideoPlaying() {
+    if (!this.video || this._state.status === "playing") return;
+    if (this.videoMap) this.startVideoLoop();
+    this.emitState("playing");
+  }
+
+  onVideoPaused() {
+    if (!this.video || this._state.status !== "playing") return;
+    this.releaseVideoNotes();
+    this.stopAnimLoop();
+    this.emitState("paused");
+  }
+
+  private videoToStart() {
+    if (this.videoMap) this.video?.seek(Math.max(0, this.videoMap.toVideo(0) - VIDEO_LEAD_SECONDS));
+  }
+
+  /** Be somewhere else in the piece, without playing what's in between */
+  private jumpTo(seconds: number) {
+    bus.emit("transport:seek", { seconds }); // releases the keys shown as pressed
+    this.audio.stopAll();
+    this.videoNotes = [];
+    this.seekTo(seconds);
+    bus.emit("transport:tick", { seconds, tick: 0 });
+  }
+
+  private releaseVideoNotes() {
+    for (const { note, down } of this.videoNotes) {
+      if (down) bus.emit("note:off", note);
+      this.audio.stopScheduledNote(note);
+    }
+    this.videoNotes = [];
+  }
+
+  private startVideoLoop() {
+    if (this.animFrameId !== null) return;
+    let lastStateMs = 0;
+    const loop = () => {
+      this.animFrameId = requestAnimationFrame(loop);
+      this.onVideoFrame();
+      const now = performance.now();
+      if (this.animFrameId === null || now - lastStateMs < 100) return;
+      lastStateMs = now;
+      for (const cb of this.stateListeners) cb({ ...this._state });
+    };
+    this.animFrameId = requestAnimationFrame(loop);
+  }
+
+  /** Bring the piece to where the video is */
+  private onVideoFrame() {
+    if (!this.doc || !this.video || !this.videoMap) return;
+    const total = this.doc.totalDuration;
+    const at = Math.min(total, this.videoMap.toPiece(this.video.time));
+    const before = this._state.currentSeconds;
+    if (at < 0) {
+      if (before > 0) this.jumpTo(0);
+      return; // before the first bar
+    }
+    // The time is estimated between the video's reports: a hair back is no jump
+    const step = at - before;
+    if (step < -VIDEO_JUMP_SECONDS || step > VIDEO_JUMP_SECONDS) this.jumpTo(at);
+    const seconds = Math.max(at, this._state.currentSeconds);
+    this._state.currentSeconds = seconds;
+
+    const { loopStart, loopEnd } = this._state;
+    const looping = loopStart !== null && loopEnd !== null;
+    if (looping && seconds >= loopEnd) {
+      this.stepSpeedTrainer();
+      this.seek(loopStart);
+      return;
+    }
+    if (!looping && seconds >= total - 0.05) {
+      this.stop();
+      return;
+    }
+
+    this.videoNotes = this.videoNotes.filter((v) => {
+      if (v.down && v.note.endSeconds <= seconds) {
+        bus.emit("note:off", v.note);
+        v.down = false;
+      }
+      if (v.soundEnd > seconds) return true;
+      this.audio.stopScheduledNote(v.note);
+      return false;
+    });
+    const { notes } = this.doc;
+    for (; notes[this.noteIndex]?.startSeconds <= seconds; this.noteIndex++) {
+      const note = notes[this.noteIndex];
+      if (note.hand !== "unknown" && !this._state.activeHands.has(note.hand)) continue;
+      const played = this.transposeNote(note);
+      const pedalEnd = this.playFilePedal ? this.pedalReleases.get(note.id) : undefined;
+      this.videoNotes.push({
+        note: played,
+        soundEnd: Math.max(note.endSeconds, pedalEnd ?? 0),
+        down: true,
+      });
+      bus.emit("note:on", played);
+      const sounding = this.withHandVolume(played);
+      if (this.videoPiano && sounding) this.audio.playNote(sounding);
+    }
+    bus.emit("transport:tick", { seconds, tick: 0 });
   }
 
   // ── Practice feature setters ────────────────────────────────────────────────
@@ -700,6 +874,24 @@ class SyncEngine {
     return { ...note, midi: tMidi };
   }
 
+  /** The note at its hand's volume; null: that hand is silent */
+  private withHandVolume(note: NoteEvent): NoteEvent | null {
+    const volume = note.hand === "unknown" ? 1 : this._state.handVolume[note.hand];
+    if (volume === 0) return null; // (the velocity would otherwise clamp to 1)
+    if (volume === 1) return note;
+    return { ...note, velocity: Math.max(1, Math.round(note.velocity * volume)) };
+  }
+
+  /** Speed trainer: a step faster on each time round the loop, up to the target */
+  private stepSpeedTrainer() {
+    const st = this.speedTrainer;
+    if (!st.enabled || st.currentPct >= st.endPct) return;
+    st.currentPct = Math.min(st.endPct, st.currentPct + st.stepPct);
+    // setTempoMultiplier calls emitState internally
+    this.setTempoMultiplier(st.currentPct / 100);
+    bus.emit("speedTrainer:stepped", { currentPct: st.currentPct });
+  }
+
   /**
    * Called by MidiClock every ~125ms.
    * `docSeconds` is in doc-time (same unit as note.startSeconds).
@@ -740,17 +932,7 @@ class SyncEngine {
     // ── Loop ──────────────────────────────────────────────────────────────────
     const { loopStart, loopEnd, tempoMultiplier } = this._state;
     if (loopStart !== null && loopEnd !== null && docSeconds >= loopEnd) {
-      // Speed trainer: bump tempo on each loop wrap (only while below target)
-      if (this.speedTrainer.enabled) {
-        const st = this.speedTrainer;
-        if (st.currentPct < st.endPct) {
-          const nextPct = Math.min(st.endPct, st.currentPct + st.stepPct);
-          st.currentPct = nextPct;
-          // setTempoMultiplier calls emitState internally
-          this.setTempoMultiplier(nextPct / 100);
-          bus.emit("speedTrainer:stepped", { currentPct: nextPct });
-        }
-      }
+      this.stepSpeedTrainer();
       this.seek(loopStart);
       return;
     }
@@ -816,19 +998,9 @@ class SyncEngine {
         // In wait mode the player performs target notes themselves - show them,
         // but don't play them (avoids doubling a piano that has its own sound).
         if (this.isWaitTarget(note) || this.isTestNote(note)) return;
-        // Apply per-hand volume multiplier (also read at fire-time for instant effect)
-        const handVol =
-          note.hand === "left"
-            ? this._state.handVolume.left
-            : note.hand === "right"
-              ? this._state.handVolume.right
-              : 1;
-        if (handVol === 0) return; // 0% = silent (velocity would otherwise clamp to 1)
-        const scaledNote =
-          handVol === 1
-            ? tNote
-            : { ...tNote, velocity: Math.max(1, Math.round(tNote.velocity * handVol)) };
-        this.audio.playNote(scaledNote);
+        // (The volume is also read at fire-time, for instant effect)
+        const sounding = this.withHandVolume(tNote);
+        if (sounding) this.audio.playNote(sounding);
       }, `+${onDelay}`);
 
       if (soundOffDelay === offDelay) {
@@ -845,19 +1017,6 @@ class SyncEngine {
       }
 
       this.noteIndex++;
-    }
-
-    // ── YouTube sync ──────────────────────────────────────────────────────────
-    if (this.ytPlayer && this.doc.youtubeId) {
-      const expectedYtTime = docSeconds + this.doc.youtubeSyncOffset;
-      try {
-        const actual = this.ytPlayer.getCurrentTime();
-        if (Math.abs(actual - expectedYtTime) > YT_DRIFT_THRESHOLD) {
-          this.ytPlayer.seekTo(expectedYtTime, true);
-        }
-      } catch {
-        /* not ready yet */
-      }
     }
   }
 

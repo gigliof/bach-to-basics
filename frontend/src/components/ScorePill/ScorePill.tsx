@@ -67,7 +67,7 @@ export function ScorePill() {
           ? "Your score so far in this test"
           : "How accurately you're playing along (MIDI keyboard)"
       }
-      className="flex items-center gap-1.5 text-xs font-semibold shrink-0"
+      className="flex items-center gap-1 text-xs font-semibold shrink-0"
       style={{
         padding: "4px 10px",
         borderRadius: 999,
@@ -79,7 +79,9 @@ export function ScorePill() {
       }}
     >
       <TargetIcon />
-      {label} {counted ? `${acc.score}%` : "–"}
+      {/* Only the number below 1180 px: the header is full with a MIDI device connected */}
+      <span className="hidden min-[1180px]:inline">{label}</span>
+      {counted ? `${acc.score}%` : "–"}
     </span>
   );
 }

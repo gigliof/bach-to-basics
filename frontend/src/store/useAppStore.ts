@@ -46,6 +46,7 @@ import { buildPractice, practiceHands, practiceId, type PracticeSpec } from "../
 import { isExerciseId } from "../utils/exerciseId";
 import { playScore } from "../utils/scoreDocument";
 import { loadStudy, studyId, type Study } from "../utils/studies";
+import type { SongVideo } from "../utils/videoSync";
 
 /** Practice: the player; Library: your songs; Exercises: scales, chords and
  * reading, made by the app; Stats: your practice time */
@@ -256,6 +257,10 @@ export interface AppState {
   loopStart: number | null;
   loopEnd: number | null;
   waitMode: boolean;
+  /** The open song's YouTube video, matched to its bars */
+  video: SongVideo | null;
+  /** The video is on screen, and playback follows it */
+  videoOn: boolean;
 
   // ── Settings ─────────────────────────────────────────────────────────────
   settings: AppSettings;
@@ -310,6 +315,7 @@ export interface AppState {
   setTempoMultiplier: (v: number) => void;
   setLoopPoints: (start: number | null, end: number | null) => void;
   setWaitMode: (on: boolean) => void;
+  setVideo: (video: SongVideo | null) => void;
   setActiveHands: (hands: Set<"left" | "right">) => void;
   setMetronome: (on: boolean) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
@@ -516,6 +522,8 @@ export const useAppStore = create<AppState>((set, get) => {
     loopStart: null,
     loopEnd: null,
     waitMode: false,
+    video: null,
+    videoOn: false,
     settings: knownLayout(loadSettings(DEFAULT_SETTINGS)),
     midiDeviceName: null,
     midiEnabled: false,
@@ -1077,6 +1085,8 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ loopStart: start, loopEnd: end });
     },
 
+    setVideo: (video) => set({ video }),
+
     setWaitMode: (on) => {
       syncEngine.setWaitMode(on);
       set({ waitMode: on });
@@ -1380,6 +1390,7 @@ useAppStore.subscribe((state, prev) => {
     (state.tempoMultiplier !== prev.tempoMultiplier ||
       state.loopStart !== prev.loopStart ||
       state.loopEnd !== prev.loopEnd ||
+      state.video !== prev.video ||
       state.settings.transposeSemitones !== prev.settings.transposeSemitones)
   ) {
     clearTimeout(practiceSaveTimer);
@@ -1397,6 +1408,7 @@ function currentPractice(): SongPractice {
     tempoMultiplier: s.tempoMultiplier,
     loopStart: s.loopStart,
     loopEnd: s.loopEnd,
+    video: s.video,
   };
 }
 
@@ -1408,6 +1420,7 @@ function applyPractice(p: SongPractice) {
   if (st.tempoMultiplier !== p.tempoMultiplier) st.setTempoMultiplier(p.tempoMultiplier);
   if (st.loopStart !== p.loopStart || st.loopEnd !== p.loopEnd)
     st.setLoopPoints(p.loopStart, p.loopEnd);
+  st.setVideo(p.video ?? null);
 }
 
 /** The open song was closed: its practice settings stop applying */

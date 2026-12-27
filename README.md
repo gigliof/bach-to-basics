@@ -54,6 +54,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **Wait mode**: stops until you play the right notes, for either or both hands; optionally only counts notes you hold.
 - **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
+- **Play along with a YouTube video** of the piece, next to the sheet music: paste its link and the app listens to it once and finds each bar by itself (on a computer, at `localhost` or an `https://` address: Chrome and Edge hear the tab itself, Safari and Firefox hear your speakers through the microphone), or tap at the start of each bar as it plays. From then on the sheet, the keyboard, the loop and the speed control go with the video, however freely it's played.
 - **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
 - **Exercises**, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score. They open in the Sheet view; pick another and they keep it, apart from your songs:
   - **Today**: a daily session of 10, 20 or 30 minutes, planned from what you've been playing: a warm-up from your grade, a study, a piece to read at sight, some ear training, the song you're working on and, in 30 minutes, one you haven't played for a while (10 minutes are only the warm-up, the reading and your song). A study comes back until you've practised it on five days, then another takes its place. Swap any step, stop halfway and carry on later the same day.
@@ -78,7 +79,7 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV (played with the instrument you chose, at the same level whatever the instrument). **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog, no LilyPond needed.
 - **Installable** as an app (PWA) and usable offline once loaded: a MusicXML score plays without the backend too. **Clear all data** erases everything the app keeps on the device.
-- **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected.
+- **Private**: your songs, edits and scores stay on your device. Files are only sent to the app's own backend to be converted, and nothing is collected. YouTube is contacted only when you open a video, and what the app hears of it stays in memory until its bars are found.
 
 ## Getting started
 

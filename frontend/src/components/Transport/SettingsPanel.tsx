@@ -698,7 +698,8 @@ function ResetButton() {
         }}
       >
         Your songs, edits and scores stay on this device. Files are only sent to the app&apos;s own
-        server to be converted, and nothing is collected.
+        server to be converted, and nothing is collected. YouTube is contacted only when you open a
+        video.
       </p>
 
       {/* Logo mark - links to GitHub repo */}
