@@ -5,7 +5,7 @@ import { useAppStore } from "../store/useAppStore";
 const open = (id: string) =>
   useAppStore.setState({ document: { id, notes: [] } as unknown as MusicDocument });
 const view = () => useAppStore.getState().settings.layoutMode;
-const choose = (layoutMode: "falling" | "sheet" | "piano" | "all") =>
+const choose = (layoutMode: "falling" | "sheet" | "all") =>
   useAppStore.getState().updateSettings({ layoutMode });
 
 describe("the view a piece opens in", () => {
@@ -30,16 +30,16 @@ describe("the view a piece opens in", () => {
     open("exercise:sight:2:1:both");
     choose("falling");
     open("song-1");
-    choose("piano");
+    choose("all");
     open("exercise:sight:2:2:both");
     expect(view()).toBe("falling");
     open("song-1");
-    expect(view()).toBe("piano");
+    expect(view()).toBe("all");
   });
 
   it("goes back to the sheet on an exercise when the settings are reset", () => {
     open("exercise:sight:2:1:both");
-    choose("piano");
+    choose("all");
     useAppStore.getState().resetSettings();
     expect(view()).toBe("sheet");
     open("song-1");

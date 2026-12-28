@@ -14,15 +14,16 @@ import type { HandNote } from "../../hands/assign";
 import type { HandsPlan } from "../../hands/plan";
 import { MIDI_MAX, MIDI_MIN } from "../../hands/geometry";
 import { Keyboard3DScene } from "./Keyboard3DScene";
+import type { KeyGlow } from "./keyboardMesh";
 
 /** Keys the player presses that aren't coloured by pitch (same as PianoKeyboard) */
-const INPUT_COLOR = "#22c55e";
+const INPUT_COLOR = "#62c48d";
 
 /**
  * The piano keyboard in 3D (Settings > Keyboard > Style): takes the place of
  * PianoKeyboardView and answers to the same events. With the hands switched on
- * (Settings > Hands on the keyboard) it comes closer and follows two drawn
- * hands playing the song.
+ * (Settings > Hands on the keyboard) two drawn hands play the song on it; on a
+ * phone it then comes closer and follows them.
  */
 export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -68,18 +69,23 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     const scene = sceneRef.current;
     if (!scene) return;
     const { sounding, input, preview } = keys.current;
-    scene.clearLights();
+    const lights = new Map<number, KeyGlow>();
     if (preview)
-      scene.setLight(preview.midi, {
+      lights.set(preview.midi, {
         color: colorRef.current(preview.midi, preview.hand),
         kind: "hint",
       });
     for (const midi of input) {
       const color = paletteRef.current ? colorRef.current(midi, null) : INPUT_COLOR;
-      scene.setLight(midi, { color, kind: "on" });
+      lights.set(midi, { color, kind: "on", byPlayer: true });
     }
     for (const [midi, hand] of sounding)
-      scene.setLight(midi, { color: colorRef.current(midi, hand), kind: "on" });
+      lights.set(midi, {
+        color: colorRef.current(midi, hand),
+        kind: "on",
+        byPlayer: input.has(midi),
+      });
+    scene.setLights(lights);
   }, []);
 
   // ── Note names and finger badges on the keys ──────────────────────────────
@@ -172,6 +178,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     };
     const onNoteOn = (n: NoteEvent) => {
       state.sounding.set(n.midi, n.hand);
+      scene.strike(n.midi);
       update();
     };
     const onNoteOff = (n: NoteEvent) => {
@@ -180,6 +187,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     };
     const onInputOn = ({ midi }: { midi: number }) => {
       state.input.add(midi);
+      scene.strike(midi);
       update();
     };
     const onInputOff = ({ midi }: { midi: number }) => {
@@ -245,7 +253,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
   }, [hands]);
 
   // ── Looks ─────────────────────────────────────────────────────────────────
-  const { noteLabelMode, showFingering, pianoTheme, showHandFingerNumbers } = settings;
+  const { noteLabelMode, showFingering, pianoTheme, showHandFingerNumbers, keySplash } = settings;
   const { transposeSemitones, activeHands } = settings;
   const flats = useFlatPitches();
   useEffect(() => {
@@ -262,6 +270,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     };
     scene.setKeyColors(colorOf);
     scene.setTheme(pianoTheme);
+    scene.setSplash(keySplash);
     scene.setNumbers(showHandFingerNumbers, { left: colors.leftHand, right: colors.rightHand });
     relight();
     updateFaces(syncEngine.state.currentSeconds, true);
@@ -275,6 +284,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     showFingering,
     pianoTheme,
     showHandFingerNumbers,
+    keySplash,
     transposeSemitones,
     activeHands,
     doc,

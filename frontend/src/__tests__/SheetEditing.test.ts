@@ -152,4 +152,24 @@ describe("bars and loop times", () => {
     ]);
     expect(collectBarBoxes(null)).toEqual([]);
   });
+
+  it("loops a bar when it's played, after a repeat", () => {
+    // Bars 1 and 2 are repeated, then bar 3
+    const play = (i: number) => ({ start: i * 3840, end: (i + 1) * 3840 });
+    const written = [[0, 2], [1, 3], [4]].map((plays, index) => ({
+      index,
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      ...play(index),
+      plays: plays.map(play),
+    }));
+    expect(loopForBars(written[2], written[2], tempo120, PPQ)).toEqual({ start: 8, end: 10 });
+    expect(loopForBars(written[0], written[1], tempo120, PPQ)).toEqual({ start: 0, end: 4 });
+    const shown = (start: number, end: number) =>
+      barsInLoop(written, { start, end }, tempo120, PPQ).map((b) => b.index);
+    expect(shown(8, 10)).toEqual([2]);
+    expect(shown(4, 8)).toEqual([0, 1]);
+  });
 });

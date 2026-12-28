@@ -18,7 +18,7 @@ export function SheetChordLabels({
   layout: ChordLayout | null;
   offsetX: number;
   offsetY: number;
-  /** Smaller text for the short sheet band in the All view */
+  /** Smaller text for the short sheet band in the Both view */
   compact: boolean;
 }) {
   const enabled = useAppStore((s) => s.settings.sheetChordNames);

@@ -24,7 +24,7 @@ function forEachNote(score: Score, fn: (note: Note) => void) {
 /**
  * Colour every note for this surface, or take the colours off (null).
  * Only the notehead and accidental are touched: stems, beams and the rest of
- * the notation stay black, as in MuseScore's coloured notes.
+ * the notation stay black.
  */
 export function applySheetPitchColors(
   at: AlphaTabModule,

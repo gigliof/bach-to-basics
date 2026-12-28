@@ -46,6 +46,8 @@ export interface KeyFace {
 export interface KeyGlow {
   color: string;
   kind: "on" | "hint";
+  /** The player holds it down, whatever the hands do */
+  byPlayer?: boolean;
 }
 
 interface KeyText {
@@ -57,6 +59,8 @@ interface Key {
   /** Turns around the back edge */
   hinge: Group;
   top: MeshLambertMaterial;
+  /** Its lit picture, how much of it shows, and the flash of being struck */
+  light: { litMap: { value: CanvasTexture }; lit: { value: number }; flash: { value: number } };
   black: boolean;
   label: KeyText | null;
   badge: KeyText | null;
@@ -210,6 +214,27 @@ export class KeyboardMesh {
       const black = isBlackKey(midi);
       const kind = black ? "black" : "white";
       const top = new MeshLambertMaterial({ map: this.topFor(black, null) });
+      const light = {
+        litMap: { value: this.topFor(black, null) },
+        lit: { value: 0 },
+        flash: { value: 0 },
+      };
+      top.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, light);
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nuniform sampler2D litMap;\nuniform float lit;\nuniform float flash;"
+          )
+          .replace(
+            "#include <map_fragment>",
+            "diffuseColor *= mix(texture2D(map, vMapUv), texture2D(litMap, vMapUv), lit);"
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            "totalEmissiveRadiance += (texture2D(litMap, vMapUv).rgb * 0.55 + 0.12) * flash;"
+          );
+      };
       const mesh = new Mesh(shapes[kind], [top, this.sides[kind]]);
       mesh.position.y = black ? BLACK_HEIGHT : 0;
       mesh.receiveShadow = true;
@@ -218,7 +243,7 @@ export class KeyboardMesh {
       hinge.position.set(keyX(midi), 0, -KEY_LENGTH);
       hinge.add(mesh);
       this.group.add(hinge);
-      this.keys.set(midi, { hinge, top, black, label: null, badge: null, cue: null });
+      this.keys.set(midi, { hinge, top, light, black, label: null, badge: null, cue: null });
       this.disposables.push(top);
     }
     // The dark keybed that shows between the keys
@@ -248,12 +273,18 @@ export class KeyboardMesh {
     this.sides.white.color = new Color(WHITES[theme][2]);
   }
 
-  /** `travel`: 0 up, 1 all the way down */
-  set(midi: number, travel: number, glow: KeyGlow | null) {
+  /**
+   * `travel`: 0 up, 1 all the way down. `lit`: how much of the glow shows, and
+   * `flash` how much brighter it is for having just been struck (0 to 1).
+   */
+  set(midi: number, travel: number, glow: KeyGlow | null, lit = 1, flash = 0) {
     const key = this.keys.get(midi);
     if (!key) return;
     key.hinge.rotation.x = Math.asin((DIP * travel) / KEY_LENGTH);
-    key.top.map = this.topFor(key.black, glow);
+    key.top.map = this.topFor(key.black, null);
+    if (glow) key.light.litMap.value = this.topFor(key.black, glow);
+    key.light.lit.value = glow ? lit : 0;
+    key.light.flash.value = glow ? flash : 0;
   }
 
   setFace(midi: number, face: KeyFace) {

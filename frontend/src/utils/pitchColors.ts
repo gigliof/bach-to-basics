@@ -1,45 +1,61 @@
 /**
- * One colour per pitch, in the order of the Boomwhackers rainbow that
- * MuseScore's colour-notes plugin and many beginner books use: C red, D
- * orange, E yellow, F lime, G teal, A indigo, B pink, with the sharps / flats
- * in between.
+ * One colour per pitch, in the rainbow order many beginner books use: C red,
+ * D orange, E yellow, F lime, G teal, A indigo, B pink, with the sharps /
+ * flats in between.
  *
- * There are two sets of the same hues. The light set is darkened so thin
- * noteheads stay readable on white paper (yellow and lime would vanish); the
- * dark set is brightened for the dark theme. Every colour keeps at least 3:1
- * contrast with its background, the WCAG minimum for graphics.
+ * There are three sets of the same hues, softened like the rest of the app. On
+ * light paper they are darker, so thin noteheads stay readable (yellow and lime
+ * would vanish); the light theme's bars and keys, which are large and carry
+ * their name, are lighter; the dark theme has the brightest. Noteheads keep at
+ * least 3:1 contrast with the paper, the WCAG minimum for graphics.
  */
 
-/** Pitch colours for light backgrounds, C to B */
+/** Pitch colours for noteheads on light paper, C to B */
 export const PITCH_COLORS_LIGHT = [
-  "#D41A42", // C
-  "#D9480F", // C#
-  "#C76400", // D
-  "#A86F00", // D#
-  "#8C7A00", // E
-  "#5E8C12", // F
-  "#1E8A3C", // F#
-  "#0B8278", // G
-  "#1D5FD6", // G#
-  "#4B3FCF", // A
-  "#8A2FCF", // A#
-  "#C42775", // B
+  "#E55966", // C
+  "#DA6541", // C#
+  "#C5743A", // D
+  "#AE7F3C", // D#
+  "#96883C", // E
+  "#6D943E", // F
+  "#4B9859", // F#
+  "#48958C", // G
+  "#5086E9", // G#
+  "#777CF2", // A
+  "#AA6AE8", // A#
+  "#D95D91", // B
+] as const;
+
+/** Pitch colours for the light theme's bars and keys, C to B */
+export const PITCH_COLORS_LIGHT_FILL = [
+  "#E97D84", // C
+  "#E5936E", // C#
+  "#E1A569", // D
+  "#D6B063", // D#
+  "#D8C766", // E
+  "#A2C46D", // F
+  "#80CA8C", // F#
+  "#6BC5B6", // G
+  "#7BA9E1", // G#
+  "#A1A8E2", // A
+  "#BE96E3", // A#
+  "#E686B1", // B
 ] as const;
 
 /** Pitch colours for dark backgrounds, C to B */
 export const PITCH_COLORS_DARK = [
-  "#FF5C70", // C
-  "#FF8549", // C#
-  "#FFA53D", // D
-  "#FFC53D", // D#
-  "#FDE047", // E
-  "#BEF264", // F
-  "#6EE787", // F#
-  "#2DD4BF", // G
-  "#60A5FA", // G#
-  "#9FA8FF", // A
-  "#C98BFF", // A#
-  "#FF6FB5", // B
+  "#F2878E", // C
+  "#EE9D78", // C#
+  "#EAAF74", // D
+  "#E7C276", // D#
+  "#E3D17B", // E
+  "#BBDD87", // F
+  "#8FD89A", // F#
+  "#77CEBF", // G
+  "#85B2EA", // G#
+  "#AAB2EB", // A
+  "#C7A0EC", // A#
+  "#EF90BA", // B
 ] as const;
 
 /** Where pitch colours are shown */
@@ -65,9 +81,11 @@ export function pitchPaletteFor(settings: {
   return settings.theme === "dark" ? "dark" : "light";
 }
 
+const pitchClass = (midi: number) => ((Math.round(midi) % 12) + 12) % 12;
+
+/** The colour of a bar or a key, by the app theme */
 export function pitchColor(midi: number, dark: boolean): string {
-  const pc = ((Math.round(midi) % 12) + 12) % 12;
-  return (dark ? PITCH_COLORS_DARK : PITCH_COLORS_LIGHT)[pc];
+  return (dark ? PITCH_COLORS_DARK : PITCH_COLORS_LIGHT_FILL)[pitchClass(midi)];
 }
 
 export function pitchColorNum(midi: number, dark: boolean): number {
@@ -89,5 +107,7 @@ export type SheetSurface = "light" | "dark-inverted";
 
 /** The colour to give alphaTab for a note, so it shows as the right colour */
 export function sheetNoteColor(midi: number, surface: SheetSurface): string {
-  return surface === "light" ? pitchColor(midi, false) : invertHex(pitchColor(midi, true));
+  return surface === "light"
+    ? PITCH_COLORS_LIGHT[pitchClass(midi)]
+    : invertHex(pitchColor(midi, true));
 }

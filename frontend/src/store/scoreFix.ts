@@ -47,6 +47,7 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
     // The card's picture is of the score as it was
     useAppStore.setState((s) => ({
       document: doc,
+      testReview: null, // it was of the notes as they were
       library: s.library.map((e) => (e.id === doc.id ? { ...e, thumbnail: undefined } : e)),
     }));
     syncEngine.replaceNotes(doc);
@@ -90,6 +91,7 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
           return;
         }
         if (app.inkMode) app.setInkMode(false);
+        if (app.reviewOpen) app.setReviewOpen(false);
         if (app.status === "playing") app.pause();
       }
       set({ fixing: on, page: "notes", chosen: null, adding: false, from: null });

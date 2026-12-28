@@ -7,12 +7,12 @@ import type { NoteEvent } from "@bach-to-basics/shared";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { pitchPaletteFor } from "../../utils/pitchColors";
 import { onKeyWindowChange } from "../../utils/keyWindow";
+import { mountCanvas } from "../../utils/mountCanvas";
 
 // Playing, or held by Wait mode until the right keys are pressed
 const running = (status: string) => status === "playing" || status === "waiting";
 
 export function FallingNotesView() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<FallingNotesRenderer | null>(null);
   const lastSecondsRef = useRef(useAppStore.getState().currentSeconds);
@@ -35,7 +35,7 @@ export function FallingNotesView() {
   );
 
   useEffect(() => {
-    if (!canvasRef.current || !containerRef.current) return;
+    if (!containerRef.current) return;
 
     const container = containerRef.current;
     const width = container.clientWidth || window.innerWidth;
@@ -68,8 +68,9 @@ export function FallingNotesView() {
       darkMode: settings.theme === "dark",
     });
     rendererRef.current = renderer;
+    const canvas = mountCanvas(container);
     let alive = true;
-    void renderer.init(canvasRef.current).then(() => {
+    void renderer.init(canvas).then(() => {
       if (alive && !running(useAppStore.getState().status)) showStill(lastSecondsRef.current);
     });
 
@@ -103,6 +104,7 @@ export function FallingNotesView() {
     const onStateChange = ({ status, seconds }: { status: string; seconds: number }) => {
       // Paused too: the same frame, without effects frozen mid-way
       if (status === "stopped" || status === "paused") showStill(seconds, status);
+      if (status === "waiting") renderer.waitAt(seconds);
       if (status === "playing" && (prevStatus === "stopped" || prevStatus === "paused")) {
         // Fade in from an empty stage only: over a still frame it would blink
         if (prevStatus === "stopped" && renderer.noteCount === 0) renderer.fadeIn();
@@ -140,6 +142,7 @@ export function FallingNotesView() {
       bus.off("transport:seek", onSeek as never);
       ro.disconnect();
       renderer.destroy();
+      canvas.remove();
       rendererRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,8 +245,6 @@ export function FallingNotesView() {
             : "radial-gradient(ellipse at 50% 100%, var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)",
         borderTop: settings.layoutMode === "all" ? "none" : "1px solid var(--color-notes-border)",
       }}
-    >
-      <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%" }} />
-    </div>
+    />
   );
 }

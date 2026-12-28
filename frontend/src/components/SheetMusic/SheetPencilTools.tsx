@@ -99,7 +99,7 @@ export function SheetPencilTools({
       return box && note ? { box, note } : null;
     };
     const openPicker = (box: SheetNoteBox, noteId: string) => {
-      // The sheet's scrolling area: in the All view (a short strip) the picker
+      // The sheet's scrolling area: in the Both view (a short strip) the picker
       // goes just below it; in the Sheet view, along its bottom edge
       const area = (surface.parentElement ?? surface).getBoundingClientRect();
       const below = useAppStore.getState().settings.layoutMode === "all";

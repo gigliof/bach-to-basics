@@ -4,6 +4,7 @@ import {
   invertHex,
   PITCH_COLORS_DARK,
   PITCH_COLORS_LIGHT,
+  PITCH_COLORS_LIGHT_FILL,
   pitchColor,
   pitchPaletteFor,
   sheetNoteColor,
@@ -33,6 +34,7 @@ describe("pitch colours", () => {
 
   it("twelve different colours, the same in every octave", () => {
     expect(new Set(PITCH_COLORS_LIGHT).size).toBe(12);
+    expect(new Set(PITCH_COLORS_LIGHT_FILL).size).toBe(12);
     expect(new Set(PITCH_COLORS_DARK).size).toBe(12);
     expect(pitchColor(60, false)).toBe(pitchColor(72, false)); // C4, C5
     expect(pitchColor(60, false)).not.toBe(pitchColor(62, false)); // C, D

@@ -596,10 +596,10 @@ function SongCard({
                   onEasier();
                 }}
               >
-                Make it easier…
+                Make it easier
               </MenuItem>
               <MenuItem danger onClick={() => setConfirmDelete(true)}>
-                Delete…
+                Delete
               </MenuItem>
             </>
           )}

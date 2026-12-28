@@ -67,7 +67,7 @@ export type ImpactStyle = "off" | "bloom" | "side" | "trail";
 export type NoteFilter = "all" | "white" | "black" | "c_only";
 
 /** Layout mode - which panels are visible */
-export type LayoutMode = "falling" | "sheet" | "piano" | "all";
+export type LayoutMode = "falling" | "sheet" | "all";
 
 /**
  * Color theme for falling notes (and keyboard highlights).
@@ -88,11 +88,11 @@ export interface CustomColors {
 
 /** Pre-built color values matching each named preset (used to seed the custom picker). */
 export const COLOR_PRESET_VALUES: Record<Exclude<ColorTheme, "custom">, CustomColors> = {
-  violet: { leftHand: "#7c3aed", rightHand: "#f59e0b", unknown: "#a78bfa" }, // purple + amber
-  classic: { leftHand: "#2563eb", rightHand: "#dc2626", unknown: "#7c3aed" }, // blue + red
-  ocean: { leftHand: "#0284c7", rightHand: "#f97316", unknown: "#0ea5e9" }, // blue + coral
-  forest: { leftHand: "#16a34a", rightHand: "#a855f7", unknown: "#4ade80" }, // green + purple
-  cascade: { leftHand: "#9333ea", rightHand: "#22d3ee", unknown: "#a855f7" }, // purple + cyan
+  violet: { leftHand: "#8f86d8", rightHand: "#eaab5c", unknown: "#aaa2e0" }, // violet + apricot
+  classic: { leftHand: "#759fe0", rightHand: "#e58383", unknown: "#a597d9" }, // blue + rose
+  ocean: { leftHand: "#5fa5cf", rightHand: "#ee9a72", unknown: "#82bad8" }, // sky + peach
+  forest: { leftHand: "#75b588", rightHand: "#ae90dd", unknown: "#98c9a6" }, // sage + lilac
+  cascade: { leftHand: "#a184da", rightHand: "#5dbccd", unknown: "#b59fe2" }, // lavender + aqua
 };
 
 /** Which keys receive note-name labels on the piano keyboard */
@@ -121,7 +121,7 @@ export interface AppSettings {
   showFingering: boolean;
   /** Also overlay finger digits on falling-note bars (default off - adds visual clutter) */
   showFingeringOnNotes: boolean;
-  /** Illustrated hands playing on the keyboard, in every view (default off) */
+  /** Illustrated hands playing on the keyboard, in every view (default on) */
   showHands: boolean;
   /** Finger numbers above the hands' fingertips (default off) */
   showHandFingerNumbers: boolean;
@@ -155,6 +155,8 @@ export interface AppSettings {
   pianoTheme: "white" | "ivory";
   /** Flat or 3D keyboard; the hands always play on the 3D one */
   keyboardStyle: "2d" | "3d";
+  /** A burst of light around a key when it's struck, on the 3D keyboard (default off) */
+  keySplash: boolean;
   showGrid: boolean;
   showMeasureNums: boolean;
   transposeSemitones: number; // -6..+6
@@ -280,6 +282,9 @@ export interface AppState {
 
   // ── Test Mode ────────────────────────────────────────────────────────────
   testState: TestState | null;
+  /** The last Test of the open song, to show its mistakes on the sheet */
+  testReview: { docId: string; result: TestResult } | null;
+  reviewOpen: boolean;
 
   // ── Annotations ──────────────────────────────────────────────────────────
   /** Drawing on the sheet: the Pencil (or mouse) draws instead of editing */
@@ -354,6 +359,7 @@ export interface AppState {
   startTest: (hands: TestHand[]) => void;
   cancelTest: () => void;
   closeTest: () => void;
+  setReviewOpen: (on: boolean) => void;
 }
 
 /** Cancels the test run in progress, if any. */
@@ -388,7 +394,7 @@ function getInitialTheme(): "dark" | "light" {
 
 /** A view this version doesn't have (saved by another build) falls back to the default. */
 function knownLayout(settings: AppSettings): AppSettings {
-  const known: LayoutMode[] = ["falling", "sheet", "piano", "all"];
+  const known: LayoutMode[] = ["falling", "sheet", "all"];
   const or = (mode: LayoutMode | "", fallback: LayoutMode) =>
     known.includes(mode as LayoutMode) ? (mode as LayoutMode) : fallback;
   const layoutMode = or(settings.layoutMode, "falling");
@@ -410,7 +416,7 @@ function layoutFor(doc: MusicDocument, settings: AppSettings): LayoutMode {
 export const DEFAULT_SETTINGS: AppSettings = {
   showFingering: false,
   showFingeringOnNotes: false,
-  showHands: false,
+  showHands: true,
   showHandFingerNumbers: false,
   showHandColors: true,
   useFlats: false,
@@ -420,7 +426,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   volume: 0.8,
   noteFilter: "all",
   colorTheme: "cascade",
-  customColors: { leftHand: "#9333ea", rightHand: "#22d3ee", unknown: "#a855f7" },
+  customColors: { leftHand: "#a184da", rightHand: "#5dbccd", unknown: "#b59fe2" },
   layoutMode: "falling",
   songLayoutMode: "",
   exerciseLayoutMode: "sheet",
@@ -433,6 +439,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sheetChordNames: false,
   pianoTheme: "white",
   keyboardStyle: "3d",
+  keySplash: false,
   showGrid: false,
   showMeasureNums: true,
   transposeSemitones: 0,
@@ -566,6 +573,8 @@ export const useAppStore = create<AppState>((set, get) => {
     midiEnabled: false,
     midiProblem: null,
     testState: null,
+    testReview: null,
+    reviewOpen: false,
     inkMode: false,
     inkHistory: { docId: null, past: [], future: [] },
 
@@ -773,7 +782,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({
         isLoadingDocument: true,
-        loadingMessage: "Transcribing audio…",
+        loadingMessage: "Transcribing audio",
         loadError: null,
       });
 
@@ -834,6 +843,7 @@ export const useAppStore = create<AppState>((set, get) => {
     setInkMode: (on) =>
       set((s) => ({
         inkMode: on,
+        ...(on && { reviewOpen: false }),
         // Drawing shows the annotations, even if they were hidden
         settings:
           on && !s.settings.showAnnotations ? { ...s.settings, showAnnotations: true } : s.settings,
@@ -1252,7 +1262,7 @@ export const useAppStore = create<AppState>((set, get) => {
         title: title || entry.title,
       };
       set((s) => ({ library: s.library.map((e) => (e.id === id ? updated : e)) }));
-      // The song's own title is shown in the status bar and used for exports
+      // The song's own title is shown in the bottom bar and used for exports
       const open = get().document;
       if (open?.id === id && open.title !== updated.title) {
         set({ document: { ...open, title: updated.title } });
@@ -1302,6 +1312,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({
         testState: { phase: "running", hands, live: { correct: 0, missed: 0, wrong: 0, score: 0 } },
+        reviewOpen: false,
       });
       cancelTestRun = startTestRun({
         hands: new Set(hands),
@@ -1324,6 +1335,7 @@ export const useAppStore = create<AppState>((set, get) => {
             tempoPct,
           });
           set({
+            testReview: { docId: doc.id, result },
             testState: {
               phase: "results",
               hands,
@@ -1350,6 +1362,18 @@ export const useAppStore = create<AppState>((set, get) => {
 
     closeTest: () => {
       if (get().testState?.phase !== "running") set({ testState: null });
+    },
+
+    setReviewOpen: (on) => {
+      if (on) {
+        get().closeTest();
+        if (get().inkMode) get().setInkMode(false);
+        // The mistakes are marked on the sheet
+        const { layoutMode } = get().settings;
+        if (layoutMode !== "sheet" && layoutMode !== "all")
+          get().updateSettings({ layoutMode: "sheet" });
+      }
+      set({ reviewOpen: on });
     },
 
     syncEngineState: () => {

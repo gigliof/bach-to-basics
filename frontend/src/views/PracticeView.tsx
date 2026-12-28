@@ -12,20 +12,16 @@ import { FallingNotesView } from "../components/FallingNotes/FallingNotesView";
 import { PianoKeyboardView } from "../components/PianoKeyboard/PianoKeyboardView";
 import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
+import type { Beside } from "../components/Transport/ToolsMenu";
 import { SettingsPanel } from "../components/Transport/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
 import { TestDialogs } from "../components/Test/TestDialogs";
 import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";
 import { ScorePill } from "../components/ScorePill/ScorePill";
-import { useAppStore } from "../store/useAppStore";
+import { COLOR_PRESET_VALUES, useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
-import bus from "../engine/EventBus";
-import { midiToPitch, keySignatureToLabel } from "@bach-to-basics/shared";
 import { syncEngine } from "../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
-import { transposeKeyName } from "../utils/sheetTranspose";
-import { isFlat } from "../utils/noteSpelling";
-import { useFlatPitches } from "../hooks/useFlatPitches";
 import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
@@ -38,22 +34,20 @@ import { PasteScoreDialog } from "../components/PasteScore/PasteScoreDialog";
 import { scoreFromText } from "../utils/pasteScore";
 import { OriginalPanel } from "../components/Original/OriginalPanel";
 import { VideoPanel } from "../components/Video/VideoPanel";
-import { FocusControls, FocusIcon } from "../components/Focus/FocusMode";
+import { FocusControls } from "../components/Focus/FocusMode";
 import { useFocusMode } from "../hooks/useFocusMode";
 import { importedSongs, relativeDay, visibleSongs } from "../store/library";
 
 const TAB_LABELS: Record<LayoutMode, string> = {
-  piano: "Piano",
   falling: "Notes",
   sheet: "Sheet",
-  all: "All",
+  all: "Both",
 };
 
 const TAB_TITLES: Record<LayoutMode, string> = {
-  piano: "Show only the piano keyboard view",
-  falling: "Show only the falling notes view",
-  sheet: "Show only the sheet music view",
-  all: "Show all views at once",
+  falling: "Falling notes",
+  sheet: "Sheet music",
+  all: "Sheet music and falling notes together",
 };
 
 /** The app's modes, in the header's switcher. Practice comes first and is
@@ -112,8 +106,9 @@ export function PracticeView() {
   const [focus, setFocus] = useFocusMode();
   // The photo / PDF a score was read from, next to it (Sheet view)
   const [originalShown, setOriginalShown] = useState(false);
-  // The YouTube video, in the same place: open for this song only
-  const [videoFor, setVideoFor] = useState<string | null>(null);
+  // The YouTube video, in the same place: open for this song only, and only
+  // while it's in view. `from` is the view to go back to when it closes.
+  const [video, setVideo] = useState<{ song: string; from: LayoutMode } | null>(null);
 
   const {
     loadMidiFile,
@@ -190,6 +185,17 @@ export function PracticeView() {
     document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
 
+  // The L and R buttons wear the colours of the notes and keys
+  const { leftHand, rightHand } =
+    settings.colorTheme === "custom"
+      ? settings.customColors
+      : COLOR_PRESET_VALUES[settings.colorTheme];
+  useEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--hand-left", leftHand);
+    style.setProperty("--hand-right", rightHand);
+  }, [leftHand, rightHand]);
+
   // Spacebar: play / pause
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -264,12 +270,27 @@ export function PracticeView() {
   );
 
   const { layoutMode } = settings;
-  const testing = useAppStore((s) => s.testState?.phase === "running");
-  const hasSheet = !!(doc?.musicXml || doc?.mxlBuffer);
-  const videoShown = !!doc && videoFor === doc.id && layoutMode === "sheet";
+  const videoShown = !!doc && video?.song === doc.id && layoutMode === "sheet";
+  // Another song: its video doesn't open by itself, nor this one on the way back
+  if (video && doc && video.song !== doc.id) setVideo(null);
   const setLayout = (mode: LayoutMode) => {
+    if (mode !== "sheet") setVideo(null);
     updateSettings({ layoutMode: mode });
     setAppMode("practice");
+  };
+  const beside: Beside =
+    layoutMode !== "sheet"
+      ? null
+      : videoShown
+        ? "video"
+        : originalShown && doc?.original
+          ? "original"
+          : null;
+  const showBeside = (next: Beside) => {
+    if (next && layoutMode !== "sheet") setLayout("sheet");
+    else if (!next && videoShown) setLayout(video.from);
+    setOriginalShown(next === "original");
+    setVideo(next === "video" && doc ? { song: doc.id, from: layoutMode } : null);
   };
 
   return (
@@ -315,9 +336,9 @@ export function PracticeView() {
             style={{
               width: 32,
               height: 32,
-              background: "linear-gradient(135deg, #7c3aed 0%, #9333ea 100%)",
+              background: "linear-gradient(135deg, #7a68cc 0%, #9878d8 100%)",
               borderRadius: 8,
-              boxShadow: "0 3px 10px rgba(147,51,234,0.45)",
+              boxShadow: "0 3px 10px var(--color-accent-glow)",
             }}
           >
             <PianoKeysIcon />
@@ -408,7 +429,7 @@ export function PracticeView() {
                 border: "1px solid var(--color-border)",
               }}
             >
-              {(["piano", "falling", "sheet", "all"] as LayoutMode[]).map((mode) => (
+              {(["falling", "sheet", "all"] as LayoutMode[]).map((mode) => (
                 <button
                   key={mode}
                   role="radio"
@@ -436,102 +457,6 @@ export function PracticeView() {
                 </button>
               ))}
             </div>
-            {/* The photo or PDF this score was read from, beside it */}
-            {doc?.original && (
-              <>
-                <span aria-hidden="true" style={{ width: 6 }} />
-                <button
-                  onClick={() => {
-                    const show = !(originalShown && layoutMode === "sheet");
-                    if (show) setVideoFor(null);
-                    if (show && layoutMode !== "sheet") setLayout("sheet");
-                    setOriginalShown(show);
-                  }}
-                  title="The photo or PDF this was read from, next to the sheet music"
-                  aria-label="Show the original next to the sheet music"
-                  aria-pressed={originalShown && layoutMode === "sheet"}
-                  data-testid="original-toggle"
-                  className="flex items-center justify-center rounded transition-colors shrink-0 touch-hit hit-icon"
-                  style={{
-                    width: 30,
-                    height: 30,
-                    background:
-                      originalShown && layoutMode === "sheet"
-                        ? "var(--color-accent-subtle)"
-                        : "var(--color-surface-2)",
-                    border: `1px solid ${originalShown && layoutMode === "sheet" ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
-                    color:
-                      originalShown && layoutMode === "sheet"
-                        ? "var(--color-accent-text)"
-                        : "var(--color-text-muted)",
-                  }}
-                >
-                  <OriginalIcon />
-                </button>
-              </>
-            )}
-            {/* A YouTube video to play along with, beside it too */}
-            {doc && (
-              <>
-                <span aria-hidden="true" style={{ width: 6 }} />
-                <button
-                  onClick={() => {
-                    if (!videoShown) {
-                      setOriginalShown(false);
-                      if (layoutMode !== "sheet") setLayout("sheet");
-                    }
-                    setVideoFor(videoShown ? null : doc.id);
-                  }}
-                  disabled={!hasSheet || testing}
-                  title={
-                    testing
-                      ? "Not during a test"
-                      : hasSheet
-                        ? "Play along with a YouTube video, next to the sheet music"
-                        : "A video needs sheet music to go with"
-                  }
-                  aria-label="Show a video next to the sheet music"
-                  aria-pressed={videoShown}
-                  data-testid="video-toggle"
-                  className="flex items-center justify-center rounded transition-colors shrink-0 touch-hit hit-icon"
-                  style={{
-                    width: 30,
-                    height: 30,
-                    background: videoShown
-                      ? "var(--color-accent-subtle)"
-                      : "var(--color-surface-2)",
-                    border: `1px solid ${videoShown ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
-                    color: videoShown ? "var(--color-accent-text)" : "var(--color-text-muted)",
-                    opacity: hasSheet && !testing ? 1 : 0.45,
-                    cursor: hasSheet && !testing ? "pointer" : "default",
-                  }}
-                >
-                  <VideoIcon />
-                </button>
-              </>
-            )}
-            {/* Focus: only the music, full screen */}
-            {doc && (
-              <>
-                <span aria-hidden="true" style={{ width: 6 }} />
-                <button
-                  onClick={() => setFocus(true)}
-                  title="Focus: only the music, full screen (F)"
-                  aria-label="Focus mode: show only the music"
-                  data-testid="focus-enter"
-                  className="flex items-center justify-center rounded transition-colors shrink-0 touch-hit hit-icon"
-                  style={{
-                    width: 30,
-                    height: 30,
-                    background: "var(--color-surface-2)",
-                    border: "1px solid var(--color-border)",
-                    color: "var(--color-text-muted)",
-                  }}
-                >
-                  <FocusIcon />
-                </button>
-              </>
-            )}
           </div>
         )}
 
@@ -601,9 +526,6 @@ export function PracticeView() {
                 : undefined,
           }}
         >
-          {/* Piano-only mode: decorative backdrop above the keyboard */}
-          {layoutMode === "piano" && <PianoModeBackground key="piano-bg" />}
-
           {/* Dedicated Sheet mode: full-height vertical page */}
           {layoutMode === "sheet" &&
             (originalShown && doc?.original ? (
@@ -613,8 +535,8 @@ export function PracticeView() {
                 <SheetMusicView key="sheet-full" />
               </div>
             ) : videoShown ? (
-              <div key="sheet-video" className="original-split">
-                <VideoPanel key={doc.id} />
+              <div key="sheet-video" className="original-split with-video">
+                <VideoPanel key={doc.id} onClose={() => showBeside(null)} />
                 <SheetMusicView key="sheet-full" />
               </div>
             ) : (
@@ -637,8 +559,9 @@ export function PracticeView() {
           {(layoutMode === "falling" || layoutMode === "all") && <FallingNotesView key="falling" />}
 
           {/* Piano keyboard: always the bottom singleton (keyed). The 3D one
-              also stands in for the flat one while the hands are on. */}
-          {(settings.keyboardStyle === "3d" || settings.showHands) && !no3D ? (
+              also stands in for the flat one while the hands are on. A video
+              takes its place: the sheet gets the room. */}
+          {videoShown ? null : (settings.keyboardStyle === "3d" || settings.showHands) && !no3D ? (
             <Suspense key="kbd-3d" fallback={<KeyboardPlace />}>
               <Keyboard3DView onFail={() => setNo3D(true)} />
             </Suspense>
@@ -662,12 +585,11 @@ export function PracticeView() {
       {loadError && <ErrorToast message={loadError} onDismiss={clearLoadError} />}
       {!loadError && notice && <ErrorToast tone="info" message={notice} onDismiss={clearNotice} />}
 
-      {/* ── Transport bar and status bar ───────────────────────────────────── */}
+      {/* ── Transport bar ───────────────────────────────────── */}
       {/* Under the other modes they're covered, so they're inert there: out of the
           Tab order and hidden from screen readers. */}
       <div inert={appMode !== "practice"} style={{ display: focus ? "none" : "contents" }}>
-        <TransportControls />
-        <StatusBar />
+        <TransportControls beside={beside} onBeside={showBeside} onFocus={() => setFocus(true)} />
       </div>
 
       {focus && <FocusControls onExit={() => setFocus(false)} />}
@@ -695,9 +617,12 @@ const FORMAT_CHIPS: [string, string][] = [
     "MusicXML (.musicxml, .xml, .mxl), or MusicXML text pasted: the cleanest sheet music",
   ],
   ["ABC", "ABC notation (.abc), or ABC text pasted: made into sheet music"],
-  ["PDF", "PDF of printed sheet music (.pdf): read by Audiveris"],
-  ["Photo", "Photo or screenshot of sheet music (PNG, JPG, TIFF, HEIC): read by Audiveris"],
-  ["Audio", "Recording (MP3, WAV, M4A, OGG, FLAC, AAC): turned into notes by Basic Pitch"],
+  ["PDF", "PDF of printed sheet music (.pdf): made into sheet music you can play"],
+  [
+    "Photo",
+    "Photo or screenshot of sheet music (PNG, JPG, TIFF, HEIC): made into sheet music you can play",
+  ],
+  ["Audio", "Recording (MP3, WAV, M4A, OGG, FLAC, AAC): turned into notes"],
 ];
 
 /** The demo piece bundled with the app (public domain; see NOTICE) */
@@ -946,216 +871,6 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
 // Mirrors the grid drawn by FallingNotesRenderer so the piano-only view has the
 // same dark background + black-key lanes + octave separator lines.
 
-const MIDI_MIN_BG = 21; // A0
-const MIDI_MAX_BG = 108; // C8
-
-/** Precompute whiteKeyIndex (cumulative white-key counter per MIDI note). */
-function buildWhiteKeyIndex() {
-  const isBlk = (m: number) => [1, 3, 6, 8, 10].includes(m % 12);
-  const idx = new Array<number>(MIDI_MAX_BG + 1).fill(0);
-  let wi = 0;
-  for (let m = MIDI_MIN_BG; m <= MIDI_MAX_BG; m++) {
-    idx[m] = wi;
-    if (!isBlk(m)) wi++;
-  }
-  return { idx, totalWhite: wi };
-}
-const { idx: wkIdx, totalWhite: TOTAL_WHITE_BG } = buildWhiteKeyIndex();
-
-function drawPianoGrid(canvas: HTMLCanvasElement) {
-  const { width, height } = canvas;
-  if (width === 0 || height === 0) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const isBlk = (m: number) => [1, 3, 6, 8, 10].includes(m % 12);
-  const wW = width / TOTAL_WHITE_BG;
-
-  // Clear to transparent - the CSS background on the parent div provides the colour.
-  ctx.clearRect(0, 0, width, height);
-
-  // Faint octave separator lines at every C - neutral, works on dark and light
-  ctx.fillStyle = "rgba(128,128,144,0.2)";
-  for (let m = MIDI_MIN_BG; m <= MIDI_MAX_BG; m++) {
-    if (m % 12 === 0 && !isBlk(m)) {
-      const x = wkIdx[m] * wW;
-      ctx.fillRect(x, 0, 1, height);
-    }
-  }
-}
-
-function PianoModeBackground() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { settings } = useAppStore();
-
-  // Reusable draw callback
-  const redraw = useMemo(
-    () => () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      drawPianoGrid(canvas);
-    },
-    []
-  );
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
-
-    const ro = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      canvas.width = Math.round(width);
-      canvas.height = Math.round(height);
-      if (settings.showGrid) redraw();
-    });
-    ro.observe(container);
-
-    // Initial size
-    canvas.width = container.clientWidth;
-    canvas.height = container.clientHeight;
-    if (settings.showGrid) redraw();
-
-    return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [redraw]);
-
-  // Redraw when showGrid toggles
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    if (settings.showGrid) {
-      redraw();
-    } else {
-      const ctx = canvas.getContext("2d");
-      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-  }, [settings.showGrid, redraw]);
-
-  return (
-    <div
-      ref={containerRef}
-      className="flex-1 relative"
-      style={{
-        minHeight: 0,
-        background:
-          "radial-gradient(ellipse at 50% 100%, var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)",
-        borderTop: "1px solid var(--color-notes-border)",
-      }}
-    >
-      <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%" }} />
-    </div>
-  );
-}
-
-// ── Status bar ────────────────────────────────────────────────────────────────
-
-function StatusBar() {
-  const { document: doc, currentSeconds, tempoMultiplier, status, settings } = useAppStore();
-  const [lastNote, setLastNote] = useState<number | null>(null);
-  const flats = useFlatPitches();
-  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    const onNoteOn = ({ midi }: { midi: number; velocity: number }) => {
-      setLastNote(midi);
-      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-      clearTimerRef.current = setTimeout(() => setLastNote(null), 2000);
-    };
-    bus.on("input:note:on", onNoteOn as never);
-    return () => {
-      bus.off("input:note:on", onNoteOn as never);
-      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-    };
-  }, []);
-
-  const bpm = doc?.tempoMap[0]?.bpm ?? null;
-  const effectiveBpm = bpm ? Math.round(bpm * tempoMultiplier) : null;
-  const fmt = (s: number) =>
-    `${Math.floor(s / 60)}:${Math.floor(s % 60)
-      .toString()
-      .padStart(2, "0")}`;
-  // With Transpose on, the key it's played (and drawn) in, and the written one
-  const keySig = doc?.keySignature
-    ? settings.transposeSemitones
-      ? `${transposeKeyName(
-          doc.keySignature.key,
-          doc.keySignature.scale,
-          settings.transposeSemitones,
-          settings.useFlats
-        )} ${doc.keySignature.scale} (from ${keySignatureToLabel(doc.keySignature)})`
-      : keySignatureToLabel(doc.keySignature)
-    : null;
-  const isActive = status === "playing" || status === "paused";
-
-  return (
-    <div
-      className="flex items-center gap-3 border-t flex-shrink-0 min-w-0"
-      style={{
-        height: 26,
-        background: "var(--color-surface)",
-        borderColor: "var(--color-border-subtle)",
-        fontSize: 11,
-        color: "var(--color-text-muted)",
-        fontVariantNumeric: "tabular-nums",
-        paddingLeft: 10,
-        paddingRight: 12,
-      }}
-    >
-      {doc ? (
-        <>
-          {isActive && (
-            <span
-              style={{
-                color:
-                  status === "playing" ? "var(--color-accent-text)" : "var(--color-text-muted)",
-                fontWeight: 600,
-                flexShrink: 0,
-              }}
-            >
-              {status === "playing" ? "Playing" : "Paused"}
-            </span>
-          )}
-          <span className="truncate" style={{ minWidth: 0 }}>
-            {doc.title}
-          </span>
-          {keySig && (
-            <>
-              <Dot />
-              <span className="shrink-0">{keySig}</span>
-            </>
-          )}
-          {effectiveBpm !== null && (
-            <>
-              <Dot />
-              <span className="shrink-0">{effectiveBpm} BPM</span>
-            </>
-          )}
-          {lastNote !== null && (
-            <>
-              <Dot />
-              <span className="shrink-0" style={{ color: "var(--color-accent-text)" }}>
-                {midiToPitch(lastNote, isFlat(flats, lastNote))}
-              </span>
-            </>
-          )}
-        </>
-      ) : (
-        <span>Drop a file anywhere, or use Import</span>
-      )}
-      <div className="flex-1 min-w-0" />
-      {doc && (
-        <span className="shrink-0">
-          {fmt(currentSeconds)} / {fmt(doc.totalDuration)}
-        </span>
-      )}
-    </div>
-  );
-}
-
-const Dot = () => <span style={{ color: "var(--color-separator)" }}>·</span>;
-
 // ── Error toast ───────────────────────────────────────────────────────────────
 // Shown whenever loadError is non-null. An error stays until dismissed with ✕
 // (it may hold setup steps to follow); a notice goes away on its own.
@@ -1181,7 +896,7 @@ function ErrorToast({
       role={tone === "info" ? "status" : "alert"}
       style={{
         position: "fixed",
-        bottom: 68, // above the transport bar
+        bottom: 88, // above the transport bar
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 2000,
@@ -1191,7 +906,7 @@ function ErrorToast({
         border:
           tone === "info"
             ? "1px solid var(--color-accent-subtle-border)"
-            : "1px solid rgba(239,68,68,0.5)",
+            : "1px solid color-mix(in srgb, var(--color-danger) 50%, transparent)",
         borderRadius: 10,
         boxShadow: "0 8px 32px rgba(0,0,0,0.45)",
         padding: "10px 14px",
@@ -1266,11 +981,6 @@ const PianoKeysIcon = () => (
   </svg>
 );
 
-const SunIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2v-2H2v2zm18 0h2v-2h-2v2zM11 2v2h2V2h-2zm0 18v2h2v-2h-2zM5.64 6.35 4.22 4.93a1 1 0 0 0-1.41 1.41l1.41 1.42 1.42-1.41zM18.36 17.65l1.42 1.41a1 1 0 0 0 1.41-1.41l-1.41-1.42-1.42 1.42zM5.64 17.66l-1.42 1.41a1 1 0 0 1-1.41-1.41l1.41-1.42 1.42 1.42zM19.78 4.93l-1.42 1.42-1.41-1.42 1.42-1.41a1 1 0 0 1 1.41 1.41z" />
-  </svg>
-);
 const LibraryIcon = () => (
   <svg
     width="13"
@@ -1285,43 +995,6 @@ const LibraryIcon = () => (
   >
     <path d="M4 4v16M9 4v16" />
     <path d="M14 5l4 15" />
-  </svg>
-);
-
-/** A screen with a play mark: the YouTube video */
-const VideoIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <rect x="2" y="5" width="20" height="14" rx="4" />
-    <path d="M10 9l5 3-5 3z" />
-  </svg>
-);
-
-/** A picture: the photo or page the score was read from */
-const OriginalIcon = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <circle cx="9" cy="10" r="1.6" />
-    <path d="M21 16l-5-5-9 9" />
   </svg>
 );
 
@@ -1373,6 +1046,11 @@ const PracticeIcon = () => (
   </svg>
 );
 
+const SunIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2v-2H2v2zm18 0h2v-2h-2v2zM11 2v2h2V2h-2zm0 18v2h2v-2h-2zM5.64 6.35 4.22 4.93a1 1 0 0 0-1.41 1.41l1.41 1.42 1.42-1.41zM18.36 17.65l1.42 1.41a1 1 0 0 0 1.41-1.41l-1.41-1.42-1.42 1.42zM5.64 17.66l-1.42 1.41a1 1 0 0 1-1.41-1.41l1.41-1.42 1.42 1.42zM19.78 4.93l-1.42 1.42-1.41-1.42 1.42-1.41a1 1 0 0 1 1.41 1.41z" />
+  </svg>
+);
 const MoonIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
     <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />

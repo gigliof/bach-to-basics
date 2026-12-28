@@ -10,6 +10,7 @@ import type {
   PlaybackStatus,
   PlayedNote,
 } from "@bach-to-basics/shared";
+import { countInAt, metronomeClicks, type Click } from "../utils/metronome";
 import { ornamentsOf } from "../utils/ornaments";
 import { pedalReleaseTimes } from "../utils/sustainPlayback";
 import type { VideoMap } from "../utils/videoSync";
@@ -123,7 +124,8 @@ class SyncEngine {
 
   // Metronome
   private metronome: Tone.Synth | null = null;
-  private lastBeatCrossed = -1;
+  private clicks: Click[] = [];
+  private clickIndex = 0;
 
   // ── Virtual keyboard pending-play tracking ──────────────────────────────────
   // Tracks MIDI notes that are awaiting audio-load before playing.
@@ -174,6 +176,7 @@ class SyncEngine {
   replaceNotes(doc: MusicDocument) {
     if (this._state.status === "playing") this.pause();
     this.doc = doc;
+    this.clicks = metronomeClicks(doc);
     this.updateDocumentNotes(doc.notes);
     this.seekTo(this._state.currentSeconds);
   }
@@ -181,6 +184,8 @@ class SyncEngine {
   async loadDocument(doc: MusicDocument) {
     this.stop();
     this.doc = doc;
+    this.clicks = metronomeClicks(doc);
+    this.clickIndex = 0;
     this.pedalReleases = pedalReleaseTimes(doc.notes, doc.sustainRanges);
     this.findOrnaments();
     this.noteIndex = 0;
@@ -307,11 +312,9 @@ class SyncEngine {
   }
 
   private async _playWithCountIn(startFrom: number) {
-    const bpm = this.doc!.tempoMap[0]?.bpm ?? 120;
-    const timeSig = this.doc!.timeSignatures[0] ?? { numerator: 4, denominator: 4 };
-    const beatsPerBar = timeSig.numerator;
+    const { beats: beatsPerBar, seconds } = countInAt(this.doc!, startFrom);
     // Beat duration respects current tempo multiplier so count-in matches playback speed
-    const beatDurMs = (60 / bpm / this._state.tempoMultiplier) * 1000;
+    const beatDurMs = (seconds / this._state.tempoMultiplier) * 1000;
     const totalBeats = this.countInBars * beatsPerBar;
 
     // Ensure metronome synth exists
@@ -371,7 +374,7 @@ class SyncEngine {
     this.recentInputs.clear();
     this.pendingHolds.clear();
     this._state.currentSeconds = 0;
-    this.lastBeatCrossed = -1;
+    this.clickIndex = 0;
     if (this.video) {
       this.video.pause();
       this.releaseVideoNotes();
@@ -481,7 +484,6 @@ class SyncEngine {
       // Lazy-create the synth so AudioContext is already started
       this.metronome = createClick();
     }
-    if (!on) this.lastBeatCrossed = -1;
     this.emitState(this._state.status);
   }
 
@@ -842,9 +844,8 @@ class SyncEngine {
     this.noteIndex = this.doc.notes.findIndex((n) => n.startSeconds >= seconds);
     if (this.noteIndex === -1) this.noteIndex = this.doc.notes.length;
     this.activeNotes.clear();
-    // Reset metronome so the first beat at new position doesn't double-fire
-    const bpm = this.doc.tempoMap[0]?.bpm ?? 120;
-    this.lastBeatCrossed = Math.floor(seconds / (60 / bpm));
+    this.clickIndex = this.clicks.findIndex((c) => c.at >= seconds - 0.01);
+    if (this.clickIndex === -1) this.clickIndex = this.clicks.length;
   }
 
   /** In a test, is this note the player's (so the app shows it but doesn't play it)? */
@@ -942,6 +943,19 @@ class SyncEngine {
     return { ...note, velocity: Math.max(1, Math.round(note.velocity * volume)) };
   }
 
+  /** (Read at fire time, so turning the metronome on or off works at once) */
+  private click({ at, accent }: Click, time?: number) {
+    const { metronomeEnabled, loopEnd } = this._state;
+    if (!metronomeEnabled || !this.metronome) return;
+    // The end of a loop is its start again, which has its own click
+    if (loopEnd !== null && at >= loopEnd - 0.01) return;
+    try {
+      this.metronome.triggerAttackRelease(accent ? "C6" : "G5", "32n", time);
+    } catch {
+      /* AudioContext not ready */
+    }
+  }
+
   /** Speed trainer: a step faster on each time round the loop, up to the target */
   private stepSpeedTrainer() {
     const st = this.speedTrainer;
@@ -962,20 +976,6 @@ class SyncEngine {
   private onTick(docSeconds: number) {
     if (!this.doc) return;
     this._state.currentSeconds = docSeconds;
-
-    // ── Metronome ─────────────────────────────────────────────────────────────
-    if (this._state.metronomeEnabled && this.doc && this.metronome) {
-      const bpm = this.doc.tempoMap[0]?.bpm ?? 120;
-      const beat = Math.floor(docSeconds / (60 / bpm));
-      if (beat !== this.lastBeatCrossed) {
-        this.lastBeatCrossed = beat;
-        try {
-          this.metronome.triggerAttackRelease("C6", "64n");
-        } catch {
-          /* ignore */
-        }
-      }
-    }
 
     // ── Test Mode: end of the tested section (before the loop would wrap) ─────
     if (
@@ -1002,6 +1002,17 @@ class SyncEngine {
     if ((loopStart === null || loopEnd === null) && docSeconds >= this.doc.totalDuration - 0.05) {
       this.stop();
       return;
+    }
+
+    // ── Metronome: scheduled ahead, like the notes, to land with them ─────────
+    for (
+      ;
+      this.clicks[this.clickIndex]?.at <= docSeconds + LOOKAHEAD_DOC_SECONDS;
+      this.clickIndex++
+    ) {
+      const click = this.clicks[this.clickIndex];
+      const delay = (click.at - docSeconds) / tempoMultiplier - this.renderOffsetMs / 1000;
+      Tone.getTransport().scheduleOnce((time) => this.click(click, time), `+${Math.max(0, delay)}`);
     }
 
     // ── Schedule upcoming notes ───────────────────────────────────────────────

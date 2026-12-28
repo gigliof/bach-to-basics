@@ -155,7 +155,7 @@ export function SheetInk({
   offsetY: number;
   /** CSS colour of the notation, for "ink" marks */
   notation: string;
-  /** All view: the toolbar sits under the strip rather than inside it */
+  /** Both view: the toolbar sits under the strip rather than inside it */
   dockBelow: boolean;
 }) {
   const doc = useAppStore((s) => s.document);

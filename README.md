@@ -18,45 +18,46 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 
 [![Bach to Basics demo](docs/demo.gif)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/demo.gif)
 
-| Sheet music, colour by pitch                                                                                                                                           | All views, dark theme                                                                                                                            | Fingering and live accuracy                                                                                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [![Sheet music, colour by pitch](docs/screenshot-sheet.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-sheet.jpg)                  | [![All views in the dark theme](docs/screenshot-all.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-all.jpg) | [![Falling notes with fingering and live accuracy](docs/screenshot-notes.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-notes.jpg) |
-| **Transposed, with annotations**                                                                                                                                       | **Test Mode**                                                                                                                                    | **Crop a photo before reading it**                                                                                                                                      |
-| [![Transposed sheet music with annotations](docs/screenshot-annotate.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-annotate.jpg) | [![Test Mode results](docs/screenshot-test.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-test.jpg)         | [![Cropping a photo of sheet music](docs/screenshot-crop.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-crop.jpg)                  |
+| Sheet music, colour by pitch                                                                                                                                           | Both views, dark theme                                                                                                                            | Fingering and live accuracy                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![Sheet music, colour by pitch](docs/screenshot-sheet.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-sheet.jpg)                  | [![Both views in the dark theme](docs/screenshot-all.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-all.jpg) | [![Falling notes with fingering and live accuracy](docs/screenshot-notes.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-notes.jpg) |
+| **Transposed, with annotations**                                                                                                                                       | **Test Mode**                                                                                                                                     | **Crop a photo before reading it**                                                                                                                                      |
+| [![Transposed sheet music with annotations](docs/screenshot-annotate.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-annotate.jpg) | [![Test Mode results](docs/screenshot-test.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-test.jpg)          | [![Cropping a photo of sheet music](docs/screenshot-crop.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-crop.jpg)                  |
 
 ## Features
 
 ### Open almost anything
 
-- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). ABC and MusicXML text can be pasted too: **Import > Paste ABC or MusicXML…**, or `Ctrl/Cmd+V` anywhere in the app. A file with several ABC tunes asks which one to open.
+- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). ABC and MusicXML text can be pasted too: **Paste ABC or MusicXML** in the song's menu, or `Ctrl/Cmd+V` anywhere in the app. A file with several ABC tunes asks which one to open.
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone / iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Before a photo is read you can crop it to just the piece, and on the iPad you can take one with the camera. Afterwards the **original** can be shown next to the sheet music, to spot what the reading got wrong.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
-- Drag and drop anywhere, or use **Import**; or open the demo piece from the start screen.
+- Drag and drop anywhere, or choose the song's name in the bottom bar; or open the demo piece from the start screen.
 - **Library**: every piece you import is kept on your device, with its fingering edits, annotations and practice settings (key, tempo, loop). Each card shows the first bars of the sheet music and an estimated level from 1 to 5. Search, sort (by level too), favourites, rename and delete; **Make it easier** turns a song into a simpler copy (the melody in the right hand, a bass note or a simple chord on the beat or the bar in the left, no wide stretches, no ornaments) and shows the level it will have; the start screen offers the songs you practised last, and importing a piece that's already there opens your copy.
 
 > **Conversions aren't perfect.** Reading printed music (OMR), rebuilding notation from MIDI and detecting notes in audio all lose detail. Photos work best flat, sharp, well lit and in black and white; audio works best with solo piano. A **MusicXML** file gives the cleanest sheet music.
 
-### Four views
+### Three views
 
-- **Falling notes** in hand colours, with measure numbers, beat lines, pedal bands and hit effects.
-- **Sheet music** with a cursor that follows playback, optional **note names** on the noteheads and **chord names** above the staff.
-- **88-key piano** that lights up what's playing and what you play; tap or drag across it to play. In 3D by default, or flat (Settings > Keyboard > Style).
-- **All**: the three together.
+- **Notes**: falling notes in hand colours, with measure numbers, beat lines, pedal bands and hit effects.
+- **Sheet**: sheet music with a cursor that follows playback, optional **note names** on the noteheads and **chord names** above the staff.
+- **Both**: the sheet music above the falling notes.
 
-**Hands on the keyboard** (in Settings, off by default) shows two animated 3D hands playing the piece, each finger pressing its key, with the finger numbers above them if you like. They follow the song's fingering when it has one. The movement is worked out by the app, so take it as a guide: the odd fast leap or hand crossing can look unnatural.
+The **88-key piano** below them lights up what's playing and what you play; tap or drag across it to play. In 3D by default, or flat (Settings > Keyboard > Style). **Splash on the keys**, in the same place, adds a burst of light around each key struck (off by default).
+
+**Hands on the keyboard** (on by default, in Settings) shows two animated 3D hands playing the piece, each finger pressing its key, with the finger numbers above them if you like. The whole keyboard stays in view; on a phone it comes closer and follows the hands. They follow the song's fingering when it has one. The movement is worked out by the app, so take it as a guide: the odd fast leap or hand crossing can look unnatural.
 
 [![Two animated hands playing the piece on the piano](docs/screenshot-hands.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-hands.jpg)
 
-Light and dark themes, five colour themes (or your own), and **Colour by pitch** (each note name its own colour, as in MuseScore) on the sheet, or on the falling notes and keys too. **Focus mode** (F) hides everything but the music, full screen.
+Light and dark themes, five colour themes (or your own), and **Colour by pitch** (each note name its own colour) on the sheet, or on the falling notes and keys too. **Focus mode** (F) hides everything but the music, full screen.
 
 ### Practice
 
 - **Wait mode**: stops until you play the right notes, for either or both hands; optionally only counts notes you hold.
-- **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Live accuracy** shows a running score while you play along.
+- **Test Mode**: play the piece (or a loop) once and get a score with correct, missed and wrong notes per hand, and your best score per song. **Show mistakes** marks them on the sheet (missed, wrong, early and late notes) and loops the bars that went worst. **Live accuracy** shows a running score while you play along.
 - **A/B loop** and a **speed trainer** that speeds up on each pass.
-- **Play along with a YouTube video** of the piece, next to the sheet music: paste its link and the app listens to it once and finds each bar by itself (on a computer, at `localhost` or an `https://` address: Chrome and Edge hear the tab itself, Safari and Firefox hear your speakers through the microphone), or tap at the start of each bar as it plays. From then on the sheet, the keyboard, the loop and the speed control go with the video, however freely it's played.
+- **Play along with a YouTube video** of the piece, next to the sheet music: paste its link and the app listens to it once and finds each bar by itself (on a computer, at `localhost` or an `https://` address: Chrome and Edge hear the tab itself, Safari and Firefox hear your speakers through the microphone), or tap at the start of each bar as it plays. From then on the sheet, the loop and the speed control go with the video, however freely it's played. The on-screen keyboard makes room for the sheet while a video is open.
 - **Trills, mordents and turns** written in a MusicXML or ABC score are played, and light up their keys. Wait mode and Test Mode ask only for the written note, and don't count the others as wrong. **Settings > Trills from above** starts trills on the upper note, as in Bach.
-- **Count-in**, **metronome**, **tempo** 25–200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
+- **Count-in**, **metronome** (follows the piece's time signatures and tempo changes), **tempo** 25-200%, **transpose** ±6 semitones (the sheet music and every export follow the new key), **volume per hand**.
 - **Exercises**, from Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, Test Mode, the speed control and the hands, and their cards show your best score. They open in the Sheet view; pick another and they keep it, apart from your songs:
   - **Today**: a daily session of 10, 20 or 30 minutes, planned from what you've been playing: a warm-up from your grade, a study, a piece to read at sight, some ear training, the song you're working on and, in 30 minutes, one you haven't played for a while (10 minutes are only the warm-up, the reading and your song). A study comes back until you've practised it on five days, then another takes its place. Swap any step, stop halfway and carry on later the same day.
   - **Scales**: major, the three minors, chromatic and arpeggios in every key, with the usual fingering, up to three octaves; right hand, left hand, both, or contrary motion.
@@ -72,8 +73,8 @@ Light and dark themes, five colour themes (or your own), and **Colour by pitch**
 ### Sheet music on the iPad
 
 - **Apple Pencil**: hover a note to see its name and light up its key, tap it to set its finger, tap two bars to loop them.
-- **Fix the score** (**Fix** in the bottom bar): when a photo or a PDF was misread, tap a note and change its pitch, accidental or length, tie it, make a triplet, give it to the other hand or delete it. Add the ones that are missing: in place of a rest, in a chord or between two notes. Change the time or key signature, of the whole song or from a bar on. The bar always adds up, and the sound, the falling notes and every export follow. Undo and redo, or put the whole score back as it was imported.
-- **Annotations** (**Draw** in the bottom bar): pen and highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text, and shapes. They follow their bar in every view and are saved with the song. Works with the mouse too.
+- **Fix the score** (**Tools > Fix notes**): when a photo or a PDF was misread, tap a note and change its pitch, accidental or length, tie it, make a triplet, give it to the other hand or delete it. Add the ones that are missing: in place of a rest, in a chord or between two notes. Change the time or key signature, of the whole song or from a bar on. The bar always adds up, and the sound, the falling notes and every export follow. Undo and redo, or put the whole score back as it was imported.
+- **Annotations** (**Tools > Draw on the score**): pen and highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text, and shapes. They follow their bar in every view and are saved with the song. Works with the mouse too.
 
 ### Sound, MIDI and export
 

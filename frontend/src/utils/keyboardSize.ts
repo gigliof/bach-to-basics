@@ -8,16 +8,28 @@ export function keyboardHeightFor(width: number): number {
   return Math.round(Math.min(160, Math.max(96, (width / 52) * 6.4)));
 }
 
+/** Narrower than this, hands on the whole keyboard would be too small to read */
+export const WHOLE_KEYBOARD_WIDTH = 700;
+/** Height over width: a key is 6.4 times as long as wide, and 30% more for the hands */
+const HANDS_ON_ALL_KEYS = (6.4 / 52) * 1.3;
+
 /**
- * Height of the keyboard with hands on it: the keys closer (about four octaves
- * in view) and the hands in front of them, within a share of the window that
- * leaves the notes above readable.
+ * Height of the keyboard with hands on it, within a share of the window that
+ * leaves the notes above readable: all the keys with their real proportions
+ * and the fingers coming in from below, or, on a phone, the keys closer (about
+ * four octaves in view) with the whole hands in front of them.
  */
 export function handsKeyboardHeightFor(
   width: number,
   windowHeight: number,
-  layout: "falling" | "sheet" | "piano" | "all"
+  layout: "falling" | "sheet" | "all"
 ): number {
-  const share = layout === "falling" ? 0.44 : layout === "piano" ? 0.55 : 0.36;
-  return Math.round(Math.max(150, Math.min(width * 0.4, windowHeight * share)));
+  const share = layout === "falling" ? 0.44 : 0.36;
+  const wanted = width < WHOLE_KEYBOARD_WIDTH ? 0.4 : HANDS_ON_ALL_KEYS;
+  return Math.round(
+    Math.max(
+      width < WHOLE_KEYBOARD_WIDTH ? 150 : 96,
+      Math.min(width * wanted, windowHeight * share)
+    )
+  );
 }

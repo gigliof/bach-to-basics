@@ -81,7 +81,7 @@ export function ScorePill() {
       <TargetIcon />
       {/* Only the number below 1180 px: the header is full with a MIDI device connected */}
       <span className="hidden min-[1180px]:inline">{label}</span>
-      {counted ? `${acc.score}%` : "–"}
+      {counted ? `${acc.score}%` : "-"}
     </span>
   );
 }

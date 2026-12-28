@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
-import type { TempoEvent } from "@bach-to-basics/shared";
 import { SheetNoteLabels } from "./SheetNoteLabels";
 import { SheetChordLabels } from "./SheetChordLabels";
 import { SheetHoverPreview } from "./SheetHoverPreview";
 import { SheetPencilTools } from "./SheetPencilTools";
 import { SheetFix } from "./SheetFix";
+import { SheetReview } from "./SheetReview";
 import { collectStaves, type StaffBox } from "../../utils/sheetStaves";
 import { SheetInk } from "./SheetInk";
-import { collectBarBoxes, type SheetBarBox } from "../../utils/sheetEditing";
+import { collectBarBoxes, secondsToAtTick, type SheetBarBox } from "../../utils/sheetEditing";
 import {
   collectChordLayout,
   collectNoteBoxes,
@@ -40,7 +40,7 @@ function sheetSurfaceFor(s: AppSettings): SheetSurface | null {
 /** Page-mode scale: a little larger while note names sit on the noteheads, so they're legible. */
 const PAGE_SCALE = 0.9;
 /**
- * All view (horizontal strip): the base scale, and the range the score may be
+ * Both view (horizontal strip): the base scale, and the range the score may be
  * fitted into so it fills its band without being cut off. It only grows past
  * the base in portrait (tall screens, e.g. an upright iPad).
  */
@@ -60,7 +60,7 @@ function sanitizeMusicXml(xml: string): string {
 function loadScore(api: { load(data: Uint8Array): boolean }, data: Uint8Array) {
   if (!api.load(data)) {
     useAppStore.setState({
-      loadError: "Couldn't display the sheet music: the file isn't a format alphaTab can read.",
+      loadError: "Couldn't display the sheet music: the app can't read this file's format.",
     });
   }
 }
@@ -154,6 +154,8 @@ export function SheetMusicView() {
           // edge on the last system without visibly compressing the spacing.
           stretchForce: 0.1,
           staveProfile: 0,
+          // Grey, not alphaTab's strong red (cyan once the dark theme inverts it)
+          resources: { barNumberColor: "#707070" },
         },
         player: {
           // A player is required for cursor/highlight rendering, but all audio
@@ -170,7 +172,7 @@ export function SheetMusicView() {
 
       apiRef.current = api;
 
-      // ── All view: fit the score strip to its band. A tall score (8va lines,
+      // ── Both view: fit the score strip to its band. A tall score (8va lines,
       //    ledger lines, big chords) is shrunk so it's never cut off; in
       //    portrait (e.g. iPad upright) a short one is also enlarged to fill
       //    the band. Landscape never grows past the base scale. Re-checked on
@@ -249,7 +251,7 @@ export function SheetMusicView() {
           setBoxesXml(loadedXml.current);
           setStaves(collectStaves(api.boundsLookup));
           setChordLayout(collectChordLayout(api.boundsLookup));
-          setBarBoxes(collectBarBoxes(api.boundsLookup));
+          setBarBoxes(collectBarBoxes(api.boundsLookup, api.tickCache));
           requestAnimationFrame(fitStripToBand);
         });
       } catch {
@@ -313,7 +315,7 @@ export function SheetMusicView() {
         const doc = useAppStore.getState().document;
         if (!doc) return;
 
-        const tick = secondsToTick(seconds, doc.tempoMap ?? [], doc.ppq ?? 480);
+        const tick = secondsToAtTick(seconds, doc.tempoMap ?? [], doc.ppq ?? 480);
         try {
           apiRef.current.tickPosition = tick;
         } catch {
@@ -639,47 +641,17 @@ export function SheetMusicView() {
           offsetY={8}
           dockBelow={horizontalSheet}
         />
+        <SheetReview
+          boxes={noteBoxes}
+          bars={barBoxes}
+          staves={staves}
+          areaRef={scrollRef}
+          offsetX={16}
+          offsetY={8}
+          paper={keepWhite ? "#ffffff" : "var(--color-notes-bg)"}
+          dockBelow={horizontalSheet}
+        />
       </div>
     </div>
   );
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-// AlphaTab uses 960 ticks per quarter note internally, regardless of the MIDI file's PPQ.
-// This function converts playback seconds to AlphaTab internal ticks (960 PPQ output).
-// The tempo map uses MIDI-file ticks for segment boundaries, so we still need `ppq`
-// to convert those boundaries to seconds, but the output is always in 960-PPQ space.
-const AT_PPQ = 960;
-
-function secondsToTick(targetSec: number, tempoMap: TempoEvent[], ppq: number): number {
-  if (!tempoMap.length) return Math.round(targetSec * 2 * AT_PPQ);
-  let atTick = 0; // accumulated output in AlphaTab 960-PPQ ticks
-  let remainingSec = targetSec;
-
-  for (let i = 0; i < tempoMap.length; i++) {
-    const ev = tempoMap[i];
-    const next = tempoMap[i + 1];
-
-    // seconds per MIDI tick at this tempo
-    const secPerMidiTick = 60 / (ev.bpm * ppq);
-    // AlphaTab ticks per MIDI tick (scale factor between file PPQ and AT PPQ)
-    const atPerMidi = AT_PPQ / ppq;
-
-    if (next) {
-      const midiSpan = next.tick - ev.tick; // segment length in MIDI ticks
-      const secSpan = midiSpan * secPerMidiTick;
-      if (remainingSec <= secSpan) {
-        atTick += Math.round((remainingSec / secPerMidiTick) * atPerMidi);
-        return atTick;
-      }
-      remainingSec -= secSpan;
-      atTick += Math.round(midiSpan * atPerMidi);
-    } else {
-      // Last segment - extends to end of piece
-      atTick += Math.round((remainingSec / secPerMidiTick) * atPerMidi);
-      return atTick;
-    }
-  }
-  return atTick;
 }

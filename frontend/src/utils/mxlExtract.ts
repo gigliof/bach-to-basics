@@ -12,7 +12,7 @@
  * Why not rely on AlphaTab's built-in .mxl support?
  * AlphaTab's MusicXmlImporter can parse .mxl, but it runs synchronously inside
  * a try/catch; if its ZIP reader or XML parser chokes on any detail of this
- * specific file (e.g. MuseScore 2 export quirks) the error is swallowed and
+ * specific file (e.g. an exporter's quirks) the error is swallowed and
  * the sheet view silently stays blank.  Extracting ourselves gives us a plain
  * XML string that takes the battle-tested string path in SheetMusicView.
  */

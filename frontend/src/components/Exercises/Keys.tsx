@@ -109,7 +109,7 @@ export function Keys({
               background: lit ?? (black ? "#1c1c24" : "#f5f5f0"),
               border: `1px solid ${black ? "#141419" : "#9a9a90"}`,
               borderRadius: "0 0 5px 5px",
-              color: lit ? "#ffffff" : "#6b7280",
+              color: !lit ? "#6b7280" : lit.includes("success") ? "#111" : "var(--color-on-accent)",
               fontSize: 10,
               fontFamily: "inherit",
               cursor: "pointer",

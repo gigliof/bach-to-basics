@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Matrix4, Vector3 } from "three";
 import { assignFingers, assignHands, chordsOf, type HandNote } from "../hands/assign";
 import { DIP, KEY, keyCentre, keyX } from "../hands/geometry";
 import { FINGERS, createHand, type FingerNumber } from "../hands/kinematics";
@@ -246,5 +247,20 @@ describe("the keys in view", () => {
     expect(handsKeyboardHeightFor(1180, 820, "falling")).toBeLessThan(820 * 0.45);
     expect(handsKeyboardHeightFor(1180, 820, "all")).toBeLessThan(820 * 0.37);
     expect(handsKeyboardHeightFor(400, 900, "falling")).toBe(160);
+  });
+});
+
+describe("the thumb", () => {
+  it("moves without jumps as its key goes down, also almost straight", () => {
+    const hand = createHand("right");
+    const { from, dir, length } = hand.reach[1];
+    let last: Vector3 | null = null;
+    for (let part = 0.8; part <= 1.02; part += 0.0025) {
+      const tips = { ...hand.restTips, 1: from.clone().addScaledVector(dir, length * part) };
+      const joint = hand.pose(new Matrix4(), tips).get("thumb-phalanx-proximal")!;
+      const at = new Vector3().setFromMatrixPosition(joint);
+      if (last) expect(at.distanceTo(last)).toBeLessThan(0.006);
+      last = at;
+    }
   });
 });

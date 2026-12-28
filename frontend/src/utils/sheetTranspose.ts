@@ -84,7 +84,7 @@ const PITCH_CLASS: Record<string, number> = {
 const MAJOR = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const MINOR = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
 
-/** The key's root name moved by `semitones` ("E", -4 -> "C"), as in the status bar */
+/** The key's root name moved by `semitones` ("E", -4 -> "C"), as in the bottom bar */
 export function transposeKeyName(
   key: string,
   scale: "major" | "minor",

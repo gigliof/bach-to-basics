@@ -24,8 +24,8 @@ import {
 import { DialogButton, Switch } from "../Dialog/Dialog";
 import { BarButton } from "../Original/BarButton";
 import { AutoMatch } from "./AutoMatch";
-import { Heading, Problem, Row, TapButton } from "./parts";
-import { buttons, column, useSpaceToTap } from "./shared";
+import { Heading, Problem, QuietLink, Row, TapButton } from "./parts";
+import { actions, column, corner, useSpaceToTap } from "./shared";
 
 /** How else its bars could be found, on this device */
 const HINTS: Record<Listening, string | undefined> = {
@@ -48,68 +48,75 @@ function problemWith(code: number): string {
   return "YouTube couldn't play this video here. Try another one.";
 }
 
-/** Shown and hidden by the video button in the top bar */
-export function VideoPanel() {
+/** Opened from Tools; closed there, by its own button, or by going to another view */
+export function VideoPanel({ onClose }: { onClose: () => void }) {
   const video = useAppStore((s) => s.video);
   const setVideo = useAppStore((s) => s.setVideo);
   const [changing, setChanging] = useState(false);
 
+  if (video && !changing)
+    return (
+      <FollowedVideo
+        key={video.id}
+        video={video}
+        onChange={() => setChanging(true)}
+        onClose={onClose}
+      />
+    );
+  return (
+    <Panel>
+      <VideoLink
+        onAdd={(id) => {
+          // The same video again keeps its bars
+          if (id !== video?.id) setVideo(newVideo(id));
+          setChanging(false);
+        }}
+        onClose={onClose}
+        onCancel={video ? () => setChanging(false) : undefined}
+        onRemove={
+          video
+            ? () => {
+                setVideo(null);
+                setChanging(false);
+              }
+            : undefined
+        }
+      />
+    </Panel>
+  );
+}
+
+function Panel({ children }: { children: React.ReactNode }) {
   return (
     <section
       aria-label="Video"
       data-testid="video-panel"
       className="original-panel"
       style={{
-        display: "flex",
-        flexDirection: "column",
         minWidth: 0,
         minHeight: 0,
+        overflow: "auto",
+        padding: 12,
+        display: "flex",
+        flexWrap: "wrap",
+        alignContent: "flex-start",
+        gap: 12,
         background: "var(--color-surface)",
       }}
     >
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: "auto",
-          padding: 12,
-          display: "flex",
-          flexWrap: "wrap",
-          alignContent: "flex-start",
-          gap: 16,
-        }}
-      >
-        {video && !changing ? (
-          <FollowedVideo key={video.id} video={video} onChange={() => setChanging(true)} />
-        ) : (
-          <VideoLink
-            onAdd={(id) => {
-              // The same video again keeps its bars
-              if (id !== video?.id) setVideo(newVideo(id));
-              setChanging(false);
-            }}
-            onCancel={video ? () => setChanging(false) : undefined}
-            onRemove={
-              video
-                ? () => {
-                    setVideo(null);
-                    setChanging(false);
-                  }
-                : undefined
-            }
-          />
-        )}
-      </div>
+      {children}
     </section>
   );
 }
 
 function VideoLink({
   onAdd,
+  onClose,
   onCancel,
   onRemove,
 }: {
   onAdd: (id: string) => void;
+  onClose: () => void;
   onCancel?: () => void;
   onRemove?: () => void;
 }) {
@@ -121,7 +128,7 @@ function VideoLink({
     else setWrong(true);
   };
   return (
-    <div style={column}>
+    <div className="video-steps" style={column}>
       <Heading title="Play along with a video">
         Paste the YouTube link of someone playing this piece.
       </Heading>
@@ -165,17 +172,29 @@ function VideoLink({
       <Problem id="video-link-problem">
         {wrong && "That isn't a link to a YouTube video. Copy it from the video's Share button."}
       </Problem>
-      {onCancel && onRemove && (
-        <div style={buttons}>
-          <DialogButton onClick={onRemove}>Remove video</DialogButton>
-          <DialogButton onClick={onCancel}>Cancel</DialogButton>
-        </div>
-      )}
+      <div style={corner}>
+        {onRemove && <QuietLink onClick={onRemove}>Remove video</QuietLink>}
+        {onCancel ? (
+          <QuietLink onClick={onCancel}>Cancel</QuietLink>
+        ) : (
+          <QuietLink label="Close video" onClick={onClose}>
+            Close
+          </QuietLink>
+        )}
+      </div>
     </div>
   );
 }
 
-function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => void }) {
+function FollowedVideo({
+  video,
+  onChange,
+  onClose,
+}: {
+  video: SongVideo;
+  onChange: () => void;
+  onClose: () => void;
+}) {
   const doc = useAppStore((s) => s.document);
   const setVideo = useAppStore((s) => s.setVideo);
   const playing = useAppStore((s) => s.status === "playing");
@@ -189,6 +208,8 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
   );
   /** Its bars are being found: the sheet doesn't follow it yet */
   const [finding, setFinding] = useState(false);
+  /** Once it's followed, its settings are out of the way until asked for */
+  const [adjusting, setAdjusting] = useState(false);
   const alone = stage === "tap" || (stage === "auto" && finding);
   const steady = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -254,6 +275,11 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
   useEffect(() => {
     syncEngine.setVideoMap(alone ? null : videoMap(bars, video));
   }, [bars, video, alone]);
+  // Behind the Library, Exercises or Stats it's out of sight: it waits there
+  const inView = useAppStore((s) => s.appMode === "practice");
+  useEffect(() => {
+    if (!inView && !finding) syncEngine.pause();
+  }, [inView, finding]);
   useEffect(() => {
     steady.current = finding;
     player.current?.setRate(finding ? 1 : syncEngine.state.tempoMultiplier);
@@ -273,8 +299,8 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
   };
 
   return (
-    <>
-      <div style={{ flex: "1 1 380px", minWidth: 0, maxWidth: 560 }}>
+    <Panel>
+      <div className="video-frame" style={{ minWidth: 0 }}>
         <iframe
           ref={frame}
           title="YouTube video"
@@ -293,7 +319,24 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
           }}
         />
       </div>
-      <div style={column}>
+      <div className="video-steps" style={column}>
+        {/* About the video itself: in the same place at every step */}
+        <div style={corner}>
+          {stage === "follow" ? (
+            <QuietLink on={adjusting} onClick={() => setAdjusting(!adjusting)}>
+              Adjust
+            </QuietLink>
+          ) : (
+            !finding && (
+              <QuietLink label="Change video" onClick={onChange}>
+                Change
+              </QuietLink>
+            )
+          )}
+          <QuietLink label="Close video" onClick={onClose}>
+            Close
+          </QuietLink>
+        </div>
         <Problem>{problem}</Problem>
         {stage === "auto" && source && doc ? (
           <AutoMatch
@@ -307,7 +350,6 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
             onFinding={setFinding}
             onTap={tapBars}
             onDone={() => setStage("follow")}
-            onChange={onChange}
           />
         ) : stage === "tap" ? (
           <MatchBars
@@ -318,9 +360,8 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
             time={() => player.current?.time ?? 0}
             goTo={(seconds) => player.current?.seek(seconds)}
             onDone={() => setStage("follow")}
-            onChange={onChange}
           />
-        ) : (
+        ) : adjusting ? (
           <>
             {transposed && (
               <p style={{ fontSize: 11, lineHeight: 1.5, color: "var(--color-text-muted)" }}>
@@ -363,16 +404,22 @@ function FollowedVideo({ video, onChange }: { video: SongVideo; onChange: () => 
                 onChange={(piano) => setVideo({ ...video, piano })}
               />
             </Row>
-            <div style={buttons}>
-              <DialogButton onClick={onChange}>Change video</DialogButton>
-              <DialogButton onClick={() => (first === "auto" ? setStage("auto") : tapBars())}>
+            <div style={actions}>
+              <QuietLink onClick={onChange}>Change video</QuietLink>
+              <QuietLink
+                onClick={() => {
+                  setAdjusting(false);
+                  if (first === "auto") setStage("auto");
+                  else tapBars();
+                }}
+              >
                 Match again
-              </DialogButton>
+              </QuietLink>
             </div>
           </>
-        )}
+        ) : null}
       </div>
-    </>
+    </Panel>
   );
 }
 
@@ -387,7 +434,6 @@ function MatchBars({
   time,
   goTo,
   onDone,
-  onChange,
 }: {
   bars: PlayedBar[];
   video: SongVideo;
@@ -397,7 +443,6 @@ function MatchBars({
   time: () => number;
   goTo: (seconds: number) => void;
   onDone: () => void;
-  onChange: () => void;
 }) {
   const setVideo = useAppStore((s) => s.setVideo);
   // The bars matched before stay until the first new tap
@@ -431,8 +476,8 @@ function MatchBars({
   return (
     <>
       <Heading title="Match it to the sheet">
-        Play the video and tap at the start of each bar, or press Space. Stop when you like: the
-        rest goes on at the same pace.{hint && ` ${hint}`}
+        Play the video and tap at each bar, or press Space. Stop when you like.
+        {hint && ` ${hint}`}
       </Heading>
       <TapButton
         label={next?.label ?? "Done"}
@@ -440,14 +485,13 @@ function MatchBars({
         dim={!playing}
         onTap={tap}
       />
-      <div style={buttons}>
-        <DialogButton onClick={onChange}>Change video</DialogButton>
-        <DialogButton disabled={taps.length === 0} onClick={undo}>
-          Undo
-        </DialogButton>
+      <div style={actions}>
         <DialogButton disabled={taps.length === 0 && video.taps.length === 0} onClick={onDone}>
           Done
         </DialogButton>
+        <QuietLink disabled={taps.length === 0} onClick={undo}>
+          Undo
+        </QuietLink>
       </div>
     </>
   );

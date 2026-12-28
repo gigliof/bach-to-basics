@@ -1,6 +1,6 @@
 /**
- * The 3D keyboard: all 88 keys, or, with the hands on, closer and following
- * the two drawn hands that play on it.
+ * The 3D keyboard, with two drawn hands playing on it if they're on. All 88
+ * keys, or on a phone, with the hands, closer and following them.
  */
 import {
   AmbientLight,
@@ -24,6 +24,7 @@ import {
   KEY_LENGTH,
   MIDI_MAX,
   MIDI_MIN,
+  clamp,
   keyX,
 } from "../../hands/geometry";
 import { FINGERS, type FingerNumber, type Side } from "../../hands/kinematics";
@@ -31,8 +32,11 @@ import { keyTravel } from "../../hands/motion";
 import { SIDES, frameAt, viewAt, type HandsPlan, type PlannedNote } from "../../hands/plan";
 import { isBlackKey } from "@bach-to-basics/shared";
 import { textColorOn } from "../../utils/sheetNoteLabels";
+import { WHOLE_KEYBOARD_WIDTH } from "../../utils/keyboardSize";
 import { ALL_KEYS, windowAround, type KeyWindow } from "../../utils/keyWindow";
 import { HandMesh } from "../Hands/handMesh";
+import { KeyLights } from "./keyLights";
+import { KeySparks } from "./keySparks";
 import { KeyboardMesh, type KeyFace, type KeyGlow } from "./keyboardMesh";
 
 /** The camera looks down from slightly on the player's side */
@@ -68,7 +72,14 @@ export class Keyboard3DScene {
   private longest: Record<Side, number> = { left: 0, right: 0 };
   private width = 1;
   private height = 1;
-  private readonly lights = new Map<number, KeyGlow>();
+  private readonly lights = new KeyLights();
+  private readonly sparks = new KeySparks();
+  private splash = false;
+  /** Where the song was when each key was last struck */
+  private readonly struckAt = new Map<number, number>();
+  /** When it was last drawn, and the frame asked for after that */
+  private drawn = 0;
+  private nextFrame = 0;
   private colorOf: (midi: number, hand: PlannedNote["hand"]) => string = () => "#8b5cf6";
   /** Keys that aren't at rest, to put back before the next frame */
   private readonly touched = new Set<number>();
@@ -106,7 +117,8 @@ export class Keyboard3DScene {
       new AmbientLight("#ffffff", 1.9),
       this.sun,
       this.sun.target,
-      this.keyboard.group
+      this.keyboard.group,
+      this.sparks.group
     );
   }
 
@@ -147,7 +159,7 @@ export class Keyboard3DScene {
 
   /** The part of the keyboard in view at a moment of the song */
   readonly windowAt = (seconds: number): KeyWindow => {
-    if (!this.closeUp) return ALL_KEYS;
+    if (!this.closeUp || this.width >= WHOLE_KEYBOARD_WIDTH) return ALL_KEYS;
     const closest = Math.max(CLOSEST, (DEPTH / KEY) * (this.width / this.height));
     if (!this.plan) return windowAround(keyX(64) / KEY, closest);
     const { middle, width } = viewAt(this.plan, seconds);
@@ -183,16 +195,24 @@ export class Keyboard3DScene {
     for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) this.touched.add(midi);
   }
 
+  /** A burst of light around each key struck */
+  setSplash(on: boolean) {
+    this.splash = on;
+  }
+
   setFace(midi: number, face: KeyFace) {
     this.keyboard.setFace(midi, face);
   }
 
-  setLight(midi: number, glow: KeyGlow) {
-    this.lights.set(midi, glow);
+  /** The keys that are lit now */
+  setLights(lights: ReadonlyMap<number, KeyGlow>) {
+    this.lights.update(lights, performance.now());
   }
 
-  clearLights() {
-    this.lights.clear();
+  /** A key was just pressed: it flashes, also if it was lit already */
+  strike(midi: number) {
+    this.lights.strike(midi);
+    this.struckAt.set(midi, this.seconds);
   }
 
   /** Finger numbers above the fingertips */
@@ -223,33 +243,14 @@ export class Keyboard3DScene {
   render(seconds = this.seconds) {
     if (this.disposed) return;
     this.seconds = seconds;
-    this.aim(this.windowAt(seconds));
+    const view = this.windowAt(seconds);
+    this.aim(view);
+    const size = Math.min(
+      KEY * 0.95,
+      Math.max(NUMBER_SIZE, (NUMBER_PIXELS * view.span * KEY) / this.width)
+    );
 
-    for (const midi of this.touched) this.keyboard.set(midi, 0, null);
-    this.touched.clear();
-    const travel = new Map<number, { down: number; hand: PlannedNote["hand"] }>();
-    for (const side of SIDES) {
-      const notes = this.hands && this.closeUp ? this.plan?.hands[side]?.notes : null;
-      if (!notes) continue;
-      // Sorted by the moment they go down, give or take a rolled chord
-      for (let i = after(notes, seconds + 0.3) - 1; i >= 0; i--) {
-        const n = notes[i];
-        if (seconds - n.down > this.longest[side] + 0.5) break;
-        const down = keyTravel(n, seconds);
-        if (down > (travel.get(n.midi)?.down ?? 0)) travel.set(n.midi, { down, hand: n.hand });
-      }
-    }
-    for (const [midi, { down, hand }] of travel) {
-      const lit = down > 0.25;
-      this.keyboard.set(midi, down, lit ? { color: this.colorOf(midi, hand), kind: "on" } : null);
-      this.touched.add(midi);
-    }
-    for (const [midi, glow] of this.lights) {
-      const down = travel.get(midi)?.down ?? 0;
-      // A key a finger is on its way to goes down with that finger
-      this.keyboard.set(midi, glow.kind === "on" && down === 0 ? 1 : down, glow);
-      this.touched.add(midi);
-    }
+    this.drawKeys(seconds, performance.now());
 
     for (const side of SIDES) {
       const frame = this.plan ? frameAt(this.plan, side, seconds) : null;
@@ -261,10 +262,82 @@ export class Keyboard3DScene {
         const sprite = this.numbers.get(side + f);
         if (!sprite) continue;
         sprite.visible = this.showNumbers && this.closeUp && !!this.hands && !!frame;
-        if (frame) sprite.position.copy(frame.tips[f]).add(NUMBER_OFFSET);
+        sprite.scale.setScalar(size);
+        if (frame) {
+          sprite.position.copy(frame.tips[f]).add(NUMBER_OFFSET);
+          sprite.position.z -= (size - NUMBER_SIZE) / 2;
+        }
       }
     }
     this.renderer.render(this.scene, this.camera);
+    this.drawn = performance.now();
+    this.settle();
+  }
+
+  /** Keys go on moving and fading after the last event or with the song paused */
+  private settle() {
+    if (this.nextFrame || !this.lights.moving(this.drawn)) return;
+    this.nextFrame = requestAnimationFrame(() => {
+      this.nextFrame = 0;
+      // Not again when the song just drew this frame
+      if (performance.now() - this.drawn > 8) this.render();
+      else this.settle();
+    });
+  }
+
+  /** How far down the hands hold a key that sounds now; null if they don't play it */
+  private travelByHand(midi: number, seconds: number): number | null {
+    let travel: number | null = null;
+    const from = (this.struckAt.get(midi) ?? 0) - 0.3;
+    for (const side of SIDES) {
+      const notes = this.hands && this.closeUp ? this.plan?.hands[side]?.notes : null;
+      if (!notes) continue;
+      for (let i = after(notes, seconds + 0.3) - 1; i >= 0 && notes[i].down >= from; i--)
+        if (notes[i].midi === midi) travel = Math.max(travel ?? 0, keyTravel(notes[i], seconds));
+    }
+    return travel;
+  }
+
+  private drawKeys(seconds: number, now: number) {
+    for (const midi of this.touched) this.keyboard.set(midi, 0, null);
+    this.touched.clear();
+    // Keys the hands play: they move with the finger
+    const byHand = new Map<number, { note: PlannedNote; down: number; lit: number }>();
+    for (const side of SIDES) {
+      const notes = this.hands && this.closeUp ? this.plan?.hands[side]?.notes : null;
+      if (!notes) continue;
+      // Sorted by the moment they go down, give or take a rolled chord
+      for (let i = after(notes, seconds + 0.3) - 1; i >= 0; i--) {
+        const note = notes[i];
+        if (seconds - note.down > this.longest[side] + 0.5) break;
+        const down = keyTravel(note, seconds);
+        const lit =
+          clamp((seconds - note.down + 0.04) / 0.04, 0, 1) *
+          Math.exp(-Math.max(0, seconds - note.up) / 0.11);
+        const other = byHand.get(note.midi);
+        if (lit > 0.01 && lit > (other?.lit ?? 0)) byHand.set(note.midi, { note, down, lit });
+        else if (!other && down > 0) byHand.set(note.midi, { note, down, lit: 0 });
+      }
+    }
+
+    this.sparks.clear();
+    for (const [midi, look] of this.lights.looks(now)) {
+      const hand = byHand.get(midi);
+      byHand.delete(midi);
+      // A key goes down and up with the finger that plays it, however long it sounds
+      const travel =
+        (look.glow.byPlayer ? null : this.travelByHand(midi, seconds)) ??
+        Math.max(hand?.down ?? 0, look.travel);
+      const lit = Math.max(hand?.lit ?? 0, look.lit);
+      this.keyboard.set(midi, travel, look.glow, lit, look.flash);
+      this.touched.add(midi);
+      if (this.splash && look.glow.kind === "on")
+        this.sparks.show(midi, look, this.keyboard.group.scale.z);
+    }
+    for (const [midi, { note, down, lit }] of byHand) {
+      this.keyboard.set(midi, down, { color: this.colorOf(midi, note.hand), kind: "on" }, lit);
+      this.touched.add(midi);
+    }
   }
 
   /** The point at height `y` that's drawn at a place on the canvas (pixels) */
@@ -296,7 +369,9 @@ export class Keyboard3DScene {
 
   dispose() {
     this.disposed = true;
+    cancelAnimationFrame(this.nextFrame);
     this.clearNumbers();
+    this.sparks.dispose();
     this.keyboard.dispose();
     this.hands?.left.dispose();
     this.hands?.right.dispose();
@@ -308,6 +383,9 @@ export class Keyboard3DScene {
 
 /** Behind and above the fingertip, over the finger's own knuckle */
 const NUMBER_OFFSET = new Vector3(0, 0.03, -0.018);
+/** Their size (metres), and how small they may get on the screen, up to a key's width */
+const NUMBER_SIZE = 0.0135;
+const NUMBER_PIXELS = 17;
 
 function numberSprite(finger: FingerNumber, color: string): Sprite {
   const canvas = document.createElement("canvas");
@@ -328,7 +406,6 @@ function numberSprite(finger: FingerNumber, color: string): Sprite {
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   const sprite = new Sprite(new SpriteMaterial({ map, depthTest: false, transparent: true }));
-  sprite.scale.setScalar(0.0135);
   sprite.renderOrder = 10;
   return sprite;
 }

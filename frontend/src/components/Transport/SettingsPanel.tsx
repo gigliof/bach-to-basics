@@ -53,7 +53,7 @@ const PITCH_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#",
 
 const NOTE_LABEL_OPTIONS: { value: NoteLabelMode; label: string; title: string }[] = [
   { value: "none", label: "None", title: "No note name labels" },
-  { value: "c_only", label: "C only", title: "Label C notes with octave number (C4, C5…)" },
+  { value: "c_only", label: "C only", title: "Label C notes with octave number (C4, C5)" },
   { value: "white", label: "Natural", title: "Label all natural (white) keys" },
   { value: "black", label: "Sharps", title: "Label all sharp/flat (black) keys" },
   { value: "all", label: "All", title: "Label every key" },
@@ -381,8 +381,10 @@ function RevertFingerEditsButton({ disabled }: { disabled: boolean }) {
         fontSize: 11,
         padding: "3px 9px",
         borderRadius: 5,
-        border: `1px solid ${confirmed ? "rgba(239,68,68,0.55)" : "var(--color-border)"}`,
-        background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
+        border: `1px solid ${confirmed ? "color-mix(in srgb, var(--color-danger) 55%, transparent)" : "var(--color-border)"}`,
+        background: confirmed
+          ? "color-mix(in srgb, var(--color-danger) 8%, transparent)"
+          : "var(--color-surface-2)",
         color: confirmed ? "var(--color-danger-text)" : "var(--color-accent-text)",
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.45 : 1,
@@ -445,11 +447,13 @@ function ConfirmButton({
         padding: "8px 4px",
         borderRadius: 8,
         border: confirmed
-          ? "1px solid rgba(239,68,68,0.55)"
+          ? "1px solid color-mix(in srgb, var(--color-danger) 55%, transparent)"
           : red
-            ? "1px solid rgba(239,68,68,0.35)"
+            ? "1px solid color-mix(in srgb, var(--color-danger) 35%, transparent)"
             : "1px solid var(--color-border)",
-        background: confirmed ? "rgba(239,68,68,0.08)" : "var(--color-surface-2)",
+        background: confirmed
+          ? "color-mix(in srgb, var(--color-danger) 8%, transparent)"
+          : "var(--color-surface-2)",
         color: red ? "var(--color-danger-text)" : "var(--color-text-muted)",
         fontSize: 12,
         fontWeight: 500,
@@ -580,7 +584,7 @@ function BackupRow() {
                 fontWeight: 600,
               }}
             >
-              {busy === "restore" ? "Restoring…" : "Restore"}
+              {busy === "restore" ? "Restoring" : "Restore"}
             </button>
           </div>
         </div>
@@ -594,7 +598,7 @@ function BackupRow() {
             onClick={() => void backUp()}
             style={{ ...neutralButton, cursor: busy ? "wait" : "pointer" }}
           >
-            {busy === "backup" ? "Backing up…" : "Back up"}
+            {busy === "backup" ? "Backing up" : "Back up"}
           </button>
           <button
             type="button"
@@ -681,7 +685,7 @@ function ResetButton() {
           testId="clear-all-data"
           label="Clear all data"
           confirmLabel="Erase everything"
-          busyLabel="Clearing…"
+          busyLabel="Clearing"
           title="Forget everything this app keeps on this device: settings, theme, the last song with its finger edits, best scores and the MIDI device. Then reload."
           onConfirm={() => clearAllData().finally(() => window.location.reload())}
         />
@@ -1194,6 +1198,21 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               />
             </Row>
 
+            <Row
+              label="Splash on the keys"
+              sublabel={
+                settings.showHands || settings.keyboardStyle === "3d"
+                  ? "burst of light when a key is struck"
+                  : "needs the 3D keyboard"
+              }
+              title="Show a burst of light around each key when it's struck, on the 3D keyboard"
+            >
+              <Toggle
+                active={settings.keySplash}
+                onClick={() => updateSettings({ keySplash: !settings.keySplash })}
+              />
+            </Row>
+
             {/* Key color - custom picker with mini piano-key previews */}
             <Row label="Key colour" title="Visual colour of the piano keyboard's white keys">
               <div
@@ -1437,7 +1456,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
             <Row
               label="Colour by pitch"
-              sublabel="each note name its own colour, as in MuseScore"
+              sublabel="each note name its own colour"
               title="Colour every note by its pitch (C red, D orange, E yellow, F lime, G teal, A indigo, B pink). Sheet colours the noteheads; Everywhere also colours the falling notes and the pressed keys, in place of the hand colours."
               stacked
             >
@@ -1478,7 +1497,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
             <Row
               label="Note names"
-              title="Show each note's name on the sheet music noteheads (Sheet and All views). Half and whole notes keep an open ring so rhythm stays readable."
+              title="Show each note's name on the sheet music noteheads (Sheet and Both views). Half and whole notes keep an open ring so rhythm stays readable."
               sublabel="on the noteheads"
               stacked
             >
@@ -1561,7 +1580,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   }}
                 >
                   {isGeneratingFingering
-                    ? "Generating…"
+                    ? "Generating"
                     : doc.fingeringVersion !== "none"
                       ? "Regenerate"
                       : "Generate"}
@@ -1689,17 +1708,17 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   {
                     value: "bloom" as ImpactStyle,
                     label: "Bloom",
-                    title: "Soft expanding ring (default)",
+                    title: "Soft light that opens up and stays while the note sounds (default)",
                   },
                   {
                     value: "side" as ImpactStyle,
                     label: "Side",
-                    title: "Particles burst left & right from note edges at impact",
+                    title: "Specks of light thrown left and right when a note lands",
                   },
                   {
                     value: "trail" as ImpactStyle,
                     label: "Trail",
-                    title: "Sparkles drift off the bar sides as it falls",
+                    title: "Specks of light left behind as a note falls",
                   },
                 ]}
                 value={settings.impactStyle}

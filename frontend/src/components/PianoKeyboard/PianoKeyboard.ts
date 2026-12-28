@@ -29,10 +29,10 @@ const C_BORDER = 0x9a9a90;
 const C_LABEL = 0x6b7280;
 
 // Active state colors (hand-aware)
-const C_PLAYBACK = 0x6366f1;
-const C_INPUT = 0x22c55e;
-const C_LEFT = 0x3b82f6;
-const C_RIGHT = 0xef4444;
+const C_PLAYBACK = 0xb59fe2;
+const C_INPUT = 0x62c48d;
+const C_LEFT = 0xa184da;
+const C_RIGHT = 0x5dbccd;
 
 // ── Gradient factory ──────────────────────────────────────────────────────────
 function lg(stops: Array<[number, number | string]>): PIXI.FillGradient {
@@ -164,6 +164,8 @@ export class PianoKeyboard {
   private dragKeys = new Set<number>();
   private readonly onWindowPointerUp: (e: PointerEvent) => void;
 
+  private destroyed = false;
+
   constructor(_canvas: HTMLCanvasElement, opts: PianoKeyboardOptions) {
     this.opts = opts;
     this.app = new PIXI.Application();
@@ -189,6 +191,7 @@ export class PianoKeyboard {
       autoDensity: true,
       ...(import.meta.env.DEV ? { preserveDrawingBuffer: true } : {}),
     });
+    if (this.destroyed) return this.app.destroy(false, { children: true });
     window.addEventListener("pointerup", this.onWindowPointerUp);
     this.computeLayout();
     this.drawKeys();
@@ -668,6 +671,7 @@ export class PianoKeyboard {
   }
 
   destroy() {
+    this.destroyed = true; // still starting: init() clears up when it's done
     window.removeEventListener("pointerup", this.onWindowPointerUp);
     if (this._initialized) {
       // The keys go first: they still use the gradients

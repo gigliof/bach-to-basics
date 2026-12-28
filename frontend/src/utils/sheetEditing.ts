@@ -22,12 +22,24 @@ export interface SheetBarBox {
   /** alphaTab ticks */
   start: number;
   end: number;
+  /**
+   * When it's played, in alphaTab ticks: more than once with repeat signs, and
+   * later than `start` after one (`start` counts the bars as they're written).
+   * Absent until alphaTab has worked it out.
+   */
+  plays?: { start: number; end: number }[];
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- alphaTab model types */
 /** Every bar of every line of music, from alphaTab's bounds lookup. */
-export function collectBarBoxes(lookup: any): SheetBarBox[] {
+export function collectBarBoxes(lookup: any, tickCache?: any): SheetBarBox[] {
   const bars: SheetBarBox[] = [];
+  const plays = new Map<number, { start: number; end: number }[]>();
+  for (const { masterBar, start, end } of tickCache?.masterBars ?? []) {
+    const list = plays.get(masterBar.index);
+    if (list) list.push({ start, end });
+    else plays.set(masterBar.index, [{ start, end }]);
+  }
   for (const system of lookup?.staffSystems ?? []) {
     for (const mb of system.bars ?? []) {
       const b = mb.lineAlignedBounds ?? mb.realBounds ?? mb.visualBounds;
@@ -35,14 +47,17 @@ export function collectBarBoxes(lookup: any): SheetBarBox[] {
       if (!b || !masterBar) continue;
       const start = Number(masterBar.start ?? 0);
       const length = Number(masterBar.calculateDuration?.(true) ?? 0);
+      const index = Number(mb.index ?? masterBar.index ?? bars.length);
+      const played = plays.get(index);
       bars.push({
-        index: Number(mb.index ?? masterBar.index ?? bars.length),
+        index,
         x: b.x,
         y: b.y,
         w: b.w,
         h: b.h,
         start,
         end: start + Math.max(0, length),
+        ...(played && { plays: played }),
       });
     }
   }
@@ -75,7 +90,19 @@ export function atTickToSeconds(atTick: number, tempoMap: TempoEvent[], ppq: num
   return docTickToSeconds((atTick * ppq) / AT_PPQ, tempoMap, ppq);
 }
 
-/** Loop points covering every bar from `a` to `b` (either order, inclusive). */
+/** Position in alphaTab ticks at a time (at normal speed): the other way round */
+export function secondsToAtTick(seconds: number, tempoMap: TempoEvent[], ppq: number): number {
+  if (!tempoMap.length) return Math.round(seconds * 2 * AT_PPQ);
+  let i = 0;
+  while (tempoMap[i + 1] && docTickToSeconds(tempoMap[i + 1].tick, tempoMap, ppq) <= seconds) i++;
+  const from = i === 0 ? 0 : tempoMap[i].tick;
+  const left = seconds - docTickToSeconds(from, tempoMap, ppq);
+  return Math.round(((from + (left * tempoMap[i].bpm * ppq) / 60) * AT_PPQ) / ppq);
+}
+
+const playsOf = (b: SheetBarBox) => (b.plays?.length ? b.plays : [b]);
+
+/** Loop points covering every bar from `a` to `b` (either order, inclusive), the first time they're played. */
 export function loopForBars(
   a: SheetBarBox,
   b: SheetBarBox,
@@ -84,9 +111,11 @@ export function loopForBars(
 ): { start: number; end: number } {
   const first = a.start <= b.start ? a : b;
   const last = a.start <= b.start ? b : a;
+  const { start } = playsOf(first)[0];
+  const { end } = playsOf(last).find((p) => p.start >= start) ?? last;
   return {
-    start: atTickToSeconds(first.start, tempoMap, ppq),
-    end: atTickToSeconds(last.end, tempoMap, ppq),
+    start: atTickToSeconds(start, tempoMap, ppq),
+    end: atTickToSeconds(end, tempoMap, ppq),
   };
 }
 
@@ -98,11 +127,13 @@ export function barsInLoop(
   ppq: number
 ): SheetBarBox[] {
   const eps = 0.01;
-  return bars.filter((b) => {
-    const s = atTickToSeconds(b.start, tempoMap, ppq);
-    const e = atTickToSeconds(b.end, tempoMap, ppq);
-    return e > s && s >= loop.start - eps && e <= loop.end + eps;
-  });
+  return bars.filter((b) =>
+    playsOf(b).some((p) => {
+      const s = atTickToSeconds(p.start, tempoMap, ppq);
+      const e = atTickToSeconds(p.end, tempoMap, ppq);
+      return e > s && s >= loop.start - eps && e <= loop.end + eps;
+    })
+  );
 }
 
 /** A notehead's note: its pitch, when it starts (alphaTab ticks) and its bar */

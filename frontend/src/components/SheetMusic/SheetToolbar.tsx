@@ -144,8 +144,10 @@ export function ConfirmButton({
         whiteSpace: "nowrap",
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.4 : 1,
-        border: `1px solid ${asking ? "rgba(239,68,68,0.55)" : "var(--color-border)"}`,
-        background: asking ? "rgba(239,68,68,0.08)" : "transparent",
+        border: `1px solid ${asking ? "color-mix(in srgb, var(--color-danger) 55%, transparent)" : "var(--color-border)"}`,
+        background: asking
+          ? "color-mix(in srgb, var(--color-danger) 8%, transparent)"
+          : "transparent",
         color: asking ? "var(--color-danger-text)" : "var(--color-text-muted)",
       }}
     >

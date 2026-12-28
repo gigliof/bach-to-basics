@@ -15,7 +15,6 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       // Silently install updates - new SW takes over on next page open (no popup, no reload prompt).
-      // Matches the consumer-app pattern (Gmail, Spotify Web, etc.).
       registerType: "autoUpdate",
 
       // Off in dev so HMR isn't interfered with by cached responses.
@@ -27,7 +26,7 @@ export default defineConfig({
         short_name: "Bach to Basics",
         description:
           "Browser-based piano practice tool - falling notes, sheet music, MIDI, and practice tools",
-        theme_color: "#9333ea", // matches the purple accent
+        theme_color: "#8360cc", // matches the purple accent
         background_color: "#0a0a0a",
         display: "standalone",
         orientation: "landscape-primary",

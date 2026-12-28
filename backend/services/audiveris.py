@@ -196,7 +196,7 @@ def _audiveris_musicxml(file_bytes: bytes, suffix: str) -> str:
                     ),
                 )
                 if root_file is None:
-                    raise RuntimeError("Audiveris .mxl archive contains no XML entry")
+                    raise RuntimeError(_UNREADABLE)
 
                 # Stream-read with size enforcement (T1-2)
                 with zf.open(root_file) as entry:

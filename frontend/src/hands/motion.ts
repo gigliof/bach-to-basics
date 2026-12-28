@@ -81,6 +81,8 @@ interface Stop {
   leave: number;
   /** Distance to the next one */
   distance: number;
+  /** How much the hand plays along with these notes (0 to 1) */
+  ease: number;
 }
 
 const newStop = (t: number, wrist: Wrist, notes: PlayedNote[], inRun: boolean): Stop => ({
@@ -92,6 +94,8 @@ const newStop = (t: number, wrist: Wrist, notes: PlayedNote[], inRun: boolean): 
   arrive: t,
   leave: Infinity,
   distance: 0,
+  // Not where the thumb passes: there the hand has no room
+  ease: inRun ? 0 : 1,
 });
 
 /** Where along a white key each finger lands: the thumb and little finger nearer the edge */
@@ -238,6 +242,51 @@ function holding(hand: Hand, wrist: Wrist, notes: PlayedNote[]): Wrist {
   };
   descend(w, cost, 40, 0.05);
   return w;
+}
+
+/** Up and down again as `u` goes from 0 to 1 */
+const bump = (u: number) => Math.sin(Math.PI * clamp(u, 0, 1));
+
+/** How long the hand goes on turning after a note (seconds) */
+const SETTLE = 0.75;
+
+/**
+ * The hand plays along with its fingers: it rises a little before each note,
+ * goes into the key with it and leans to the finger that plays. Added to `w`.
+ */
+function gesture(w: Wrist, stops: Stop[], t: number, s: number) {
+  let push = 0;
+  let rise = 0;
+  let lean = 0;
+  for (let i = after(stops, t - SETTLE); i < stops.length && stops[i].t < t + 0.26; i++) {
+    const { t: at, notes, ease } = stops[i];
+    if (!notes.length || !ease) continue;
+    const d = t - at;
+    push = Math.max(push, ease * (d < 0 ? smooth((d + 0.09) / 0.09) : 1 - smooth(d / 0.32)));
+    rise = Math.max(rise, ease * bump((d + 0.26) / 0.24));
+    const side = notes.reduce((sum, n) => sum + n.finger - 3, 0) / notes.length;
+    lean += ((ease * side * s) / 2) * (d < 0 ? smooth((d + 0.2) / 0.2) : 1 - smooth(d / SETTLE));
+  }
+  rise *= 1 - push;
+  lean = clamp(lean, -1, 1);
+  w.y += 0.005 * rise - 0.003 * push;
+  w.z -= 0.003 * push;
+  w.pitch += 0.05 * rise;
+  w.x += 0.003 * lean;
+  w.yaw -= 0.1 * lean;
+  w.roll -= 0.07 * lean;
+}
+
+/** The first stop later than `t` */
+function after(stops: Stop[], t: number): number {
+  let lo = 0;
+  let hi = stops.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (stops[mid].t > t) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
 }
 
 /** How far down a note's key is at `t` (0 to 1) */
@@ -464,8 +513,8 @@ export function planMotion(
     a.near = a.distance < (a.inRun ? 0.1 : NEAR);
     // A long leap sets off sooner, so it doesn't look rushed
     const travel = a.near
-      ? Math.min(gap * 0.52, 0.22 + a.distance * 0.8)
-      : Math.min(gap * 0.74, 0.24 + a.distance * 1.1);
+      ? Math.min(gap * 0.8, 0.34 + a.distance * 1.2)
+      : Math.min(gap * 0.85, 0.34 + a.distance * 1.3);
     b.arrive = b.t - (a.near ? -0.05 : Math.min(0.04, gap * 0.1));
     // ... but only once the keys here are really down
     a.leave = Math.max(
@@ -557,12 +606,40 @@ export function planMotion(
       }
     });
   }
-  const wristAt = (t: number): Wrist => {
+  const pathAt = (t: number): Wrist => {
     const x = clamp((t - t0) / dt, 0, count - 1.001);
     const k = Math.floor(x);
     const at = (j: number) => path[j][k] + (path[j][k + 1] - path[j][k]) * (x - k);
     return { x: at(0), z: at(1), y: at(2), yaw: at(3), roll: at(4), pitch: at(5) };
   };
+  const wristAt = (t: number): Wrist => {
+    const w = pathAt(t);
+    gesture(w, stops, t, s);
+    return w;
+  };
+  // Less of a gesture where it would take a finger off its key
+  for (let round = 0; round < 4; round++) {
+    let fine = true;
+    stops.forEach((stop, i) => {
+      for (const n of stop.notes) {
+        const at = n.target.clone().setY(n.target.y - PRESS);
+        const miss = (w: Wrist) => hand.miss(wristMatrix(w).invert(), n.finger, at);
+        for (let t = n.down + 0.01; t < Math.min(n.up, n.down + 0.8); t += 0.04) {
+          const missed = miss(wristAt(t));
+          if (missed < 0.001 || missed < miss(pathAt(t)) + 0.0003) continue;
+          fine = false;
+          for (
+            let j = Math.min(i, after(stops, t - SETTLE));
+            j < stops.length && stops[j].t < t + 0.26;
+            j++
+          )
+            stops[j].ease = round < 2 ? stops[j].ease / 2 : 0;
+          break;
+        }
+      }
+    });
+    if (fine) break;
+  }
 
   // ── The fingers ───────────────────────────────────────────────────────────
   const all = stops.flatMap((stop) => stop.notes);
@@ -575,7 +652,13 @@ export function planMotion(
     const at = perFinger((f) => landing(five[f - 1], f, false));
     const aims = FINGERS.map((f) => ({ finger: f, at: at[f], weight: 1 }));
     const inverse = wristMatrix(placeWrist(hand, aims, keyX(64)).wrist).invert();
-    return perFinger((f) => at[f].setY(PAD + 0.012).applyMatrix4(inverse));
+    return perFinger((f) => {
+      // The long fingers stretched out, apart and off the keys
+      const tip = at[f].setY(PAD + (f === 1 ? 0.012 : 0.02));
+      if (f !== 1) tip.z -= 0.022;
+      tip.x += (f - 3) * s * 0.0045;
+      return tip.applyMatrix4(inverse);
+    });
   })();
 
   const fingerAt = (f: FingerNumber, t: number, root: Matrix4) => {
@@ -590,14 +673,16 @@ export function planMotion(
       if (own[mid].down - t > 0.5) hi = mid;
       else lo = mid + 1;
     }
-    const now: { n: PlayedNote; down: number }[] = [];
+    const now: { n: PlayedNote; down: number; before: number }[] = [];
     for (let i = lo - 1; i >= 0 && t - own[i].down < longest[f] + 0.4; i--)
-      if (t - own[i].up <= 0.4) now.push({ n: own[i], down: keyTravel(own[i], t) });
+      if (t - own[i].up <= 0.4)
+        now.push({ n: own[i], down: keyTravel(own[i], t), before: own[i - 1]?.up ?? -9 });
     const press = Math.max(0, ...now.map((o) => o.down));
     let sum = 0;
     let lift = 0;
+    let raise = 0;
     const tip = new Vector3();
-    for (const { n, down } of now) {
+    for (const { n, down, before } of now) {
       const passing = n.pass !== undefined && t < n.down + 0.06;
       const coming = passing
         ? smooth((t - n.pass!) / (n.down - 0.04 - n.pass!))
@@ -609,6 +694,10 @@ export function planMotion(
       const ready = wanted * within * (1 - (press - down));
       // A finger that passes over the thumb clears it
       if (passing && f !== 1) lift = 0.014 * Math.sin(Math.PI * coming);
+      // It lifts before it strikes, if there's time, and again when it lets go
+      const ahead = bump((t - n.down + 0.3) / 0.27) ** 2 * smooth((n.down - before) / 0.35);
+      const letGo = bump((t - n.up) / 0.28) ** 2 * 0.55;
+      raise = Math.max(raise, Math.max(ahead, letGo) * (1 - press));
       const pull = Math.max(ready, down);
       sum += pull;
       tip.x += n.target.x * pull;
@@ -616,7 +705,9 @@ export function planMotion(
       tip.z += n.target.z * pull;
     }
     tip.multiplyScalar(1 / Math.max(1, sum)).addScaledVector(free, 1 - Math.min(1, sum));
-    tip.y += lift;
+    // (seen from above, a raised finger is one drawn back)
+    tip.y += lift + (f === 1 ? 0.009 : 0.018) * raise;
+    tip.z += (f === 1 ? 0.003 : 0.009) * raise;
     return { tip, press };
   };
 

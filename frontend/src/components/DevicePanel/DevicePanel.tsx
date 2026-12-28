@@ -234,7 +234,7 @@ export function DevicePanel() {
                   opacity: retrying ? 0.6 : 1,
                 }}
               >
-                {retrying ? "Trying…" : "Try again"}
+                {retrying ? "Trying" : "Try again"}
               </button>
             )}
           </div>

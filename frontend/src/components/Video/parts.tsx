@@ -1,11 +1,41 @@
 /** What the steps of the video panel are made of */
 import { column } from "./shared";
 
+/** Something else to do, quieter than the step's button */
+export function QuietLink({
+  label,
+  on,
+  disabled,
+  onClick,
+  children,
+}: {
+  /** Spoken instead of its text, where that alone isn't clear */
+  label?: string;
+  /** For one that shows and hides something */
+  on?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-expanded={on}
+      className="quiet-link touch-hit hit-link"
+    >
+      {children}
+    </button>
+  );
+}
+
 export function Heading({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>{title}</h2>
-      <p style={{ fontSize: 11, lineHeight: 1.5, color: "var(--color-text-muted)" }}>{children}</p>
+      <h2 style={{ fontSize: 14, fontWeight: 600, color: "var(--color-text)" }}>{title}</h2>
+      <p style={{ fontSize: 12, lineHeight: 1.5, color: "var(--color-text-muted)" }}>{children}</p>
     </div>
   );
 }

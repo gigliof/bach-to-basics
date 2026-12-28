@@ -144,7 +144,7 @@ export function EasierDialog({ songId, onClose }: { songId: string; onClose: () 
         }}
       >
         {!doc ? (
-          "Reading the song…"
+          "Reading the song"
         ) : !result?.notes.length ? (
           "Nothing would be left to play: choose a hand to keep."
         ) : (
@@ -166,7 +166,7 @@ export function EasierDialog({ songId, onClose }: { songId: string; onClose: () 
           disabled={busy || !result?.notes.length}
           onClick={() => void make()}
         >
-          {busy ? "Making…" : "Make easier version"}
+          {busy ? "Making" : "Make easier version"}
         </DialogButton>
       </Buttons>
     </Dialog>

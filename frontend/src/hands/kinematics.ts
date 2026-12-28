@@ -151,17 +151,25 @@ export function createHand(side: Side): Hand {
     return result!;
   }
 
+  const bentThumb = (a: number) => {
+    const q = joints[1];
+    const first = about(q[1], flex(thumbAxes[0], a * 0.45));
+    const second = first.clone().multiply(about(q[2], flex(thumbAxes[1], a)));
+    return { first, second, tip: q[3].clone().applyMatrix4(second) };
+  };
+  const thumbLength = (a: number) => bentThumb(a).tip.distanceTo(joints[1][0]);
+  /**
+   * The bend at which the thumb is longest. Bent further back it gets shorter
+   * again: starting from there, it would jump from one bend to the other.
+   */
+  const longest = Array.from({ length: 156 }, (_, i) => i / 100 - 0.25).reduce((a, b) =>
+    thumbLength(b) > thumbLength(a) ? b : a
+  );
+
   function solveThumb(goal: Vector3): FingerPose {
     const q = joints[1];
-    const bent = (a: number) => {
-      const first = about(q[1], flex(thumbAxes[0], a * 0.45));
-      const second = first.clone().multiply(about(q[2], flex(thumbAxes[1], a)));
-      return { first, second, tip: q[3].clone().applyMatrix4(second) };
-    };
     const toGoal = goal.clone().sub(q[0]);
-    const { first, second, tip } = bent(
-      bisect((x) => bent(x).tip.distanceTo(q[0]), -0.25, 1.3, toGoal.length())
-    );
+    const { first, second, tip } = bentThumb(bisect(thumbLength, longest, 1.3, toGoal.length()));
     const base = about(
       q[0],
       new Quaternion().setFromUnitVectors(tip.sub(q[0]).normalize(), toGoal.normalize())

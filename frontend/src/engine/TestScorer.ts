@@ -20,6 +20,7 @@ export const TEST_WINDOW_MS = 300;
 export type TestHand = "left" | "right";
 
 interface Expected {
+  id: string;
   midi: number;
   hand: TestHand | "unknown";
   at: number;
@@ -41,7 +42,16 @@ export interface TestTotals {
   score: number;
 }
 
+/** A right key this far from its note is shown as early or late (it still counts) */
+export const OFF_TIME_MS = 100;
+
 export interface TestResult extends TestTotals {
+  /** What to show on the sheet: ids of the missed notes */
+  missedNotes: string[];
+  /** Keys that matched nothing, and when (seconds in the piece) */
+  wrongKeys: { midi: number; seconds: number }[];
+  /** Right keys that came early (negative) or late */
+  offTime: { id: string; ms: number }[];
   /** Scored notes per hand (notes with no hand assigned only count in the totals) */
   byHand: Record<TestHand, { correct: number; total: number }>;
 }
@@ -49,7 +59,10 @@ export interface TestResult extends TestTotals {
 export class TestScorer {
   private expected: Expected[] = [];
   private ornaments: TestOrnament[] = [];
-  private unmatched: { midi: number; at: number }[] = [];
+  private unmatched: { midi: number; at: number; seconds: number }[] = [];
+  private missedNotes: string[] = [];
+  private wrongKeys: TestResult["wrongKeys"] = [];
+  private offTime: TestResult["offTime"] = [];
   private correct = 0;
   private missed = 0;
   private wrong = 0;
@@ -62,20 +75,21 @@ export class TestScorer {
 
   /** A note of the piece starts sounding (or would, for the player's own notes). */
   noteStarted(
-    note: { midi: number; hand: TestHand | "unknown" },
+    note: { midi: number; hand: TestHand | "unknown"; id?: string },
     at: number,
     scored: boolean,
     ornament?: TestOrnament
   ) {
     this.advance(at);
-    const e: Expected = { midi: note.midi, hand: note.hand, at, hit: false, scored };
+    const { midi, hand, id = "" } = note;
+    const e: Expected = { id, midi, hand, at, hit: false, scored };
     // Claim a key pressed just before this note arrived
     const early = this.unmatched.findIndex(
       (u) => u.midi === note.midi && at - u.at <= this.windowMs
     );
     if (early !== -1) {
-      this.unmatched.splice(early, 1);
-      this.markHit(e);
+      const [key] = this.unmatched.splice(early, 1);
+      this.markHit(e, key.at);
     }
     this.expected.push(e);
     if (!ornament) return;
@@ -83,8 +97,8 @@ export class TestScorer {
     this.unmatched = this.unmatched.filter((u) => !ornament.midis.has(u.midi));
   }
 
-  /** The player pressed a key. */
-  input(midi: number, at: number) {
+  /** The player pressed a key, `seconds` into the piece. */
+  input(midi: number, at: number, seconds = 0) {
     this.advance(at);
     let best: Expected | null = null;
     for (const e of this.expected) {
@@ -92,9 +106,9 @@ export class TestScorer {
       if (Math.abs(at - e.at) > this.windowMs) continue;
       if (!best || Math.abs(at - e.at) < Math.abs(at - best.at)) best = e;
     }
-    if (best) this.markHit(best);
+    if (best) this.markHit(best, at);
     else if (this.ornaments.some((o) => o.midis.has(midi))) return;
-    else this.unmatched.push({ midi, at });
+    else this.unmatched.push({ midi, at, seconds });
   }
 
   /** Settle everything whose window has closed by `now`. */
@@ -103,12 +117,14 @@ export class TestScorer {
     this.unmatched = this.unmatched.filter((u) => {
       if (now - u.at <= this.windowMs) return true;
       this.wrong++;
+      this.wrongKeys.push({ midi: u.midi, seconds: u.seconds });
       return false;
     });
     this.expected = this.expected.filter((e) => {
       if (now - e.at <= this.windowMs) return true;
       if (!e.hit && e.scored) {
         this.missed++;
+        this.missedNotes.push(e.id);
         this.countHand(e, false);
       }
       return false;
@@ -118,7 +134,14 @@ export class TestScorer {
   /** End of the run: settle everything still open. */
   finish(): TestResult {
     this.advance(Infinity);
-    return { ...this.totals, byHand: structuredClone(this.byHand) };
+    const { missedNotes, wrongKeys, offTime } = this;
+    return {
+      ...this.totals,
+      byHand: structuredClone(this.byHand),
+      missedNotes,
+      wrongKeys,
+      offTime,
+    };
   }
 
   get totals(): TestTotals {
@@ -131,10 +154,11 @@ export class TestScorer {
     };
   }
 
-  private markHit(e: Expected) {
+  private markHit(e: Expected, at: number) {
     e.hit = true;
     if (!e.scored) return;
     this.correct++;
+    if (Math.abs(at - e.at) > OFF_TIME_MS) this.offTime.push({ id: e.id, ms: at - e.at });
     this.countHand(e, true);
   }
 

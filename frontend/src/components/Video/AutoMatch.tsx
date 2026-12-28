@@ -13,8 +13,8 @@ import type { BarMatch } from "../../utils/audioMatch";
 import type { PlayedBar, SongVideo } from "../../utils/videoSync";
 import type { MatchRequest } from "../../workers/audioMatch.worker";
 import { DialogButton } from "../Dialog/Dialog";
-import { Heading, Problem, Row, TapButton } from "./parts";
-import { buttons, useSpaceToTap } from "./shared";
+import { Heading, Problem, QuietLink, Row, TapButton } from "./parts";
+import { actions, useSpaceToTap } from "./shared";
 
 /** Less than this is no piece */
 const MIN_HEARD_SECONDS = 5;
@@ -55,15 +55,14 @@ const clock = (seconds: number) =>
 const WORDS = {
   tab: {
     choose:
-      "The app plays the video once, listens to it and finds each bar. Your browser asks to share this tab first: that's how the app hears it. Or tap the bars yourself.",
+      "The app listens to the video once. Your browser asks to share this tab: that's how the app hears it.",
     listen: "Let it play to the end, or finish when the piece is over.",
     stopped: "The tab isn't shared any more, so the app can't hear the video.",
     silent: "The video made no sound. Check that it isn't muted.",
     other: "The video doesn't sound like this sheet. Use another one, or tap the bars yourself.",
   },
   microphone: {
-    choose:
-      "The app plays the video once, listens to it through the microphone and finds each bar. Turn the speakers up, without headphones, and keep the room quiet. Or tap the bars yourself.",
+    choose: "The app listens to the video once. Speakers on, no headphones.",
     listen: "Keep the room quiet until the end, or finish when the piece is over.",
     stopped: "The microphone was turned off, so the app can't hear the video.",
     silent: "The microphone heard nothing. Check that it's on and that the video isn't muted.",
@@ -85,7 +84,6 @@ export function AutoMatch({
   onFinding,
   onTap,
   onDone,
-  onChange,
 }: {
   source: Source;
   doc: MusicDocument;
@@ -98,7 +96,6 @@ export function AutoMatch({
   onFinding: (on: boolean) => void;
   onTap: () => void;
   onDone: () => void;
-  onChange: () => void;
 }) {
   const words = WORDS[source];
   const setVideo = useAppStore((s) => s.setVideo);
@@ -199,16 +196,12 @@ export function AutoMatch({
       <>
         <Problem>{problem}</Problem>
         <Heading title="Match it to the sheet">{words.choose}</Heading>
-        <div style={buttons}>
-          {video.taps.length ? (
-            <DialogButton onClick={onDone}>Cancel</DialogButton>
-          ) : (
-            <DialogButton onClick={onChange}>Change video</DialogButton>
-          )}
-          <DialogButton onClick={onTap}>Tap the bars</DialogButton>
+        <div style={actions}>
           <DialogButton primary onClick={() => void listen()}>
             Match automatically
           </DialogButton>
+          <QuietLink onClick={onTap}>or tap the bars yourself</QuietLink>
+          {video.taps.length > 0 && <QuietLink onClick={onDone}>Cancel</QuietLink>}
         </div>
       </>
     );
@@ -229,8 +222,8 @@ export function AutoMatch({
         <Heading title="Comparing it with the sheet">
           This takes a few seconds, or longer for a long video.
         </Heading>
-        <div style={buttons}>
-          <DialogButton onClick={() => giveUp(null)}>Cancel</DialogButton>
+        <div style={actions}>
+          <QuietLink onClick={() => giveUp(null)}>Cancel</QuietLink>
         </div>
       </>
     );
@@ -286,21 +279,29 @@ export function AutoMatch({
           ))}
         </div>
       )}
-      <div style={buttons}>
-        <DialogButton onClick={onTap}>Tap the bars</DialogButton>
-        {!match.fits && (
-          <DialogButton
-            onClick={() => {
-              keep(match);
-              onDone();
-            }}
-          >
-            Use it anyway
-          </DialogButton>
+      <div style={actions}>
+        {match.fits ? (
+          <>
+            <DialogButton primary onClick={onDone}>
+              Done
+            </DialogButton>
+            <QuietLink onClick={onTap}>or tap the bars yourself</QuietLink>
+          </>
+        ) : (
+          <>
+            <DialogButton primary onClick={onTap}>
+              Tap the bars
+            </DialogButton>
+            <QuietLink
+              onClick={() => {
+                keep(match);
+                onDone();
+              }}
+            >
+              Use it anyway
+            </QuietLink>
+          </>
         )}
-        <DialogButton primary onClick={match.fits ? onDone : onChange}>
-          {match.fits ? "Done" : "Change video"}
-        </DialogButton>
       </div>
     </>
   );
@@ -375,10 +376,12 @@ function Listen({
           style={{ width: `${part * 100}%`, height: "100%", background: "var(--color-accent)" }}
         />
       </div>
-      <div style={{ ...buttons, alignItems: "center" }}>
+      <div style={actions}>
+        <DialogButton onClick={onFinish}>Finish now</DialogButton>
+        <QuietLink onClick={onCancel}>Cancel</QuietLink>
         <span
           style={{
-            marginRight: "auto",
+            marginLeft: "auto",
             fontSize: 12,
             color: "var(--color-text-muted)",
             fontVariantNumeric: "tabular-nums",
@@ -386,8 +389,6 @@ function Listen({
         >
           {clock(time)} / {clock(duration)}
         </span>
-        <DialogButton onClick={onCancel}>Cancel</DialogButton>
-        <DialogButton onClick={onFinish}>Finish now</DialogButton>
       </div>
     </>
   );
@@ -416,7 +417,7 @@ function CheckBar({
         or press Space.
       </Heading>
       <TapButton label={bar.label} disabled={!playing} dim={!playing} onTap={onTap} />
-      <div style={buttons}>
+      <div style={actions}>
         <DialogButton onClick={onRight}>It's right</DialogButton>
       </div>
     </>

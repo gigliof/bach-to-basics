@@ -33,11 +33,11 @@ export const PEN_COLORS: InkColor[] = ["ink", "red", "blue", "green"];
 export const HIGHLIGHTER_COLORS: InkColor[] = ["yellow", "green", "pink", "blue"];
 
 const COLOR_HEX: Record<Exclude<InkColor, "ink">, { pen: string; highlighter: string }> = {
-  red: { pen: "#dc2626", highlighter: "#f87171" },
-  blue: { pen: "#2563eb", highlighter: "#60a5fa" },
-  green: { pen: "#16a34a", highlighter: "#4ade80" },
-  yellow: { pen: "#ca8a04", highlighter: "#facc15" },
-  pink: { pen: "#db2777", highlighter: "#f472b6" },
+  red: { pen: "#cf5555", highlighter: "#f0a0a0" },
+  blue: { pen: "#4f7fd0", highlighter: "#98bdee" },
+  green: { pen: "#3f9a63", highlighter: "#98dbb0" },
+  yellow: { pen: "#b5852a", highlighter: "#f3d973" },
+  pink: { pen: "#c9588f", highlighter: "#eda6c9" },
 };
 
 /** CSS colour of a stroke. "ink" is the score's own notation colour. */

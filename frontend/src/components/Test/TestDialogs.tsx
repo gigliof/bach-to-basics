@@ -6,6 +6,7 @@ import { useRoutine } from "../../store/routine";
 import { sightFromId } from "../../utils/sightReading";
 import type { TestHand } from "../../engine/TestScorer";
 import type { BestScore } from "../../utils/bestScores";
+import { hasMistakes } from "../../utils/testReview";
 
 type HandChoice = "left" | "both" | "right";
 const handsFor = (c: HandChoice): TestHand[] => (c === "both" ? ["left", "right"] : [c]);
@@ -20,6 +21,22 @@ export function TestDialogs() {
   if (testState?.phase === "setup") return <TestSetup />;
   if (testState?.phase === "results") return <TestResults />;
   return null;
+}
+
+/** Opens the sheet with the last Test's mistakes marked on it */
+function MistakesButton({ children }: { children: string }) {
+  const review = useAppStore((s) => s.testReview);
+  const doc = useAppStore((s) => s.document);
+  const setReviewOpen = useAppStore((s) => s.setReviewOpen);
+  const onSheet = !!doc && review?.docId === doc.id && !!(doc.musicXml || doc.mxlBuffer);
+  return (
+    <DialogButton
+      disabled={!onSheet || !hasMistakes(review.result)}
+      onClick={() => setReviewOpen(true)}
+    >
+      {children}
+    </DialogButton>
+  );
 }
 
 // ── Setup ─────────────────────────────────────────────────────────────────────
@@ -46,7 +63,7 @@ function TestSetup() {
   return (
     <Dialog title="Test" onClose={closeTest}>
       <p style={{ margin: 0, color: "var(--color-text-muted)" }}>
-        Play {isLoop ? "the A–B section" : "the piece"} once from the start, without pauses. You get
+        Play {isLoop ? "the A-B section" : "the piece"} once from the start, without pauses. You get
         a score at the end.
       </p>
 
@@ -88,6 +105,7 @@ function TestSetup() {
       )}
 
       <Buttons>
+        <MistakesButton>Last mistakes</MistakesButton>
         <DialogButton onClick={closeTest}>Cancel</DialogButton>
         <DialogButton primary onClick={start} autoFocus>
           Start test
@@ -171,11 +189,12 @@ function TestResults() {
       )}
 
       <div style={{ fontSize: 12, color: "var(--color-text-muted)", textAlign: "center" }}>
-        {handLabel} · {section === "loop" ? "A–B section" : "Whole piece"} · {tempoPct}% tempo
+        {handLabel} · {section === "loop" ? "A-B section" : "Whole piece"} · {tempoPct}% tempo
       </div>
 
       <Buttons>
         <DialogButton onClick={closeTest}>Close</DialogButton>
+        <MistakesButton>Show mistakes</MistakesButton>
         <DialogButton primary={!sight} onClick={again} autoFocus={!sight}>
           Try again
         </DialogButton>

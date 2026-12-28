@@ -9,10 +9,13 @@ import type {
   NoteLabelMode,
   ImpactStyle,
 } from "../../store/useAppStore";
+import { COLOR_PRESET_VALUES } from "../../store/useAppStore";
 import type { SustainRange } from "@bach-to-basics/shared";
-import { lighten, hexToNum } from "../../utils/colorUtils";
+import { hexToNum, mixColor } from "../../utils/colorUtils";
+import { textColorOn } from "../../utils/sheetNoteLabels";
 import { isFlat } from "../../utils/noteSpelling";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
+import { ImpactEffects } from "./impactEffects";
 import { ALL_KEYS, keyWindowAt, type KeyWindow } from "../../utils/keyWindow";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
@@ -32,7 +35,7 @@ for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
 }
 
 // ── Theme palette ─────────────────────────────────────────────────────────────
-// Each theme has: left hand, right hand, unknown, and black-key variant (slightly lighter)
+// Each theme has: left hand, right hand, unknown, and black-key variant (slightly deeper)
 interface ThemePalette {
   left: number;
   right: number;
@@ -42,61 +45,19 @@ interface ThemePalette {
   unknownBlack: number;
 }
 
-const THEMES: Record<Exclude<ColorTheme, "custom">, ThemePalette> = {
-  violet: {
-    left: 0x7c3aed,
-    right: 0x8b5cf6,
-    unknown: 0x8b5cf6,
-    leftBlack: 0xa78bfa,
-    rightBlack: 0xc4b5fd,
-    unknownBlack: 0xc4b5fd,
-  },
-  classic: {
-    left: 0x2563eb,
-    right: 0xdc2626,
-    unknown: 0x7c3aed,
-    leftBlack: 0x60a5fa,
-    rightBlack: 0xf87171,
-    unknownBlack: 0xa78bfa,
-  },
-  ocean: {
-    left: 0x0284c7,
-    right: 0x06b6d4,
-    unknown: 0x0ea5e9,
-    leftBlack: 0x38bdf8,
-    rightBlack: 0x67e8f9,
-    unknownBlack: 0x7dd3fc,
-  },
-  forest: {
-    left: 0x15803d,
-    right: 0x16a34a,
-    unknown: 0x22c55e,
-    leftBlack: 0x4ade80,
-    rightBlack: 0x86efac,
-    unknownBlack: 0xbbf7d0,
-  },
-  cascade: {
-    left: 0x9333ea,
-    right: 0x22d3ee,
-    unknown: 0xa855f7,
-    leftBlack: 0xb06af5,
-    rightBlack: 0x4dd5ec,
-    unknownBlack: 0xb87af8,
-  },
-};
-
-/** Build a ThemePalette from three base hex colors (black-key variants auto-lightened). */
-function paletteFromCustom(c: CustomColors): ThemePalette {
-  const l = hexToNum(c.leftHand);
-  const r = hexToNum(c.rightHand);
-  const u = hexToNum(c.unknown);
+/** The same colours as the keys; a black key's notes are a shade deeper */
+function paletteFrom(c: CustomColors): ThemePalette {
+  const deeper = (color: number) => mixColor(color, 0x000000, 0.14);
+  const left = hexToNum(c.leftHand);
+  const right = hexToNum(c.rightHand);
+  const unknown = hexToNum(c.unknown);
   return {
-    left: l,
-    right: r,
-    unknown: u,
-    leftBlack: lighten(l, 1.55),
-    rightBlack: lighten(r, 1.55),
-    unknownBlack: lighten(u, 1.55),
+    left,
+    right,
+    unknown,
+    leftBlack: deeper(left),
+    rightBlack: deeper(right),
+    unknownBlack: deeper(unknown),
   };
 }
 
@@ -106,10 +67,9 @@ function noteColor(
   theme: ColorTheme,
   customColors?: CustomColors
 ): number {
-  const pal =
-    theme === "custom" && customColors
-      ? paletteFromCustom(customColors)
-      : THEMES[theme as Exclude<ColorTheme, "custom">];
+  const pal = paletteFrom(
+    theme === "custom" ? (customColors ?? COLOR_PRESET_VALUES.cascade) : COLOR_PRESET_VALUES[theme]
+  );
   const black = isBlackKey(note.midi);
   if (!showHandColors || note.hand === "unknown") {
     return black ? pal.unknownBlack : pal.unknown;
@@ -120,24 +80,6 @@ function noteColor(
 }
 
 // ── Gradient helpers ──────────────────────────────────────────────────────────
-/**
- * Linear-interpolate each RGB channel from c1 toward c2 by factor t (0=c1, 1=c2).
- * Unlike multiplicative lighten(), this NEVER blows light colours to pure white.
- */
-function mixColor(c1: number, c2: number, t: number): number {
-  const r1 = (c1 >> 16) & 0xff,
-    r2 = (c2 >> 16) & 0xff;
-  const g1 = (c1 >> 8) & 0xff,
-    g2 = (c2 >> 8) & 0xff;
-  const b1 = c1 & 0xff,
-    b2 = c2 & 0xff;
-  return (
-    (Math.round(r1 + (r2 - r1) * t) << 16) |
-    (Math.round(g1 + (g2 - g1) * t) << 8) |
-    Math.round(b1 + (b2 - b1) * t)
-  );
-}
-
 function makeGradient(base: number): PIXI.FillGradient {
   return new PIXI.FillGradient({
     type: "linear",
@@ -145,99 +87,12 @@ function makeGradient(base: number): PIXI.FillGradient {
     end: { x: 0, y: 1 },
     textureSpace: "local",
     colorStops: [
-      { offset: 0, color: mixColor(base, 0xffffff, 0.55) }, // bright top - always colored, never pure white
-      { offset: 0.22, color: mixColor(base, 0xffffff, 0.22) }, // slightly bright
+      { offset: 0, color: mixColor(base, 0xffffff, 0.4) }, // light top - always colored, never pure white
+      { offset: 0.22, color: mixColor(base, 0xffffff, 0.16) }, // slightly light
       { offset: 0.62, color: base }, // solid base
-      { offset: 1, color: mixColor(base, 0x000000, 0.3) }, // deeper bottom
+      { offset: 1, color: mixColor(base, 0x000000, 0.14) }, // deeper bottom
     ],
   });
-}
-
-// ── ImpactFlash ───────────────────────────────────────────────────────────────
-// Soft bloom effect: two expanding filled halos + a brief central sparkle.
-// No hard strokes, no particles - purely diffuse light that dissolves gently.
-class ImpactFlash {
-  container: PIXI.Container;
-  private outerBloom: PIXI.Graphics; // large, very soft, low-opacity halo
-  private innerBloom: PIXI.Graphics; // smaller, slightly more visible glow
-  private sparkle: PIXI.Graphics; // tiny bright flash at moment of contact
-  active = false;
-  private t = 0;
-  private noteW = 0;
-  private baseColor = 0xffffff;
-
-  constructor() {
-    this.container = new PIXI.Container();
-    this.outerBloom = new PIXI.Graphics();
-    this.innerBloom = new PIXI.Graphics();
-    this.sparkle = new PIXI.Graphics();
-    // Render back-to-front: outer halo, inner glow, sparkle on top
-    this.container.addChild(this.outerBloom, this.innerBloom, this.sparkle);
-    this.container.visible = false;
-  }
-
-  trigger(cx: number, cy: number, w: number, color: number) {
-    this.noteW = w;
-    this.baseColor = color;
-    this.t = 0;
-    this.active = true;
-    this.container.visible = true;
-    this.container.x = cx;
-    this.container.y = cy;
-    this._draw();
-  }
-
-  /** dtFrames: PIXI ticker.deltaTime (1.0 = one 60fps frame). Frame-rate independent. */
-  advance(dtFrames: number): boolean {
-    this.t += dtFrames * 0.033; // ~500ms total at 60fps
-    if (this.t >= 1) {
-      this.reset();
-      return true;
-    }
-    this._draw();
-    return false;
-  }
-
-  private _draw() {
-    const { t, noteW, baseColor } = this;
-    // Cubic ease-out: rapid initial expansion that smoothly decelerates
-    const et = 1 - (1 - t) * (1 - t) * (1 - t);
-
-    // ── Inner bloom - note-colored soft glow ─────────────────────────────────
-    const r1 = noteW * 0.4 + et * noteW * 1.5;
-    this.innerBloom.clear();
-    this.innerBloom.circle(0, 0, r1);
-    this.innerBloom.fill({ color: baseColor, alpha: (1 - t) * 0.28 });
-
-    // ── Outer bloom - large diffuse halo, 80ms delayed start ─────────────────
-    const t2 = Math.max(0, t - 0.1);
-    const et2 = 1 - (1 - t2) * (1 - t2) * (1 - t2);
-    const r2 = noteW * 0.4 + et2 * noteW * 3.0;
-    this.outerBloom.clear();
-    this.outerBloom.circle(0, 0, r2);
-    this.outerBloom.fill({ color: baseColor, alpha: (1 - t2) * 0.1 });
-
-    // ── Sparkle - bright note-colored flash that exists only for the first ~100ms ──
-    // Using baseColor (the note's own color) instead of white so it's visible in
-    // both dark and light mode (white would be invisible on the light #EEF1FA bg).
-    const sa = Math.max(0, 1 - t * 5.0);
-    this.sparkle.clear();
-    if (sa > 0) {
-      const sr = noteW * 0.35 * (1 - et);
-      if (sr > 0.5) {
-        this.sparkle.circle(0, 0, sr);
-        this.sparkle.fill({ color: baseColor, alpha: sa * 0.8 });
-      }
-    }
-  }
-
-  reset() {
-    this.active = false;
-    this.container.visible = false;
-    this.outerBloom.clear();
-    this.innerBloom.clear();
-    this.sparkle.clear();
-  }
 }
 
 // ── NoteBar ───────────────────────────────────────────────────────────────────
@@ -265,7 +120,6 @@ class NoteBar {
         fill: 0xffffff,
         fontFamily: "Space Grotesk, system-ui, sans-serif",
         fontWeight: "700",
-        dropShadow: { color: 0x000000, blur: 4, distance: 0, alpha: 0.85 },
       },
     });
     this.label.anchor.set(0.5, 0.5);
@@ -311,19 +165,21 @@ class NoteBar {
       this.bg.fill({ color: 0xffffff, alpha: 0.2 });
     }
 
-    // Border - subtle white tint by default; colored outline when enabled
+    // Border - a deeper shade by default; colored outline when enabled
     this.bg.roundRect(0, 0, barWidth, barHeight, r);
     if (showOutline) {
       this.bg.stroke({ width: 1.5, color: baseColor, alpha: 0.55 });
     } else {
-      this.bg.stroke({ width: 1, color: 0xffffff, alpha: 0.15 });
+      this.bg.stroke({ width: 1, color: mixColor(baseColor, 0x000000, 0.3), alpha: 0.45 });
     }
 
     // Label - position updated each tick for tall notes via updateLabelY()
     // Scale font to fit the bar: tiny bars (≤ 8 px tall or black-key narrow)
     // use size 6-7 so the text doesn't dwarf the note; normal bars use 10.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (this.label.style as any).fontSize = barHeight <= 8 ? 6 : barWidth <= 11 ? 7 : 10;
+    (this.label.style as any).fontSize =
+      barHeight <= 8 ? 6 : barWidth <= (labelText.length > 1 ? 15 : 11) ? 7 : 10;
+    this.label.style.fill = textColorOn(`#${baseColor.toString(16).padStart(6, "0")}`);
     this.label.text = labelText;
     this.label.x = barWidth / 2;
     this.label.y = barHeight / 2;
@@ -440,21 +296,10 @@ export class FallingNotesRenderer {
   // Gradient cache: base color to FillGradient (safe to share; textureSpace:"local" adapts per shape)
   private gradientCache = new Map<number, PIXI.FillGradient>();
 
-  private flashes: ImpactFlash[] = [];
-  private flashLayer!: PIXI.Container;
+  private effects!: ImpactEffects;
+  /** The moment of the song drawn last */
+  private lastTick: number | null = null;
   private measureLayer!: PIXI.Container;
-  private particleLayer!: PIXI.Graphics;
-  private particles: Array<{
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    size: number;
-    life: number;
-    decay: number;
-    gravity: number;
-    color: number;
-  }> = [];
   private gridLayer!: PIXI.Graphics;
   private beatLayer!: PIXI.Graphics;
   private sustainLineLayer!: PIXI.Graphics; // thin connecting line
@@ -465,6 +310,8 @@ export class FallingNotesRenderer {
     string,
     { midi: number; baseColor: number; endSeconds: number }
   >();
+
+  private destroyed = false;
 
   constructor(opts: FallingNotesOptions) {
     this.opts = opts;
@@ -494,6 +341,7 @@ export class FallingNotesRenderer {
       // Keep framebuffer alive for screenshot tools (Playwright) in dev mode
       ...(import.meta.env.DEV ? { preserveDrawingBuffer: true } : {}),
     });
+    if (this.destroyed) return this.app.destroy(false, { children: true });
 
     this.computeLayout();
 
@@ -531,14 +379,11 @@ export class FallingNotesRenderer {
     this.beatLayer = new PIXI.Graphics();
     this.sustainedNoteLayer = new PIXI.Graphics();
 
-    this.particleLayer = new PIXI.Graphics();
-
-    this.flashLayer = new PIXI.Container();
-    for (let i = 0; i < 30; i++) {
-      const f = new ImpactFlash();
-      this.flashes.push(f);
-      this.flashLayer.addChild(f.container);
-    }
+    this.effects = new ImpactEffects((midi) => {
+      const width = this.barWidth(midi);
+      return { x: this.noteX(midi) + 1 + width / 2, width };
+    });
+    this.effects.darkMode = this.opts.darkMode !== false;
 
     this.measureLayer = new PIXI.Container();
     for (let i = 0; i < 60; i++) {
@@ -561,17 +406,24 @@ export class FallingNotesRenderer {
       this.sustainLineLayer,
       this.sustainTextLayer,
       this.beatLayer,
+      this.effects.behind,
       noteLayer,
-      this.particleLayer,
       this.sustainedNoteLayer,
       this.measureLayer,
-      this.flashLayer,
+      this.effects.front,
       this.hitLine,
       this.ghostBar
     );
     this._initialized = true;
     // Redraw only while something changes (see renderOnDemand)
     this.wake = renderOnDemand(this.app);
+    // By themselves, not with the song: they go on to their end when it stops
+    this.app.ticker.add(() => {
+      if (!this.effects.active) return;
+      this.effects.lineY = this.opts.height;
+      this.effects.frame(performance.now());
+      this.wake(100);
+    });
     this.wake();
   }
 
@@ -669,47 +521,6 @@ export class FallingNotesRenderer {
     }
   }
 
-  /** Burst of dots shooting sideways from the note's left & right edges at impact. */
-  private spawnBurst(cx: number, cy: number, noteW: number, color: number) {
-    const count = 9 + Math.floor(Math.random() * 6);
-    for (let i = 0; i < count; i++) {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      this.particles.push({
-        x: cx + side * (noteW * 0.5 + 1 + Math.random() * 3),
-        y: cy,
-        vx: side * (1.8 + Math.random() * 3.8),
-        vy: -(0.5 + Math.random() * 2.8),
-        size: 1.4 + Math.random() * 2.4,
-        life: 1.0,
-        decay: 0.024 + Math.random() * 0.018,
-        gravity: 0.07,
-        color,
-      });
-    }
-  }
-
-  /** Single sparkle drifting off the side of a falling bar (called each tick). */
-  private spawnTrail(cx: number, cy: number, noteW: number, color: number) {
-    if (Math.random() > 0.38) return;
-    const side = Math.random() < 0.5 ? -1 : 1;
-    this.particles.push({
-      x: cx + side * (noteW * 0.5),
-      y: cy - Math.random() * 22,
-      vx: side * (0.5 + Math.random() * 1.4),
-      vy: -(0.2 + Math.random() * 1.0),
-      size: 1.0 + Math.random() * 1.6,
-      life: 1.0,
-      decay: 0.04 + Math.random() * 0.03,
-      gravity: 0.025,
-      color,
-    });
-  }
-
-  private triggerFlash(cx: number, cy: number, w: number, color: number) {
-    const f = this.flashes.find((f) => !f.active);
-    if (f) f.trigger(cx, cy, w, color);
-  }
-
   /** Returns true if the sustain pedal is active at `currentSeconds`. */
   private isSustainActive(currentSeconds: number): boolean {
     const ranges = this.opts.sustainRanges;
@@ -793,6 +604,18 @@ export class FallingNotesRenderer {
     }
   }
 
+  /** Wait mode holds the song: the notes to play light up once they're played. */
+  waitAt(currentSeconds: number) {
+    if (!this._initialized) return;
+    this.wake();
+    for (const [id, bar] of this.active) {
+      if (!bar.note || bar.note.startSeconds < currentSeconds - 0.08) continue;
+      bar.impactFired = false;
+      this.effects.takeBack(id);
+    }
+    this.effects.releaseAll(performance.now());
+  }
+
   /** How many notes are on the stage. */
   get noteCount() {
     return this.active.size;
@@ -809,6 +632,11 @@ export class FallingNotesRenderer {
     const minH = this.opts.minNoteHeight ?? 8;
     const cornerRadius = this.opts.noteCornerRadius ?? 4;
     const impactStyle = this.opts.impactStyle ?? "bloom";
+    const now = performance.now();
+    const elapsed = currentSeconds - (this.lastTick ?? currentSeconds);
+    this.lastTick = currentSeconds;
+    this.effects.lineY = height;
+    const falling: Parameters<ImpactEffects["trail"]>[0] = [];
     const doSustained = this.opts.showSustainedNotes ?? false;
     const sustainActive = doSustained && this.isSustainActive(currentSeconds);
 
@@ -823,26 +651,19 @@ export class FallingNotesRenderer {
       if (!bar.impactFired && impactStyle !== "off") {
         if (bar.container.y + barHeight >= hitY - 2) {
           bar.impactFired = true;
-          const bw = isWhite(bar.note.midi) ? this.whiteW : this.blackW;
-          const cx = bar.container.x + bw * 0.5;
-          if (impactStyle === "bloom") this.triggerFlash(cx, hitY - 4, bw * 0.8, bar.baseColor);
-          else if (impactStyle === "side") this.spawnBurst(cx, hitY - 3, bw, bar.baseColor);
-          // "trail" is handled continuously below
+          this.effects.strike(id, bar.note.midi, bar.baseColor, impactStyle, now);
         }
       }
-
-      // ── Trail particles ─────────────────────────────────────────────────────
-      if (impactStyle === "trail") {
-        const barTopY = bar.container.y;
-        if (barTopY + barHeight < hitY && barTopY < hitY) {
-          const bw = isWhite(bar.note.midi) ? this.whiteW : this.blackW;
-          this.spawnTrail(
-            bar.container.x + bw * 0.5,
-            barTopY + barHeight * 0.35,
-            bw,
-            bar.baseColor
-          );
-        }
+      if (bar.impactFired && currentSeconds >= bar.note.endSeconds) this.effects.release(id, now);
+      if (impactStyle === "trail" && bar.container.y + barHeight < hitY) {
+        const width = this.barWidth(bar.note.midi);
+        falling.push({
+          x: bar.container.x + width / 2,
+          width,
+          top: bar.container.y,
+          bottom: bar.container.y + barHeight,
+          color: bar.baseColor,
+        });
       }
 
       // ── Recycle ─────────────────────────────────────────────────────────────
@@ -885,29 +706,8 @@ export class FallingNotesRenderer {
       }
     }
 
-    // Advance all active flashes - pass PIXI's normalized delta so animation
-    // duration is frame-rate independent (1.0 = one 60fps frame).
-    const dt = this.app.ticker.deltaTime;
-    for (const f of this.flashes) {
-      if (f.active) f.advance(dt);
-    }
-
-    // ── Particles ──────────────────────────────────────────────────────────
-    this.particleLayer.clear();
-    if (this.particles.length > 0) {
-      this.particles = this.particles.filter((p) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += p.gravity;
-        p.life -= p.decay;
-        return p.life > 0;
-      });
-      for (const p of this.particles) {
-        const r = Math.max(0.5, p.size * p.life);
-        this.particleLayer.circle(p.x, p.y, r);
-        this.particleLayer.fill({ color: p.color, alpha: p.life * 0.88 });
-      }
-    }
+    // Only while the song moves on: not for a still frame, nor after a jump
+    if (elapsed > 0 && elapsed < 0.2) this.effects.trail(falling, elapsed * 1000, now);
 
     // Update measure number labels
     if (this.opts.showMeasureNums && this.opts.measureStarts?.length) {
@@ -1032,10 +832,8 @@ export class FallingNotesRenderer {
       this.pool.push(bar);
     }
     this.active.clear();
-    // Impact flashes only advance while ticking: one left over would hang there
-    for (const f of this.flashes) if (f.active) f.reset();
-    this.particles = [];
-    this.particleLayer?.clear();
+    this.lastTick = null;
+    this.effects?.releaseAll(performance.now());
     this.sustainedNotes.clear();
     this.sustainedNoteLayer?.clear();
     this.ghostBar.visible = false;
@@ -1083,8 +881,11 @@ export class FallingNotesRenderer {
     const fingeringChanged =
       "showFingering" in opts && opts.showFingering !== this.opts.showFingering;
 
+    const styleChanged = "impactStyle" in opts && opts.impactStyle !== this.opts.impactStyle;
     Object.assign(this.opts, opts);
     if (!this._initialized) return;
+    if (styleChanged) this.effects.clear();
+    this.effects.darkMode = this.opts.darkMode !== false;
 
     if (needsReset) {
       for (const g of this.gradientCache.values()) g.destroy();
@@ -1096,10 +897,6 @@ export class FallingNotesRenderer {
       }
     }
     if ("showGrid" in opts) this.gridLayer.visible = !!opts.showGrid;
-    if ("impactStyle" in opts) {
-      this.particles = [];
-      this.particleLayer?.clear();
-    }
     if ("darkMode" in opts) this.drawHitLine();
     if ("showBeatLines" in opts && !opts.showBeatLines) this.beatLayer.clear();
     if ("showSustainPedal" in opts && !opts.showSustainPedal) {
@@ -1121,13 +918,16 @@ export class FallingNotesRenderer {
     this.app.renderer.resize(width, height);
     this.computeLayout();
     this.reset();
+    this.effects.clear();
     this.drawHitLine();
   }
 
   destroy() {
+    this.destroyed = true; // still starting: init() clears up when it's done
     if (!this._initialized) return;
     for (const g of this.gradientCache.values()) g.destroy();
     this.gradientCache.clear();
+    this.effects.destroy();
     this.app.destroy(false, { children: true });
   }
 }

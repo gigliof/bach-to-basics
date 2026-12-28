@@ -8,9 +8,10 @@ import { keyboardHeightFor } from "../../utils/keyboardSize";
 import { computeFingerCues, cueSignature } from "../../utils/fingerCues";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { pitchPaletteFor } from "../../utils/pitchColors";
+import { mountCanvas } from "../../utils/mountCanvas";
 
 export function PianoKeyboardView() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasHostRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const kbRef = useRef<PianoKeyboard | null>(null);
   /** Flips true once PixiJS has finished drawing the keys; we fade the canvas in
@@ -50,7 +51,7 @@ export function PianoKeyboardView() {
   }, []);
 
   useEffect(() => {
-    if (!canvasRef.current || !containerRef.current) return;
+    if (!canvasHostRef.current || !containerRef.current) return;
 
     const container = containerRef.current;
     const width = container.clientWidth || window.innerWidth;
@@ -60,7 +61,8 @@ export function PianoKeyboardView() {
         ? settings.customColors
         : COLOR_PRESET_VALUES[settings.colorTheme];
 
-    const kb = new PianoKeyboard(canvasRef.current, {
+    const canvas = mountCanvas(canvasHostRef.current);
+    const kb = new PianoKeyboard(canvas, {
       width,
       height: keyboardHeightFor(width),
       noteLabelMode: settings.noteLabelMode,
@@ -81,7 +83,8 @@ export function PianoKeyboardView() {
     kbRef.current = kb;
     // init() is async (awaits PIXI.Application.init() internally).
     // Flip the ready flag once it resolves so the skeleton can fade out.
-    kb.init(canvasRef.current).then(() => {
+    kb.init(canvas).then(() => {
+      if (kbRef.current !== kb) return;
       setPianoReady(true);
       updateCues();
     });
@@ -139,6 +142,7 @@ export function PianoKeyboardView() {
       bus.off("preview:note", onPreview as never);
       ro.disconnect();
       kb.destroy();
+      canvas.remove();
       kbRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -217,10 +221,9 @@ export function PianoKeyboardView() {
           pointerEvents: "none",
         }}
       />
-      <canvas
-        ref={canvasRef}
+      <div
+        ref={canvasHostRef}
         style={{
-          display: "block",
           width: "100%",
           height: "100%",
           position: "relative",

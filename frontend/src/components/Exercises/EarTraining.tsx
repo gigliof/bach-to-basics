@@ -374,7 +374,7 @@ function messageFor({ phase, question: q, misses, verdict }: Round, ready: strin
       ? `${q.name}: ${names.join(" ")}`
       : `${q.name}: ${names.join(" to ")}`;
   }
-  if (phase === "listening") return "Listen…";
+  if (phase === "listening") return "Listen";
   const first = pitchName(q.pitches[0]);
   if (q.chord)
     return verdict

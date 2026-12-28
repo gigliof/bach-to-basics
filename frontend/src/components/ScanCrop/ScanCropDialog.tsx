@@ -260,7 +260,7 @@ function CropView({
           <CropButton onClick={() => finish(null)}>Cancel</CropButton>
           <CropButton onClick={() => finish(file)}>Use whole image</CropButton>
           <CropButton primary onClick={() => void confirm()} disabled={busy}>
-            {busy ? "Cropping…" : "Read selection"}
+            {busy ? "Cropping" : "Read selection"}
           </CropButton>
         </div>
       </div>

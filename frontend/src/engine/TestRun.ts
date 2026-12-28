@@ -29,22 +29,31 @@ export function startTestRun(opts: TestRunOptions): () => void {
   const now = () => performance.now();
   const isScored = (n: NoteEvent) => n.hand === "unknown" || opts.hands.has(n.hand as TestHand);
   let active = true;
+  // Where the piece is between two notes, counted from the last one
+  let last: { at: number; seconds: number } | null = null;
 
   const push = () => opts.onUpdate(scorer.totals);
   const onNote = (n: PlayedNote) => {
     const at = now();
+    last = { at, seconds: n.startSeconds };
     const ms = ((n.endSeconds - n.startSeconds) * 1000) / syncEngine.state.tempoMultiplier;
     const ornament = n.ornament && {
       midis: new Set(n.ornament.map((o) => o.midi)),
       until: at + ms,
     };
-    const { midi } = n;
-    scorer.noteStarted({ midi, hand: n.hand as TestHand | "unknown" }, at, isScored(n), ornament);
+    const { id, midi } = n;
+    const hand = n.hand as TestHand | "unknown";
+    scorer.noteStarted({ id, midi, hand }, at, isScored(n), ornament);
     push();
   };
   const onInput = ({ midi, audition }: { midi: number; audition?: boolean }) => {
     if (audition) return; // a note clicked on the sheet to hear it, not played
-    scorer.input(midi, now());
+    const at = now();
+    const { tempoMultiplier } = syncEngine.state;
+    const seconds = last
+      ? last.seconds + ((at - last.at) / 1000) * tempoMultiplier
+      : opts.fromSeconds;
+    scorer.input(midi, at, seconds);
     push();
   };
   const onState = ({ status }: { status: string }) => {

@@ -13,14 +13,14 @@
   --color-border-subtle: #232348;
 
   /* Accent */
-  --color-accent: #9333ea;
-  --color-accent-hover: #a855f7;
-  --color-accent-subtle: rgba(147, 51, 234, 0.18);
-  --color-accent-subtle-border: rgba(147, 51, 234, 0.35);
-  --color-accent-text: #c084fc;
+  --color-accent: #8360cc;
+  --color-accent-hover: #9878d8;
+  --color-accent-subtle: rgba(131, 96, 204, 0.18);
+  --color-accent-subtle-border: rgba(131, 96, 204, 0.35);
+  --color-accent-text: #c3a8ee;
   /* Glow around accent buttons and tabs, and the faint wash behind the canvases */
-  --color-accent-glow: rgba(147, 51, 234, 0.45);
-  --color-accent-wash: rgba(147, 51, 234, 0.07);
+  --color-accent-glow: rgba(131, 96, 204, 0.45);
+  --color-accent-wash: rgba(131, 96, 204, 0.07);
 
   /* Toggle switch inactive track */
   --color-toggle-off: #4a4f88;
@@ -28,8 +28,6 @@
   /* Text - muted bumped to #9ca3af for WCAG AA compliance on dark surfaces */
   --color-text: #e2e8f0;
   --color-text-muted: #9ca3af;
-  /* Decoration only (the status bar's dots): too faint for text */
-  --color-separator: #3d4070;
   /* Text and icons on an accent or danger fill */
   --color-on-accent: #ffffff;
 
@@ -38,35 +36,36 @@
   --color-notes-border: #1f1f44;
 
   /* Hands */
-  --color-warning: #f59e0b;
-  --color-warning-subtle: rgba(245, 158, 11, 0.08);
-  --color-warning-border: rgba(245, 158, 11, 0.22);
-  --color-warning-text: #f59e0b;
+  --color-warning: #eebd78;
+  --color-warning-subtle: rgba(238, 189, 120, 0.08);
+  --color-warning-border: rgba(238, 189, 120, 0.22);
+  --color-warning-text: #eebd78;
 
   /* Destructive actions: a filled button (white text) and red text */
-  --color-danger: #dc2626;
-  --color-danger-text: #f87171;
+  --color-danger: #c74d4d;
+  --color-danger-text: #ee9a9a;
 
   /* Good / so-so results (scores, a connected device) */
-  --color-success: #4ade80;
-  --color-success-text: #4ade80;
-  --color-success-subtle: rgba(34, 197, 94, 0.08);
-  --color-success-border: rgba(34, 197, 94, 0.5);
-  --color-caution-text: #eab308;
+  --color-success: #8fd6a8;
+  --color-success-text: #8fd6a8;
+  --color-success-subtle: rgba(143, 214, 168, 0.08);
+  --color-success-border: rgba(143, 214, 168, 0.5);
+  --color-caution-text: #e3c878;
 
-  --color-left-hand: #9333ea;
-  --color-left-hand-subtle: rgba(147, 51, 234, 0.18);
-  --color-left-hand-subtle-border: rgba(147, 51, 234, 0.38);
-  --color-left-hand-text: #c084fc;
-  --color-right-hand: #22d3ee;
-  --color-right-hand-subtle: rgba(34, 211, 238, 0.14);
-  --color-right-hand-subtle-border: rgba(34, 211, 238, 0.32);
-  --color-right-hand-text: #22d3ee;
+  /* The colours of the hands: those of the colour theme (see PracticeView) */
+  --hand-left: #a184da;
+  --hand-right: #5dbccd;
+  --color-left-hand-subtle: color-mix(in srgb, var(--hand-left) 20%, transparent);
+  --color-left-hand-subtle-border: color-mix(in srgb, var(--hand-left) 45%, transparent);
+  --color-left-hand-text: color-mix(in srgb, var(--hand-left) 60%, var(--color-text));
+  --color-right-hand-subtle: color-mix(in srgb, var(--hand-right) 20%, transparent);
+  --color-right-hand-subtle-border: color-mix(in srgb, var(--hand-right) 45%, transparent);
+  --color-right-hand-text: color-mix(in srgb, var(--hand-right) 60%, var(--color-text));
 
   /* ── Scale ── one set of steps for new and touched code. Text never below
      10 px (the iPad is read from the piano bench). */
   --fs-xs: 10px; /* tags, tiny legends */
-  --fs-sm: 11px; /* sublabels, status bar, meta */
+  --fs-sm: 11px; /* sublabels, meta */
   --fs-md: 12px; /* buttons, segments, body in panels */
   --fs-lg: 13px; /* inputs, menu items */
   --fs-xl: 15px; /* section titles */
@@ -94,13 +93,13 @@
   --color-border-subtle: #eaecf4;
 
   /* Accent */
-  --color-accent: #5e61f0; /* was #6366f1, darkened to pass WCAG AA contrast */
-  --color-accent-hover: #4f46e5;
-  --color-accent-subtle: rgba(94, 97, 240, 0.12);
-  --color-accent-subtle-border: rgba(94, 97, 240, 0.3);
-  --color-accent-text: #4f46e5;
-  --color-accent-glow: rgba(94, 97, 240, 0.35);
-  --color-accent-wash: rgba(94, 97, 240, 0.06);
+  --color-accent: #6668cf;
+  --color-accent-hover: #5557bd;
+  --color-accent-subtle: rgba(102, 104, 207, 0.12);
+  --color-accent-subtle-border: rgba(102, 104, 207, 0.3);
+  --color-accent-text: #5557bd;
+  --color-accent-glow: rgba(102, 104, 207, 0.35);
+  --color-accent-wash: rgba(102, 104, 207, 0.06);
 
   /* Toggle switch inactive track */
   --color-toggle-off: #c1c9d6;
@@ -108,32 +107,22 @@
   /* Text */
   --color-text: #0f172a;
   --color-text-muted: #5b6577; /* was #64748b: 4.44:1 on surface-2, now above 4.5 */
-  --color-separator: #94a3b8;
   --color-on-accent: #ffffff;
 
   /* Hands */
-  --color-warning: #d97706;
-  --color-warning-subtle: rgba(217, 119, 6, 0.08);
-  --color-warning-border: rgba(217, 119, 6, 0.22);
-  --color-warning-text: #b45309;
+  --color-warning: #d99a4e;
+  --color-warning-subtle: rgba(217, 154, 78, 0.08);
+  --color-warning-border: rgba(217, 154, 78, 0.22);
+  --color-warning-text: #925814;
 
-  --color-danger: #dc2626;
-  --color-danger-text: #dc2626;
+  --color-danger: #c74d4d;
+  --color-danger-text: #b33f3f;
 
-  --color-success: #16a34a;
-  --color-success-text: #15803d;
-  --color-success-subtle: rgba(22, 163, 74, 0.08);
-  --color-success-border: rgba(22, 163, 74, 0.45);
-  --color-caution-text: #a16207;
-
-  --color-left-hand: #3b82f6;
-  --color-left-hand-subtle: rgba(59, 130, 246, 0.12);
-  --color-left-hand-subtle-border: rgba(59, 130, 246, 0.3);
-  --color-left-hand-text: #1d4ed8;
-  --color-right-hand: #ef4444;
-  --color-right-hand-subtle: rgba(239, 68, 68, 0.1);
-  --color-right-hand-subtle-border: rgba(239, 68, 68, 0.28);
-  --color-right-hand-text: #dc2626;
+  --color-success: #5cab78;
+  --color-success-text: #35724b;
+  --color-success-subtle: rgba(92, 171, 120, 0.08);
+  --color-success-border: rgba(92, 171, 120, 0.45);
+  --color-caution-text: #7d611c;
 
   /* Notes canvas - cooler, slightly darker than chrome to create a
      "stage vs UI" separation that mirrors what dark mode does with
@@ -341,6 +330,30 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   cursor: default;
 }
 
+/* The open song's name, a button only when pointed at or open */
+.song-menu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.song-menu:hover,
+.song-menu[aria-expanded="true"] {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
 /* Primary play/pause button - circular, accent-colored */
 .t-btn.primary {
   background: var(--color-accent);
@@ -416,6 +429,62 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     flex: 0 0 44%;
     border-bottom: none;
     border-right: 1px solid var(--color-border);
+  }
+}
+
+/* A video is as tall as its width makes it, and leaves the sheet the larger part */
+.with-video > .original-panel {
+  flex: 0 1 auto;
+  max-height: 50%;
+}
+@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+  .with-video {
+    flex-direction: row;
+  }
+  .with-video > .original-panel {
+    flex: 0 0 40%;
+    max-height: none;
+    border-bottom: none;
+    border-right: 1px solid var(--color-border);
+  }
+}
+
+/* What to do next goes under it; beside it where the video is above the sheet */
+.video-frame,
+.video-steps {
+  flex: 0 0 100%;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  .video-frame {
+    flex: 1 1 380px;
+    max-width: 560px;
+  }
+  .video-steps {
+    flex: 1 1 220px;
+  }
+}
+.quiet-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  text-underline-offset: 2px;
+}
+.quiet-link[aria-expanded="true"] {
+  color: var(--color-accent-text);
+}
+.quiet-link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .quiet-link:hover:not(:disabled) {
+    color: var(--color-text);
+    text-decoration: underline;
   }
 }
 

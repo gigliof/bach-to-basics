@@ -1,18 +1,20 @@
 import { useEffect } from "react";
 
 export const column = {
-  flex: "1 1 220px",
   minWidth: 0,
   display: "flex",
   flexDirection: "column",
-  gap: 12,
+  gap: 14,
 } satisfies React.CSSProperties;
-export const buttons: React.CSSProperties = {
+/** What to do at a step: its one button first, then the rest as quiet links */
+export const actions: React.CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
-  justifyContent: "flex-end",
-  gap: 8,
+  alignItems: "center",
+  gap: "8px 16px",
 };
+/** Links about the video itself, by its corner */
+export const corner: React.CSSProperties = { ...actions, justifyContent: "flex-end" };
 
 /** Space taps while the video plays (before that, it's Play as always) */
 export function useSpaceToTap(playing: boolean, tap: () => void) {
