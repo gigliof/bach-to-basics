@@ -235,7 +235,7 @@ export function PracticeView() {
 
   const loadFile = useCallback(
     (file: File) => {
-      const kind = fileKind(file.name);
+      const kind = fileKind(file.name, file.type);
       if (kind === "midi") loadMidiFile(file);
       else if (kind === "musicxml") loadMusicXmlFile(file);
       else if (kind === "abc") void useAppStore.getState().loadAbcFile(file);

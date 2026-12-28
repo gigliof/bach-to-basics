@@ -19,8 +19,9 @@ export const FILE_ACCEPT =
   ".mid,.midi,.xml,.musicxml,.mxl,.abc,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.heic,.heif," +
   ".mp3,.wav,.m4a,.ogg,.flac,.aac";
 
-export function fileKind(name: string): FileKind | null {
-  return KINDS.find(([, re]) => re.test(name))?.[0] ?? null;
+export function fileKind(name: string, mimeType = ""): FileKind | null {
+  // Preserve filename-based routing, including files with an empty MIME type.
+  return KINDS.find(([, re]) => re.test(name))?.[0] ?? (HEIC_TYPE.test(mimeType) ? "scan" : null);
 }
 
 export function unsupportedFileMessage(name: string): string {
@@ -28,9 +29,10 @@ export function unsupportedFileMessage(name: string): string {
 }
 
 const HEIC = /\.(heic|heif)$/i;
+const HEIC_TYPE = /^image\/hei[cf](?:-sequence)?$/i;
 
 export function isHeic(file: File): boolean {
-  return HEIC.test(file.name) || /^image\/hei[cf]/i.test(file.type);
+  return HEIC.test(file.name) || HEIC_TYPE.test(file.type);
 }
 
 /**
@@ -60,5 +62,5 @@ export async function heicToJpeg(file: File): Promise<File> {
     canvas.toBlob(resolve, "image/jpeg", 0.92)
   );
   if (!blob) throw new Error("Couldn't convert the photo.");
-  return new File([blob], file.name.replace(HEIC, ".jpg"), { type: "image/jpeg" });
+  return new File([blob], `${file.name.replace(HEIC, "")}.jpg`, { type: "image/jpeg" });
 }
