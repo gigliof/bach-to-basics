@@ -1523,7 +1523,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
 
             <Row
               label="Annotations"
-              sublabel="your drawings on the score (✎ button)"
+              sublabel="your drawings on the score"
               title="Show what you drew on the score with the Pencil or the mouse. Hiding them keeps them saved."
             >
               <Toggle
