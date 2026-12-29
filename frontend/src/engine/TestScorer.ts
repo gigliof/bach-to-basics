@@ -59,7 +59,8 @@ export interface TestResult extends TestTotals {
 export class TestScorer {
   private expected: Expected[] = [];
   private ornaments: TestOrnament[] = [];
-  private unmatched: { midi: number; at: number; seconds: number }[] = [];
+  /** Keys that may still be a note about to come. `free`: else an ornament's, so never wrong */
+  private unmatched: { midi: number; at: number; seconds: number; free: boolean }[] = [];
   private missedNotes: string[] = [];
   private wrongKeys: TestResult["wrongKeys"] = [];
   private offTime: TestResult["offTime"] = [];
@@ -89,12 +90,12 @@ export class TestScorer {
     );
     if (early !== -1) {
       const [key] = this.unmatched.splice(early, 1);
-      this.markHit(e, key.at);
+      this.markHit(e, key.free ? at : key.at);
     }
     this.expected.push(e);
     if (!ornament) return;
     this.ornaments.push(ornament);
-    this.unmatched = this.unmatched.filter((u) => !ornament.midis.has(u.midi));
+    for (const u of this.unmatched) if (ornament.midis.has(u.midi)) u.free = true;
   }
 
   /** The player pressed a key, `seconds` into the piece. */
@@ -106,9 +107,9 @@ export class TestScorer {
       if (Math.abs(at - e.at) > this.windowMs) continue;
       if (!best || Math.abs(at - e.at) < Math.abs(at - best.at)) best = e;
     }
-    if (best) this.markHit(best, at);
-    else if (this.ornaments.some((o) => o.midis.has(midi))) return;
-    else this.unmatched.push({ midi, at, seconds });
+    if (best) return this.markHit(best, at);
+    const free = this.ornaments.some((o) => o.midis.has(midi));
+    this.unmatched.push({ midi, at, seconds, free });
   }
 
   /** Settle everything whose window has closed by `now`. */
@@ -116,6 +117,7 @@ export class TestScorer {
     this.ornaments = this.ornaments.filter((o) => now - o.until <= this.windowMs);
     this.unmatched = this.unmatched.filter((u) => {
       if (now - u.at <= this.windowMs) return true;
+      if (u.free) return false;
       this.wrong++;
       this.wrongKeys.push({ midi: u.midi, seconds: u.seconds });
       return false;

@@ -2,14 +2,17 @@
  * The mistakes of the last Test, on the sheet: notes missed (hollow), wrong
  * keys (a cross where they'd be written, with their name), and notes played
  * early or late (an arrow). The bars with the most are shaded, and the bar of
- * tools can loop them.
+ * tools can start practising them.
  */
 import { useEffect, useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { usePractiseBars } from "../../store/practiseBars";
 import { useAppStore } from "../../store/useAppStore";
+import { barsLabel, hardBars } from "../../utils/hardBars";
 import type { SheetBarBox } from "../../utils/sheetEditing";
 import type { SheetNoteBox } from "../../utils/sheetNoteLabels";
 import type { StaffBox } from "../../utils/sheetStaves";
 import { offTimeCount, reviewOnSheet, type ReviewMark } from "../../utils/testReview";
+import { DialogButton } from "../Dialog/Dialog";
 import { DoneButton, SheetDock } from "./SheetToolbar";
 import { TOOLBAR, iconProps } from "./sheetToolbarStyle";
 
@@ -59,8 +62,7 @@ export function SheetReview({
   const open = useAppStore((s) => s.reviewOpen);
   const useFlats = useAppStore((s) => s.settings.useFlats);
   const named = useAppStore((s) => s.settings.sheetNoteLabelMode !== "none");
-  const loopStart = useAppStore((s) => s.loopStart);
-  const loopEnd = useAppStore((s) => s.loopEnd);
+  const videoOn = useAppStore((s) => s.videoOn);
   const setReviewOpen = useAppStore((s) => s.setReviewOpen);
 
   const result = open && doc && last?.docId === doc.id ? last.result : null;
@@ -72,8 +74,10 @@ export function SheetReview({
     [result, doc, boxes, bars, staves, useFlats]
   );
 
+  const weak = useMemo(() => (result && doc ? hardBars(result, doc)[0] : undefined), [result, doc]);
+
   // Start at the bars that went worst
-  const weakBar = review?.weak ? bars.find((b) => b.index === review.weak!.from) : undefined;
+  const weakBar = weak && bars.find((b) => b.index === weak.from);
   useEffect(() => {
     const area = areaRef.current;
     if (!weakBar || !area || useAppStore.getState().status === "playing") return;
@@ -89,15 +93,7 @@ export function SheetReview({
   }, [result, setReviewOpen]);
 
   if (!result || !review) return null;
-  const { weak } = review;
-  const looping = !!weak && loopStart === weak.start && loopEnd === weak.end;
-  const loop = () => {
-    if (!weak) return;
-    const app = useAppStore.getState();
-    if (looping) return app.setLoopPoints(null, null);
-    app.setLoopPoints(weak.start, weak.end);
-    app.seek(weak.start);
-  };
+  const canPractise = !!weak && !videoOn;
   const overlay = (style: CSSProperties): CSSProperties => ({
     position: "absolute",
     pointerEvents: "none",
@@ -223,32 +219,16 @@ export function SheetReview({
             <Count label="Late" n={offTimeCount(result, "late")}>
               <Icon d={ARROW.late} color={OFF_TIME} />
             </Count>
-            <button
-              type="button"
-              data-testid="review-loop"
-              aria-pressed={looping}
-              disabled={!weak}
-              title={looping ? "Clear loop" : "Loop the bars with the most mistakes"}
-              onClick={loop}
-              style={{
-                height: 32,
-                flexShrink: 0,
-                marginLeft: 4,
-                padding: "0 12px",
-                borderRadius: 10,
-                fontSize: 12,
-                fontWeight: 600,
-                fontFamily: "inherit",
-                whiteSpace: "nowrap",
-                cursor: weak ? "pointer" : "default",
-                opacity: weak ? 1 : 0.4,
-                border: `1.5px solid ${looping ? "var(--color-accent)" : "var(--color-line)"}`,
-                background: looping ? "var(--color-accent-subtle)" : "transparent",
-                color: looping ? "var(--color-accent-text)" : "var(--color-text)",
-              }}
-            >
-              {weak ? `Loop ${barsLabel(weak.from, weak.to)}` : "Loop bars"}
-            </button>
+            <span style={{ display: "flex", marginLeft: 4 }}>
+              <DialogButton
+                testId="review-practise"
+                disabled={!canPractise}
+                title="Practise the bars with the most mistakes, step by step"
+                onClick={() => usePractiseBars.getState().begin()}
+              >
+                {weak ? `Practise ${barsLabel(weak.from, weak.to)}` : "Practise bars"}
+              </DialogButton>
+            </span>
             <DoneButton
               testId="review-done"
               title="Hide the mistakes (Esc)"
@@ -260,9 +240,6 @@ export function SheetReview({
     </>
   );
 }
-
-const barsLabel = (from: number, to: number) =>
-  from === to ? `bar ${from + 1}` : `bars ${from + 1}-${to + 1}`;
 
 /** Above the staff, or above its beat's highest mark when that's higher */
 function arrowTop(box: SheetNoteBox, marks: ReviewMark[], staves: StaffBox[]): number {

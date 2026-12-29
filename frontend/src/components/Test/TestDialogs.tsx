@@ -1,14 +1,19 @@
 import { Bach } from "../Bach/Bach";
 import { actionLines } from "../Bach/actionLines";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Buttons, Dialog, DialogButton, Segmented } from "../Dialog/Dialog";
+import { usePractiseBars, type PractiseSession } from "../../store/practiseBars";
 import { useAppStore } from "../../store/useAppStore";
 import { nextPiece, useSkipped } from "../../store/nextPiece";
 import { useRoutine } from "../../store/routine";
 import { sightFromId } from "../../utils/sightReading";
 import type { TestHand } from "../../engine/TestScorer";
 import type { BestScore } from "../../utils/bestScores";
+import { barsLabel, capital, hardBars } from "../../utils/hardBars";
+import { scoreColor } from "../../utils/scoreColor";
 import { hasMistakes } from "../../utils/testReview";
+import { MemoryDone, MemorySetup } from "./MemoryDialogs";
+import { PassesDone } from "./PassesDone";
 
 type HandChoice = "left" | "both" | "right";
 const handsFor = (c: HandChoice): TestHand[] => (c === "both" ? ["left", "right"] : [c]);
@@ -20,8 +25,17 @@ let lastChoice: HandChoice = "both";
 /** Test Mode's setup and results screens (nothing renders while a run is in progress). */
 export function TestDialogs() {
   const testState = useAppStore((s) => s.testState);
+  const session = usePractiseBars((s) => s.session);
+  const choosing = usePractiseBars((s) => s.choosing);
   if (testState?.phase === "setup") return <TestSetup />;
   if (testState?.phase === "results") return <TestResults />;
+  if (choosing) return <MemorySetup />;
+  if (session?.done)
+    return session.memory ? (
+      <MemoryDone session={session} memory={session.memory} />
+    ) : (
+      <PractiseDone session={session} />
+    );
   return null;
 }
 
@@ -131,16 +145,15 @@ function verdict(score: number): string {
   return "Keep practising";
 }
 
-function scoreColor(score: number): string {
-  if (score >= 80) return "var(--color-success-text)";
-  if (score >= 50) return "var(--color-caution-text)";
-  return "var(--color-danger-text)";
-}
-
 function TestResults() {
   const testState = useAppStore((s) => s.testState);
   const { startTest, closeTest, openExercise, document: doc } = useAppStore();
   const { routine } = useRoutine();
+  const review = useAppStore((s) => s.testReview);
+  const hardest = useMemo(
+    () => (doc && review?.docId === doc.id ? hardBars(review.result, doc)[0] : undefined),
+    [doc, review]
+  );
   if (testState?.phase !== "results") return null;
   const { result, hands, tempoPct, section, previousBest, isNewBest } = testState;
   // Reading at sight goes on with another piece; in today's routine, its bar
@@ -214,19 +227,65 @@ function TestResults() {
         {handLabel} · {section === "loop" ? "A-B section" : "Whole piece"} · {tempoPct}% tempo
       </div>
 
+      {hardest && !sight && (
+        <div style={{ textAlign: "center" }}>
+          {capital(barsLabel(hardest.from, hardest.to))}{" "}
+          {hardest.from === hardest.to ? "needs" : "need"} the most work.
+        </div>
+      )}
+
+      {/* (Esc, or a click outside, closes it) */}
       <Buttons>
-        <DialogButton onClick={closeTest}>Close</DialogButton>
         <MistakesButton>Show mistakes</MistakesButton>
-        <DialogButton primary={!sight} onClick={again} autoFocus={!sight}>
+        <DialogButton primary={!sight && !hardest} onClick={again} autoFocus={!sight && !hardest}>
           Try again
         </DialogButton>
-        {sight && (
+        {sight ? (
           <DialogButton primary onClick={openNext} autoFocus>
             Next piece
+          </DialogButton>
+        ) : (
+          <DialogButton
+            primary={!!hardest}
+            disabled={!hardest}
+            autoFocus={!!hardest}
+            testId="practise-bars"
+            title="The hardest bars, step by step"
+            onClick={() => usePractiseBars.getState().begin()}
+          >
+            Practise bars
           </DialogButton>
         )}
       </Buttons>
     </Dialog>
+  );
+}
+
+/** After practising a stretch: how it went, and what to do next */
+function PractiseDone({ session }: { session: PractiseSession }) {
+  const { begin, end, testAgain } = usePractiseBars.getState();
+  const looped = useAppStore((s) => s.loopStart !== null && s.loopEnd !== null);
+  const { stretches, index, done } = session;
+  const here = stretches[index];
+  const following = stretches[index + 1];
+  const next = following && barsLabel(following.from, following.to);
+  return (
+    <PassesDone
+      title={capital(barsLabel(here.from, here.to))}
+      score={done?.score ?? null}
+      verdict={`Before: ${here.score}%`}
+      note={next ? `Next hardest: ${next}.` : "No other bars to practise."}
+      onClose={end}
+    >
+      <DialogButton primary={!next} autoFocus={!next} onClick={testAgain}>
+        {looped ? "Test the loop again" : "Test the piece again"}
+      </DialogButton>
+      {next && (
+        <DialogButton primary autoFocus onClick={() => begin(index + 1)}>
+          {`Practise ${next}`}
+        </DialogButton>
+      )}
+    </PassesDone>
   );
 }
 

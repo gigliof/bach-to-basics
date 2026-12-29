@@ -7,6 +7,7 @@ import { SheetChordLabels } from "./SheetChordLabels";
 import { SheetHoverPreview } from "./SheetHoverPreview";
 import { SheetPencilTools } from "./SheetPencilTools";
 import { SheetFix } from "./SheetFix";
+import { SheetMemory } from "./SheetMemory";
 import { SheetReview } from "./SheetReview";
 import { collectStaves, type StaffBox } from "../../utils/sheetStaves";
 import { SheetMissing } from "./SheetMissing";
@@ -466,6 +467,7 @@ export function SheetMusicView() {
   // ── Load when MusicXML/mxlBuffer arrives after initial mount ────────────
   const { document: doc, settings } = useAppStore();
   const inkMode = useAppStore((s) => s.inkMode);
+  const fromMemory = useAppStore((s) => s.fromMemory);
   // Re-render at the page scale that fits the note-name setting
   const wantedScale = pageScale(settings);
   useEffect(() => {
@@ -614,9 +616,16 @@ export function SheetMusicView() {
           paper={keepWhite ? "#ffffff" : "var(--color-notes-bg)"}
           ink={keepWhite ? "#111111" : "var(--color-text)"}
         />
-        <SheetChordLabels layout={chordLayout} offsetX={16} offsetY={8} compact={horizontalSheet} />
+        {!fromMemory && (
+          <SheetChordLabels
+            layout={chordLayout}
+            offsetX={16}
+            offsetY={8}
+            compact={horizontalSheet}
+          />
+        )}
         <SheetHoverPreview
-          boxes={pickerOpen || inkMode ? [] : noteBoxes}
+          boxes={pickerOpen || inkMode || fromMemory ? [] : noteBoxes}
           surfaceRef={surfaceRef}
           hostRef={containerRef}
           offsetX={16}
@@ -652,6 +661,7 @@ export function SheetMusicView() {
           offsetY={8}
           dockBelow={horizontalSheet}
         />
+        <SheetMemory boxes={noteBoxes} bars={barBoxes} staves={staves} offsetX={16} offsetY={8} />
         <SheetReview
           boxes={noteBoxes}
           bars={barBoxes}

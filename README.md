@@ -62,7 +62,8 @@ Five colour themes or your own, four key colours, light or dark, and **Colour by
 ### Practice
 
 - **Wait mode** stops until you play the right notes, for either hand or both. It can also ask you to hold them.
-- **Tests**: play the piece, or a loop, once and get a score per hand, with your best kept for each song. **Show mistakes** marks the missed, wrong, early and late notes on the sheet, ready to loop the bars that went worst. **Live accuracy** keeps a running score as you play along.
+- **Tests**: play the piece, or a loop, once and get a score per hand, with your best kept for each song. **Show mistakes** marks the missed, wrong, early and late notes on the sheet. **Practise bars** takes the ones that went worst step by step: the notes with no clock, slowly, faster, then at full speed with the bars around them. **Live accuracy** keeps a running score as you play along.
+- **Play from memory**: learn the piece a few bars at a time while the sheet disappears, bar by bar. Hold a covered bar to look at it; one you forget comes back until you play it right.
 - **Loop** any passage, with a **speed trainer** that goes a little faster on each pass.
 - **Tempo** from 25 to 200%, **transpose** up to 6 semitones either way (the sheet music and the exports follow), **count-in**, **volume per hand**, and a **metronome** that follows the piece's time signatures and tempo changes.
 - **Play with a YouTube video** of the piece, next to its sheet music. The sheet, the loop and the speed control follow the video, however freely it's played.

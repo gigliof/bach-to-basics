@@ -1,8 +1,8 @@
-/** Where the mistakes of a Test go on the sheet, and which bars had the most. */
+/** Where the mistakes of a Test go on the sheet. (The bars with the most: hardBars.ts) */
 import type { MusicDocument } from "@bach-to-basics/shared";
 import type { TestResult } from "../engine/TestScorer";
 import { height } from "./scoreWrite";
-import { AT_PPQ, docNoteFor, loopForBars, secondsToAtTick, type SheetBarBox } from "./sheetEditing";
+import { AT_PPQ, docNoteFor, secondsToAtTick, type SheetBarBox } from "./sheetEditing";
 import { sheetNoteLabel, type SheetNoteBox } from "./sheetNoteLabels";
 import type { StaffBox } from "./sheetStaves";
 
@@ -21,14 +21,8 @@ export interface WrongMark {
 export interface TestReview {
   marks: ReviewMark[];
   wrong: WrongMark[];
-  /** The bars with the most mistakes (0-based), and when they're played */
-  weak: { from: number; to: number; start: number; end: number } | null;
 }
 
-/** The longest stretch offered to practise */
-const WEAK_BARS = 4;
-/** A right key at the wrong time weighs less than a wrong one */
-const OFF_TIME_WEIGHT = 0.5;
 /** A wrong key this close to a beat (a 16th) is drawn on it, in alphaTab ticks */
 const NEAR_BEAT = AT_PPQ / 4;
 /** From a note's edge to the middle of a cross beside it */
@@ -39,25 +33,6 @@ export const offTimeCount = (r: TestResult, kind: "early" | "late") =>
 
 export const hasMistakes = (r: TestResult) => r.missed + r.wrong + r.offTime.length > 0;
 
-/** Up to four bars in a row with the most mistakes: the shortest such stretch, then the first */
-export function weakestBars(weights: Map<number, number>): { from: number; to: number } | null {
-  let best: { from: number; to: number } | null = null;
-  let most = 0;
-  for (const from of [...weights.keys()].sort((a, b) => a - b)) {
-    let sum = 0;
-    for (let to = from; to < from + WEAK_BARS; to++) {
-      const here = weights.get(to) ?? 0;
-      sum += here;
-      const shorter = best && to - from < best.to - best.from;
-      if (here > 0 && (sum > most || (sum === most && shorter))) {
-        most = sum;
-        best = { from, to };
-      }
-    }
-  }
-  return best;
-}
-
 export function reviewOnSheet(
   result: TestResult,
   doc: Pick<MusicDocument, "notes" | "tempoMap" | "ppq">,
@@ -67,8 +42,6 @@ export function reviewOnSheet(
   useFlats = false
 ): TestReview {
   const { notes, tempoMap, ppq } = doc;
-  const weights = new Map<number, number>();
-  const weigh = (bar: number, by: number) => weights.set(bar, (weights.get(bar) ?? 0) + by);
 
   // Every time a bar is played, repeats included
   const plays = bars
@@ -114,13 +87,11 @@ export function reviewOnSheet(
   for (const { id, ms } of result.offTime) {
     const box = boxOf(id);
     if (!box) continue;
-    weigh(box.bar ?? 0, OFF_TIME_WEIGHT);
     marks.set(box, { kind: ms < 0 ? "early" : "late", box });
   }
   for (const id of result.missedNotes) {
     const box = boxOf(id);
     if (!box) continue;
-    weigh(box.bar ?? 0, 1);
     marks.set(box, { kind: "missed", box }); // in a repeat, missing it once is what counts
   }
 
@@ -129,7 +100,6 @@ export function reviewOnSheet(
     const spot = at(secondsToAtTick(seconds, tempoMap, ppq));
     if (!spot) continue;
     const { index } = spot.bar;
-    weigh(index, 1);
     const own = staves.filter((s) => s.bar === index);
     if (!own.length) continue;
     const keySignature = boxes.find((b) => b.bar === index)?.keySignature ?? 0;
@@ -151,14 +121,7 @@ export function reviewOnSheet(
     wrong.set(`${Math.round(x)}@${y}`, { name, x, y });
   }
 
-  const stretch = weakestBars(weights);
-  const first = stretch && bars.find((b) => b.index === stretch.from);
-  const last = stretch && bars.find((b) => b.index === stretch.to);
-  return {
-    marks: [...marks.values()],
-    wrong: [...wrong.values()],
-    weak: first && last ? { ...stretch, ...loopForBars(first, last, tempoMap, ppq) } : null,
-  };
+  return { marks: [...marks.values()], wrong: [...wrong.values()] };
 }
 
 /** Where a moment of a bar is across it: on a beat when close to one, else between two */

@@ -21,6 +21,7 @@ export function PianoKeyboardView() {
   const { settings } = useAppStore();
   const flats = useFlatPitches();
   const doc = useAppStore((s) => s.document);
+  const fromMemory = useAppStore((s) => s.fromMemory);
 
   // ── Finger cues: badges on the keys of the notes sounding now and of each
   //    hand's next notes. Recomputed on every playback tick, but the keyboard
@@ -89,7 +90,10 @@ export function PianoKeyboardView() {
       updateCues();
     });
 
-    const onNoteOn = (note: NoteEvent) => kb.noteOn(note, "playback");
+    const onNoteOn = (note: NoteEvent) => {
+      // From memory, only the keys you press light up
+      if (!useAppStore.getState().fromMemory) kb.noteOn(note, "playback");
+    };
     const onNoteOff = (note: NoteEvent) => kb.noteOff(note, "playback");
     const onInputOn = ({ midi }: { midi: number; velocity: number }) => kb.inputNoteOn(midi);
     const onInputOff = ({ midi }: { midi: number }) => kb.inputNoteOff(midi);
@@ -153,11 +157,18 @@ export function PianoKeyboardView() {
       notes: doc?.notes ?? [],
       transpose: settings.transposeSemitones,
       activeHands: settings.activeHands,
-      enabled: settings.showFingering,
+      enabled: settings.showFingering && !fromMemory,
     };
     cueSig.current = null; // force a refresh
     updateCues();
-  }, [doc, settings.transposeSemitones, settings.activeHands, settings.showFingering, updateCues]);
+  }, [
+    doc,
+    settings.transposeSemitones,
+    settings.activeHands,
+    settings.showFingering,
+    fromMemory,
+    updateCues,
+  ]);
 
   const pitchPalette = pitchPaletteFor(settings);
   useEffect(() => {

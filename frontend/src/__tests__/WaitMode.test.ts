@@ -57,6 +57,8 @@ vi.stubGlobal("cancelAnimationFrame", (id: number) => raf.live.delete(id));
 
 import { syncEngine } from "../engine/SyncEngine";
 import bus from "../engine/EventBus";
+import { startTestRun } from "../engine/TestRun";
+import { startWaitRun } from "../engine/WaitRun";
 import { playScore } from "../utils/scoreDocument";
 
 /** Fire every not-yet-fired event due at or before `delay`, in time then insertion order. */
@@ -109,7 +111,7 @@ const doc = (notes: NoteEvent[]): MusicDocument =>
     fingeringVersion: "none",
   }) as MusicDocument;
 
-type Internals = { _state: { status: string }; onTick(s: number): void };
+type Internals = { _state: { status: string; currentSeconds: number }; onTick(s: number): void };
 const eng = syncEngine as unknown as Internals;
 const audio = syncEngine.audio as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -350,6 +352,66 @@ describe("test mode", () => {
     syncEngine.setLoopPoints(null, null);
     expect(finished).toBe(1);
     expect(syncEngine.state.status).toBe("stopped");
+  });
+
+  it("goes back for another pass when told where, instead of stopping", async () => {
+    await setup([note("a", 60, 4)], false);
+    syncEngine.beginTest(new Set(["right"]), 6, 4);
+    eng.onTick(6);
+    expect(syncEngine.state).toMatchObject({ status: "paused", currentSeconds: 4 });
+    // That was all: from here it plays as usual
+    eng._state.status = "playing";
+    eng.onTick(4);
+    runUntil(0);
+    expect(audio.playNote).toHaveBeenCalled();
+  });
+
+  it("leaves out the first note after the section, sounding just as it ends", async () => {
+    await setup([note("a", 60, 0), note("b", 62, 2)], false);
+    const onFinish = vi.fn();
+    startTestRun({
+      hands: new Set(["right"]),
+      fromSeconds: 0,
+      toSeconds: 2,
+      onUpdate: () => {},
+      onFinish,
+      onCancel: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    eng.onTick(0);
+    runUntil(0);
+    syncEngine.onMidiInput(60, 80);
+    runUntil(2);
+    eng.onTick(2);
+    await vi.waitFor(() => expect(onFinish).toHaveBeenCalled());
+    expect(onFinish.mock.calls[0][0]).toMatchObject({ correct: 1, missed: 0 });
+  });
+
+  it("scores a pass in Wait mode by its wrong keys", async () => {
+    await setup([note("r", 72, 0, "right"), note("l", 48, 0, "left"), note("s", 74, 1, "right")]);
+    syncEngine.setActiveHands(new Set(["right"]));
+    const onFinish = vi.fn();
+    startWaitRun({
+      hands: new Set(["right"]),
+      fromSeconds: 0,
+      toSeconds: 2,
+      onFinish,
+      onCancel: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 0)); // the instrument "loads"
+    eng.onTick(0);
+    runUntil(0);
+    syncEngine.onMidiInput(48, 80); // the other hand's
+    syncEngine.onMidiInput(71, 80);
+    syncEngine.onMidiInput(72, 80);
+    eng._state.currentSeconds = 1;
+    runUntil(1);
+    syncEngine.onMidiInput(74, 80);
+    eng.onTick(2);
+    await new Promise((r) => setTimeout(r, 5));
+    // Two notes, two wrong keys
+    expect(onFinish).toHaveBeenCalledWith({ score: 50, keys: 4 });
+    syncEngine.stop();
   });
 
   it("announces sustain pedal changes once each, and releases it on device reset", () => {

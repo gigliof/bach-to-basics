@@ -4,7 +4,7 @@ import { TestScorer, type TestResult } from "../engine/TestScorer";
 import type { SheetBarBox } from "../utils/sheetEditing";
 import type { SheetNoteBox } from "../utils/sheetNoteLabels";
 import type { StaffBox } from "../utils/sheetStaves";
-import { reviewOnSheet, weakestBars } from "../utils/testReview";
+import { reviewOnSheet } from "../utils/testReview";
 
 describe("the notes of a test", () => {
   const run = (hit: number | null, scored = true) => {
@@ -36,20 +36,6 @@ describe("the notes of a test", () => {
     const s = new TestScorer(300);
     s.input(61, 1000, 2.5);
     expect(s.finish().wrongKeys).toEqual([{ midi: 61, seconds: 2.5 }]);
-  });
-});
-
-describe("weakestBars", () => {
-  const of = (...w: number[]) => weakestBars(new Map(w.map((n, i) => [i, n] as [number, number])));
-
-  it("finds the stretch with the most mistakes, without clean bars at its ends", () => {
-    expect(of(0, 1, 0, 3, 2, 0, 0, 0, 1)).toEqual({ from: 1, to: 4 });
-    expect(of(0, 0, 3, 0, 0, 0, 1)).toEqual({ from: 2, to: 2 });
-  });
-
-  it("is at most four bars, and nothing when there are no mistakes", () => {
-    expect(of(1, 1, 1, 1, 1, 1)).toEqual({ from: 0, to: 3 });
-    expect(of(0, 0)).toBeNull();
   });
 });
 
@@ -100,10 +86,9 @@ describe("the mistakes on the sheet", () => {
     ({ missedNotes: [], wrongKeys: [], offTime: [], ...r }) as unknown as TestResult;
   const review = (r: Partial<TestResult>) => reviewOnSheet(result(r), doc, boxes, bars, staves);
 
-  it("marks the written note for each time it's played, and loops its first", () => {
+  it("marks the written note for each time it's played", () => {
     const again = review({ missedNotes: ["n3"] });
     expect(again.marks).toEqual([{ kind: "missed", box: boxes[1] }]);
-    expect(again.weak).toEqual({ from: 1, to: 1, start: 2, end: 4 });
   });
 
   it("shows a note as missed when it was late the other time", () => {
@@ -137,6 +122,6 @@ describe("the mistakes on the sheet", () => {
   });
 
   it("ignores notes that aren't in the song any more", () => {
-    expect(review({ missedNotes: ["gone"] })).toEqual({ marks: [], wrong: [], weak: null });
+    expect(review({ missedNotes: ["gone"] })).toEqual({ marks: [], wrong: [] });
   });
 });

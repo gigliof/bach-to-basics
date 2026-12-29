@@ -9,7 +9,7 @@ import { useRoutine } from "../../store/routine";
 import { useAppStore } from "../../store/useAppStore";
 import { activeEar, stepAfter, timeLeft } from "../../utils/routine";
 import { DialogButton } from "../Dialog/Dialog";
-import { ROUTINE_BAR_HEIGHT } from "./routineBarHeight";
+import { StepBar } from "./StepBar";
 
 export function RoutineBar() {
   const { routine, begin, next, end } = useRoutine();
@@ -40,68 +40,29 @@ export function RoutineBar() {
   const away = activeEar(routine) ? !inEar : openId !== step.id && !loading;
 
   return (
-    <section
-      aria-label="Today's routine"
-      data-testid="routine-bar"
+    <StepBar
+      label="Today's routine"
+      testId="routine-bar"
       inert={appMode !== "practice" && !inEar}
-      className="flex-shrink-0"
-      style={{ height: ROUTINE_BAR_HEIGHT, background: "var(--color-surface)" }}
+      count={`${active + 1} of ${steps.length}`}
+      title={step.title}
+      hint={`${step.title}. ${step.detail}`}
+      status={over ? "Time's up" : `${timeLeft(step)} left`}
+      statusHint="Counts while you practise"
+      strong={over}
+      spoken={over ? `Time's up for ${step.title}` : ""}
+      progress={step.seconds / (step.minutes * 60)}
     >
-      <div
-        style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 10px" }}
-      >
-        <span style={{ fontSize: 11, color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>
-          {active + 1} of {steps.length}
-        </span>
-        <span
-          title={`${step.title}. ${step.detail}`}
-          className="title-hand"
-          style={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 18,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {step.title}
-        </span>
-        <span
-          title="Counts while you practise"
-          style={{
-            fontSize: 12,
-            fontWeight: over ? 600 : 400,
-            color: over ? "var(--color-accent-text)" : "var(--color-text-muted)",
-            whiteSpace: "nowrap",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {over ? "Time's up" : `${timeLeft(step)} left`}
-        </span>
-        <span className="sr-only" aria-live="polite">
-          {over ? `Time's up for ${step.title}` : ""}
-        </span>
-        <DialogButton onClick={end}>End</DialogButton>
-        {away ? (
-          <DialogButton primary onClick={() => void begin(active)}>
-            Go back
-          </DialogButton>
-        ) : (
-          <DialogButton primary onClick={() => void next()}>
-            {stepAfter(routine, active) === null ? "Finish" : "Next"}
-          </DialogButton>
-        )}
-      </div>
-      <div aria-hidden="true" style={{ height: 2, background: "var(--color-border)" }}>
-        <div
-          style={{
-            height: "100%",
-            width: `${Math.min(100, (step.seconds / (step.minutes * 60)) * 100)}%`,
-            background: "var(--color-accent)",
-          }}
-        />
-      </div>
-    </section>
+      <DialogButton onClick={end}>End</DialogButton>
+      {away ? (
+        <DialogButton primary onClick={() => void begin(active)}>
+          Go back
+        </DialogButton>
+      ) : (
+        <DialogButton primary onClick={() => void next()}>
+          {stepAfter(routine, active) === null ? "Finish" : "Next"}
+        </DialogButton>
+      )}
+    </StepBar>
   );
 }

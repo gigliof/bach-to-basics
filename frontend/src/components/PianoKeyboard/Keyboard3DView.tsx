@@ -31,7 +31,8 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
   const settings = useAppStore((s) => s.settings);
   const doc = useAppStore((s) => s.document);
   const { layoutMode } = settings;
-  const hands = settings.showHands && !!doc;
+  const fromMemory = useAppStore((s) => s.fromMemory);
+  const hands = settings.showHands && !!doc && !fromMemory;
   const heightNow = useCallback(
     () =>
       hands
@@ -97,9 +98,9 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
   const updateFaces = useCallback((seconds: number, force = false) => {
     const scene = sceneRef.current;
     if (!scene) return;
-    const { document: d, settings: s } = useAppStore.getState();
+    const { document: d, settings: s, fromMemory: covered } = useAppStore.getState();
     const cues =
-      s.showFingering && d
+      s.showFingering && d && !covered
         ? computeFingerCues(d.notes, seconds, {
             transpose: s.transposeSemitones,
             activeHands: s.activeHands,
@@ -177,6 +178,8 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
       if (e.status === "stopped") release(e);
     };
     const onNoteOn = (n: NoteEvent) => {
+      // From memory, only the keys you press light up
+      if (useAppStore.getState().fromMemory) return;
       state.sounding.set(n.midi, n.hand);
       scene.strike(n.midi);
       update();

@@ -1,4 +1,5 @@
 import { usePopover } from "../../hooks/usePopover";
+import { usePractiseBars } from "../../store/practiseBars";
 import { useScoreFix } from "../../store/scoreFix";
 import { useAppStore } from "../../store/useAppStore";
 import { isExerciseId } from "../../utils/exerciseId";
@@ -26,6 +27,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
     cancelTest,
     inkMode,
     setInkMode,
+    fromMemory,
   } = useAppStore();
   const { fixing, setFixing } = useScoreFix();
   const {
@@ -127,6 +129,39 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
             }
             onClick={choose(testing ? cancelTest : openTestSetup)}
           />
+          <MenuItem
+            label="Play from memory"
+            sublabel={
+              fromMemory
+                ? "on"
+                : !hasSheet
+                  ? "needs sheet music"
+                  : videoOn
+                    ? "hide the video first"
+                    : testing
+                      ? "not during a test"
+                      : ""
+            }
+            on={fromMemory}
+            enabled={fromMemory || (hasSheet && canTest && !testing)}
+            title={
+              fromMemory
+                ? "Stop playing from memory"
+                : "Learn the piece by heart: its bars are covered as you go"
+            }
+            disabledReason={
+              !hasSheet
+                ? "There's no sheet music to learn"
+                : videoOn
+                  ? "Hide the video to play from memory"
+                  : "Not now: a test is running, or there are no notes to play"
+            }
+            onClick={choose(() => {
+              const { end, setChoosing } = usePractiseBars.getState();
+              if (fromMemory) end();
+              else setChoosing(true);
+            })}
+          />
           <MenuLine />
           <MenuItem
             label="Play with a video"
@@ -142,7 +177,8 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
               label="Show the original"
               sublabel={beside === "original" ? "on" : "photo or PDF"}
               on={beside === "original"}
-              enabled
+              enabled={!fromMemory}
+              disabledReason="Not while playing from memory"
               title="The photo or PDF this was read from, next to the sheet music"
               onClick={choose(() => onBeside(beside === "original" ? null : "original"))}
             />

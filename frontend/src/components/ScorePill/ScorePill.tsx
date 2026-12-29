@@ -2,12 +2,7 @@ import { useEffect, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { useAccuracy } from "../../hooks/useAccuracy";
 import bus from "../../engine/EventBus";
-
-function scoreColor(score: number): string {
-  if (score >= 80) return "var(--color-success-text)";
-  if (score >= 50) return "var(--color-caution-text)";
-  return "var(--color-danger-text)";
-}
+import { scoreColor } from "../../utils/scoreColor";
 
 /**
  * Live score in the header, so it's visible in every view:

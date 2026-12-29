@@ -116,4 +116,14 @@ describe("TestScorer", () => {
     missed.input(62, 2500); // long over
     expect(missed.finish()).toMatchObject({ correct: 0, wrong: 1, missed: 1 });
   });
+
+  it("takes a key pressed early for the note after a mordent on the same key", () => {
+    const s = new TestScorer(300);
+    s.noteStarted(R(72), 1000, true, { midis: new Set([71, 72]), until: 1200 });
+    s.input(72, 1000);
+    s.input(71, 1080);
+    s.input(72, 1450);
+    s.noteStarted(R(72), 1500, true);
+    expect(s.finish()).toMatchObject({ correct: 2, wrong: 0, missed: 0 });
+  });
 });

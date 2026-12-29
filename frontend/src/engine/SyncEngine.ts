@@ -152,6 +152,8 @@ class SyncEngine {
   // and where the tested section ends. null = no test running.
   private testHands: Set<"left" | "right"> | null = null;
   private testEndSeconds: number | null = null;
+  /** Go back here when it ends (null: a test stops) */
+  private testBackTo: number | null = null;
 
   // ── Practice features ───────────────────────────────────────────────────────
   private renderOffsetMs = 0;
@@ -517,15 +519,20 @@ class SyncEngine {
     this.emitState(this._state.status);
   }
 
-  /** Start scoring a run: the app won't play these hands; ends at `endSeconds`. */
-  beginTest(hands: Set<"left" | "right">, endSeconds: number) {
+  /**
+   * Start scoring a run: the app won't play these hands; ends at `endSeconds`,
+   * stopping, or paused at `backTo` for another pass.
+   */
+  beginTest(hands: Set<"left" | "right">, endSeconds: number, backTo: number | null = null) {
     this.testHands = new Set(hands);
     this.testEndSeconds = endSeconds;
+    this.testBackTo = backTo;
   }
 
   endTest() {
     this.testHands = null;
     this.testEndSeconds = null;
+    this.testBackTo = null;
   }
 
   setWaitForHand(hand: "left" | "right" | "both") {
@@ -983,9 +990,14 @@ class SyncEngine {
       this.testEndSeconds !== null &&
       docSeconds >= this.testEndSeconds - 0.05
     ) {
+      const backTo = this.testBackTo;
       this.endTest();
       bus.emit("test:finished", {});
-      this.stop();
+      if (backTo === null) this.stop();
+      else {
+        this.pause();
+        this.seek(backTo);
+      }
       return;
     }
 

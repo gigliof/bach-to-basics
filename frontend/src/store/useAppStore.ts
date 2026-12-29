@@ -295,6 +295,8 @@ export interface AppState {
   /** The last Test of the open song, to show its mistakes on the sheet */
   testReview: { docId: string; result: TestResult } | null;
   reviewOpen: boolean;
+  /** Playing from memory: nothing may show the notes to come */
+  fromMemory: boolean;
 
   // ── Annotations ──────────────────────────────────────────────────────────
   /** Drawing on the sheet: the Pencil (or mouse) draws instead of editing */
@@ -374,6 +376,18 @@ export interface AppState {
   setReviewOpen: (on: boolean) => void;
 }
 
+/** While a few bars are practised (store/practiseBars.ts), Play plays their next pass */
+let playInstead: (() => void) | null = null;
+export const setPlayInstead = (play: (() => void) | null) => {
+  playInstead = play;
+};
+
+/** And their loop, speed and hands are not the song's: these stay saved */
+let held: Partial<AppSettings> | null = null;
+export const holdPractice = (settings: typeof held) => {
+  held = settings;
+};
+
 /** Cancels the test run in progress, if any. */
 let cancelTestRun: (() => void) | null = null;
 
@@ -419,7 +433,7 @@ function knownLayout(settings: AppSettings): AppSettings {
 }
 
 /** The view to open a document in: exercises and your songs each keep their own */
-function layoutFor(doc: MusicDocument, settings: AppSettings): LayoutMode {
+export function layoutFor(doc: MusicDocument, settings: AppSettings): LayoutMode {
   return isExerciseId(doc.id)
     ? settings.exerciseLayoutMode
     : settings.songLayoutMode || settings.layoutMode;
@@ -590,6 +604,7 @@ export const useAppStore = create<AppState>((set, get) => {
     testState: null,
     testReview: null,
     reviewOpen: false,
+    fromMemory: false,
     inkMode: false,
     inkHistory: { docId: null, past: [], future: [] },
 
@@ -1068,6 +1083,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     play: () => {
+      if (playInstead) return playInstead();
       const { settings, status } = get();
       // Speed trainer: seed the engine's current state before play
       if (settings.speedTrainer.enabled) {
@@ -1413,7 +1429,10 @@ useAppStore.subscribe(({ document: doc, settings }, prev) => {
 useAppStore.subscribe((state, prev) => {
   if (state.settings !== prev.settings) {
     clearTimeout(settingsSaveTimer);
-    settingsSaveTimer = setTimeout(() => saveSettings(useAppStore.getState().settings), 300);
+    settingsSaveTimer = setTimeout(
+      () => saveSettings({ ...useAppStore.getState().settings, ...held }),
+      300
+    );
   }
   // Only fully imported songs go into the library; later updates (sheet music
   // arriving from the backend, generated fingering, edits) re-save the song.
@@ -1425,6 +1444,7 @@ useAppStore.subscribe((state, prev) => {
   if (
     state.document &&
     state.document.id === practiceSongId &&
+    !held &&
     (state.tempoMultiplier !== prev.tempoMultiplier ||
       state.loopStart !== prev.loopStart ||
       state.loopEnd !== prev.loopEnd ||
@@ -1497,7 +1517,7 @@ async function touchSong(id: string, field: "openedAt" | "playedAt") {
 async function savePractice() {
   const { document: doc, library } = useAppStore.getState();
   const entry = doc && library.find((e) => e.id === doc.id);
-  if (!entry || doc.id !== practiceSongId) return;
+  if (!entry || doc.id !== practiceSongId || held) return;
   const updated = { ...entry, practice: currentPractice() };
   putEntry(updated);
   await saveSong(updated);

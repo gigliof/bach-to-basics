@@ -18,16 +18,24 @@ export interface TestRunOptions {
   hands: Set<TestHand>;
   fromSeconds: number;
   toSeconds: number;
+  /** Where to be when it ends, for another pass (not given: it stops) */
+  backTo?: number;
   onUpdate: (totals: TestTotals) => void;
   onFinish: (result: TestResult) => void;
   onCancel: () => void;
 }
 
+/** A note this close to the end of the section is the next one's */
+const AT_END_SECONDS = 0.02;
+
 /** Starts a run; returns a function that cancels it. */
 export function startTestRun(opts: TestRunOptions): () => void {
   const scorer = new TestScorer();
   const now = () => performance.now();
-  const isScored = (n: NoteEvent) => n.hand === "unknown" || opts.hands.has(n.hand as TestHand);
+  // (The first note after the section can sound just as it ends: it doesn't count)
+  const isScored = (n: NoteEvent) =>
+    n.startSeconds < opts.toSeconds - AT_END_SECONDS &&
+    (n.hand === "unknown" || opts.hands.has(n.hand as TestHand));
   let active = true;
   // Where the piece is between two notes, counted from the last one
   let last: { at: number; seconds: number } | null = null;
@@ -96,7 +104,7 @@ export function startTestRun(opts: TestRunOptions): () => void {
   bus.on("transport:seek", cancel);
   bus.on("test:finished", onFinished);
 
-  syncEngine.beginTest(opts.hands, opts.toSeconds);
+  syncEngine.beginTest(opts.hands, opts.toSeconds, opts.backTo);
   syncEngine.play(opts.fromSeconds).catch(cancel);
   return cancel;
 }

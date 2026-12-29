@@ -18,9 +18,11 @@ import { TransportControls } from "../components/Transport/TransportControls";
 import type { Beside } from "../components/Transport/ToolsMenu";
 import { SettingsPanel } from "../components/Settings/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
+import { PractiseBar } from "../components/Test/PractiseBar";
 import { TestDialogs } from "../components/Test/TestDialogs";
 import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";
 import { ScorePill } from "../components/ScorePill/ScorePill";
+import { usePractiseBars } from "../store/practiseBars";
 import { COLOR_PRESET_VALUES, useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
 import { syncEngine } from "../engine/SyncEngine";
@@ -107,6 +109,8 @@ export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   usePracticeTracker();
   const [focus, setFocus] = useFocusMode();
+  const fromMemory = useAppStore((s) => s.fromMemory);
+  const practising = usePractiseBars((s) => !!s.session && !s.session.done);
   // The photo / PDF a score was read from, next to it (Sheet view)
   const [originalShown, setOriginalShown] = useState(false);
   // The YouTube video, in the same place: open for this song only, and only
@@ -275,6 +279,8 @@ export function PracticeView() {
   );
 
   const { layoutMode } = settings;
+  // Not from memory: it's the sheet itself
+  const original = originalShown && !fromMemory ? doc?.original : undefined;
   const videoShown = !!doc && video?.song === doc.id && layoutMode === "sheet";
   // Another song: its video doesn't open by itself, nor this one on the way back
   if (video && doc && video.song !== doc.id) setVideo(null);
@@ -284,13 +290,7 @@ export function PracticeView() {
     setAppMode("practice");
   };
   const beside: Beside =
-    layoutMode !== "sheet"
-      ? null
-      : videoShown
-        ? "video"
-        : originalShown && doc?.original
-          ? "original"
-          : null;
+    layoutMode !== "sheet" ? null : videoShown ? "video" : original ? "original" : null;
   const showBeside = (next: Beside) => {
     if (next && layoutMode !== "sheet") setLayout("sheet");
     else if (!next && videoShown) setLayout(video.from);
@@ -408,7 +408,13 @@ export function PracticeView() {
                   role="radio"
                   aria-checked={layoutMode === mode}
                   onClick={() => setLayout(mode)}
-                  title={TAB_TITLES[mode]}
+                  // (the falling notes would give it all away)
+                  disabled={fromMemory && mode !== "sheet"}
+                  title={
+                    fromMemory && mode !== "sheet"
+                      ? "Not while playing from memory"
+                      : TAB_TITLES[mode]
+                  }
                   aria-label={TAB_TITLES[mode]}
                   className="transition-all font-semibold touch-hit hit-seg"
                   style={{
@@ -419,7 +425,8 @@ export function PracticeView() {
                     background: layoutMode === mode ? "var(--color-accent)" : "transparent",
                     color:
                       layoutMode === mode ? "var(--color-on-accent)" : "var(--color-text-muted)",
-                    cursor: "pointer",
+                    cursor: fromMemory ? "default" : "pointer",
+                    opacity: fromMemory && mode !== "sheet" ? 0.4 : 1,
                   }}
                 >
                   {TAB_LABELS[mode]}
@@ -468,8 +475,8 @@ export function PracticeView() {
         </div>
       </header>
 
-      {/* The step of today's routine being practised, if any */}
-      {!focus && <RoutineBar />}
+      {/* The hardest bars being practised, or the step of today's routine */}
+      {!focus && (practising ? <PractiseBar /> : <RoutineBar />)}
 
       {/* ── Main content - layout-aware ──────────────────────────────────────
           Single vertical column. The piano keyboard is a SINGLETON pinned at the
@@ -490,10 +497,10 @@ export function PracticeView() {
         >
           {/* Dedicated Sheet mode: full-height vertical page */}
           {layoutMode === "sheet" &&
-            (originalShown && doc?.original ? (
+            (original ? (
               // Side by side from 900 px, one above the other below (iPad upright)
               <div key="sheet-split" className="original-split">
-                <OriginalPanel original={doc.original} onClose={() => setOriginalShown(false)} />
+                <OriginalPanel original={original} onClose={() => setOriginalShown(false)} />
                 <SheetMusicView key="sheet-full" />
               </div>
             ) : videoShown ? (
