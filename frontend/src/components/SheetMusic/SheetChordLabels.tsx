@@ -1,3 +1,4 @@
+import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
 import { useMemo } from "react";
 import { spreadLabels } from "../../utils/chordNames";
 import { useAppStore } from "../../store/useAppStore";
@@ -37,7 +38,7 @@ export function SheetChordLabels({
   const placed = useMemo(() => {
     if (!layout || chords.length === 0) return [];
     const ctx = document.createElement("canvas").getContext("2d");
-    if (ctx) ctx.font = `700 ${size}px ${getComputedStyle(document.body).fontFamily}`;
+    if (ctx) ctx.font = `700 ${size * UI_FONT_SCALE}px ${UI_FONT}`;
     const items = chords.flatMap((c) => {
       const at = layout.anchors.get(c.start);
       if (!at) return [];

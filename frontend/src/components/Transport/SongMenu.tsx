@@ -81,7 +81,7 @@ export function SongMenu() {
         aria-expanded={menuOpen}
       >
         <span style={{ minWidth: 0 }}>
-          <span className="truncate" style={{ display: "block", fontSize: 13, fontWeight: 600 }}>
+          <span className="truncate title-hand" style={{ display: "block", fontSize: 18 }}>
             {name}
           </span>
           <span

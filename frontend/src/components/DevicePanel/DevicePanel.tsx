@@ -1,3 +1,4 @@
+import { DialogButton } from "../Dialog/Dialog";
 import { useEffect, useRef, useState } from "react";
 import { WebMidi } from "webmidi";
 import { syncEngine } from "../../engine/SyncEngine";
@@ -178,14 +179,15 @@ export function DevicePanel() {
           title="MIDI unavailable"
           className="flex items-center gap-1.5 text-xs font-semibold shrink-0"
           style={{
-            padding: "4px 10px",
-            borderRadius: 999,
+            height: 30, // as the buttons beside it
+            padding: "0 10px",
+            borderRadius: 10,
             fontSize: 12,
             cursor: "pointer",
             fontFamily: "inherit",
             color: "var(--color-warning-text)",
             background: "var(--color-warning-subtle)",
-            border: "1px solid var(--color-warning-border)",
+            border: "1.5px solid var(--color-line)",
           }}
         >
           ⚠ MIDI
@@ -197,9 +199,7 @@ export function DevicePanel() {
             aria-label="MIDI unavailable"
             style={{ ...popoverStyle, width: 280, padding: 12 }}
           >
-            <div
-              style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)", marginBottom: 6 }}
-            >
+            <div className="title-hand" style={{ fontSize: 22, marginBottom: 6 }}>
               {midiProblem?.kind === "unsupported" ? "No MIDI in this browser" : "MIDI is blocked"}
             </div>
             <div
@@ -217,25 +217,11 @@ export function DevicePanel() {
               You can still play along on the on-screen keys.
             </div>
             {midiProblem?.kind === "blocked" && (
-              <button
-                onClick={retry}
-                disabled={retrying}
-                style={{
-                  marginTop: 10,
-                  padding: "6px 12px",
-                  borderRadius: 7,
-                  border: "1px solid var(--color-border)",
-                  background: "var(--color-surface-2)",
-                  color: "var(--color-text)",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  fontFamily: "inherit",
-                  cursor: retrying ? "wait" : "pointer",
-                  opacity: retrying ? 0.6 : 1,
-                }}
-              >
-                {retrying ? "Trying" : "Try again"}
-              </button>
+              <div style={{ marginTop: 10 }}>
+                <DialogButton onClick={() => void retry()} disabled={retrying}>
+                  {retrying ? "Trying" : "Try again"}
+                </DialogButton>
+              </div>
             )}
           </div>
         )}
@@ -259,15 +245,14 @@ export function DevicePanel() {
         className="flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
         style={{
           background: connected ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
-          border: connected
-            ? "1px solid var(--color-success-border)"
-            : "1px solid var(--color-warning-border)",
+          border: "1.5px solid var(--color-line)",
           color: connected ? "var(--color-success-text)" : "var(--color-warning-text)",
           cursor: "pointer",
           maxWidth: 200,
-          borderRadius: 999,
+          borderRadius: 10,
           fontSize: 12,
-          padding: connected ? "4px 10px" : "5px 12px",
+          height: 30, // as the buttons beside it
+          padding: "0 10px",
         }}
       >
         {connected ? (
@@ -305,7 +290,7 @@ export function DevicePanel() {
             style={{
               padding: "8px 12px",
               color: "var(--color-text-muted)",
-              borderBottom: "1px solid var(--color-border)",
+              borderBottom: "1.5px solid var(--color-line)",
             }}
           >
             MIDI Input
@@ -386,8 +371,8 @@ const popoverStyle: React.CSSProperties = {
   top: "calc(100% + 6px)",
   right: 0,
   background: "var(--color-surface)",
-  border: "1px solid var(--color-border)",
-  borderRadius: 8,
+  border: "1.5px solid var(--color-line)",
+  borderRadius: 10,
   boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
   zIndex: 100,
 };
@@ -408,11 +393,9 @@ function PedalIndicator() {
       className="text-xs font-semibold shrink-0 transition-colors"
       style={{
         padding: "4px 9px",
-        borderRadius: 999,
+        borderRadius: 10,
         fontSize: 11,
-        border: down
-          ? "1px solid var(--color-accent-subtle-border)"
-          : "1px solid var(--color-border)",
+        border: down ? "1.5px solid var(--color-line)" : "1px solid var(--color-border)",
         background: down ? "var(--color-accent-subtle)" : "transparent",
         color: down ? "var(--color-accent-text)" : "var(--color-text-muted)",
         opacity: down ? 1 : 0.6,

@@ -43,11 +43,14 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         style={{
+          // Its own layer, so .action-lines can lie between it and its contents
+          position: "relative",
+          isolation: "isolate",
           width: "100%",
           maxWidth,
           background: "var(--color-surface)",
           color: "var(--color-text)",
-          border: "1px solid var(--color-border)",
+          border: "1.5px solid var(--color-line)",
           borderRadius: 12,
           boxShadow: "0 16px 48px rgba(0,0,0,0.45)",
           padding: 20,
@@ -58,7 +61,7 @@ export function Dialog({
           lineHeight: 1.5,
         }}
       >
-        <h2 id={titleId} style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+        <h2 id={titleId} className="title-hand" style={{ fontSize: 22 }}>
           {title}
         </h2>
         {children}
@@ -77,6 +80,8 @@ export function DialogButton({
   autoFocus,
   disabled,
   label,
+  title,
+  testId,
   children,
 }: {
   primary?: boolean;
@@ -85,6 +90,8 @@ export function DialogButton({
   disabled?: boolean;
   /** Spoken instead of its text, where that alone isn't clear */
   label?: string;
+  title?: string;
+  testId?: string;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -94,19 +101,23 @@ export function DialogButton({
   return (
     <button
       ref={ref}
+      className="press"
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      title={title}
+      data-testid={testId}
       style={{
+        flexShrink: 0,
         opacity: disabled ? 0.6 : 1,
         height: 32,
         padding: "0 14px",
-        borderRadius: 7,
+        borderRadius: 10,
         fontSize: 13,
         fontWeight: 600,
         fontFamily: "inherit",
-        cursor: disabled ? "not-allowed" : "pointer",
-        border: primary ? "none" : "1px solid var(--color-border)",
+        cursor: disabled ? "default" : "pointer",
+        border: "1.5px solid var(--color-line)",
         background: primary ? "var(--color-accent)" : "var(--color-surface-2)",
         color: primary ? "var(--color-on-accent)" : "var(--color-text)",
       }}
@@ -136,8 +147,8 @@ export function Segmented<T extends string>({
         display: "flex",
         padding: 3,
         background: "var(--color-surface-2)",
-        borderRadius: 8,
-        border: "1px solid var(--color-border)",
+        borderRadius: 10,
+        border: "1.5px solid var(--color-line)",
         gap: 2,
       }}
     >
@@ -152,7 +163,7 @@ export function Segmented<T extends string>({
             style={{
               flex: 1,
               padding: "4px 10px",
-              borderRadius: 5,
+              borderRadius: 7,
               border: "none",
               background: active ? "var(--color-accent)" : "transparent",
               color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",

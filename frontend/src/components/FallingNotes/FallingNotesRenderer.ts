@@ -1,3 +1,4 @@
+import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
 import * as PIXI from "pixi.js";
 import { renderOnDemand } from "../../utils/renderOnDemand";
 import { isBlackKey, midiToNoteName, midiToPitch } from "@bach-to-basics/shared";
@@ -8,6 +9,7 @@ import type {
   CustomColors,
   NoteLabelMode,
   ImpactStyle,
+  NoteStyle,
 } from "../../store/useAppStore";
 import { COLOR_PRESET_VALUES } from "../../store/useAppStore";
 import type { SustainRange } from "@bach-to-basics/shared";
@@ -16,7 +18,11 @@ import { textColorOn } from "../../utils/sheetNoteLabels";
 import { isFlat } from "../../utils/noteSpelling";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
 import { ImpactEffects } from "./impactEffects";
+import { penOutline, penSeed } from "./penNote";
 import { ALL_KEYS, keyWindowAt, type KeyWindow } from "../../utils/keyWindow";
+
+/** The note names on the bars: read at a glance, so larger, and not thickened */
+const NOTE_LABEL_SCALE = UI_FONT_SCALE * 1.2;
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MIDI_MIN = 21;
@@ -95,6 +101,16 @@ function makeGradient(base: number): PIXI.FillGradient {
   });
 }
 
+/**
+ * The pen line: near black on a light background. In the dark that would vanish,
+ * so there it's a lighter tint of the note's own colour, whatever the theme.
+ */
+const PEN_INK = 0x23202b;
+const penInk = (noteColour: number, dark: boolean) =>
+  dark ? mixColor(noteColour, 0xffffff, 0.6) : PEN_INK;
+/** The pen's corners are rounder than a plain bar's for the same setting */
+const PEN_ROUNDER = 1.75;
+
 // ── NoteBar ───────────────────────────────────────────────────────────────────
 class NoteBar {
   container: PIXI.Container;
@@ -116,10 +132,10 @@ class NoteBar {
     this.label = new PIXI.Text({
       text: "",
       style: {
-        fontSize: 10,
+        fontSize: 10 * NOTE_LABEL_SCALE,
         fill: 0xffffff,
-        fontFamily: "Space Grotesk, system-ui, sans-serif",
-        fontWeight: "700",
+        fontFamily: UI_FONT,
+        fontWeight: "400",
       },
     });
     this.label.anchor.set(0.5, 0.5);
@@ -137,7 +153,9 @@ class NoteBar {
     baseColor: number,
     labelText: string,
     cornerRadius: number,
-    showOutline: boolean
+    showOutline: boolean,
+    noteStyle: NoteStyle,
+    dark: boolean
   ) {
     this.note = note;
     this.active = true;
@@ -151,9 +169,39 @@ class NoteBar {
     this.container.scale.x = 1;
     this.label.scale.x = 1;
 
-    const r = Math.min(cornerRadius, barWidth * 0.25);
     this.bg.clear();
+    if (noteStyle === "pen")
+      this.drawPen(note.id, barWidth, barHeight, cornerRadius, baseColor, penInk(baseColor, dark));
+    else this.drawClean(barWidth, barHeight, cornerRadius, gradient, baseColor, showOutline);
 
+    // Label - position updated each tick for tall notes via updateLabelY()
+    // Scale font to fit the bar: tiny bars (≤ 8 px tall or black-key narrow)
+    // use size 6-7 so the text doesn't dwarf the note; normal bars use 10.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (this.label.style as any).fontSize =
+      (barHeight <= 8 ? 6 : barWidth <= (labelText.length > 1 ? 15 : 11) ? 7 : 10) *
+      NOTE_LABEL_SCALE;
+    this.label.style.fill = textColorOn(`#${baseColor.toString(16).padStart(6, "0")}`);
+    this.label.text = labelText;
+    this.label.x = barWidth / 2;
+    this.label.y = barHeight / 2;
+    // Show labels whenever the bar is tall enough to hold the text (≥ 6 px)
+    // and wide enough to be legible (≥ 7 px).  The 6 px threshold means even
+    // the minimum-height (minNoteHeight=8) bars get a label; at tiny sizes the
+    // font is already scaled down to 6-7 px so overflow is imperceptible.
+    this.labelWanted = labelText.length > 0 && barHeight > 6 && barWidth > 7;
+    this.label.visible = this.labelWanted;
+  }
+
+  private drawClean(
+    barWidth: number,
+    barHeight: number,
+    cornerRadius: number,
+    gradient: PIXI.FillGradient,
+    baseColor: number,
+    showOutline: boolean
+  ) {
+    const r = Math.min(cornerRadius, barWidth * 0.25);
     // Gradient fill (mixColor-based stops, always colored, never pure white)
     this.bg.roundRect(0, 0, barWidth, barHeight, r);
     this.bg.fill(gradient);
@@ -172,23 +220,21 @@ class NoteBar {
     } else {
       this.bg.stroke({ width: 1, color: mixColor(baseColor, 0x000000, 0.3), alpha: 0.45 });
     }
+  }
 
-    // Label - position updated each tick for tall notes via updateLabelY()
-    // Scale font to fit the bar: tiny bars (≤ 8 px tall or black-key narrow)
-    // use size 6-7 so the text doesn't dwarf the note; normal bars use 10.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (this.label.style as any).fontSize =
-      barHeight <= 8 ? 6 : barWidth <= (labelText.length > 1 ? 15 : 11) ? 7 : 10;
-    this.label.style.fill = textColorOn(`#${baseColor.toString(16).padStart(6, "0")}`);
-    this.label.text = labelText;
-    this.label.x = barWidth / 2;
-    this.label.y = barHeight / 2;
-    // Show labels whenever the bar is tall enough to hold the text (≥ 6 px)
-    // and wide enough to be legible (≥ 7 px).  The 6 px threshold means even
-    // the minimum-height (minNoteHeight=8) bars get a label; at tiny sizes the
-    // font is already scaled down to 6-7 px so overflow is imperceptible.
-    this.labelWanted = labelText.length > 0 && barHeight > 6 && barWidth > 7;
-    this.label.visible = this.labelWanted;
+  /** The line's shape is the note's own, and it falls with it unchanged */
+  private drawPen(
+    id: string,
+    barWidth: number,
+    barHeight: number,
+    cornerRadius: number,
+    baseColor: number,
+    ink: number
+  ) {
+    const r = Math.min(cornerRadius * PEN_ROUNDER, barWidth * 0.33);
+    const { outer, inner } = penOutline(barWidth, barHeight, r, penSeed(id));
+    this.bg.poly(outer).fill(ink);
+    this.bg.poly(inner).fill(baseColor);
   }
 
   /** Update just the label text on an already-configured bar. Cheap: no re-rendering of bg. */
@@ -263,6 +309,8 @@ export interface FallingNotesOptions {
   minNoteHeight?: number; // default 8
   /** Border radius for note bars (0 = sharp, 12 = pill) */
   noteCornerRadius?: number; // default 4
+  /** Drawn with a pen, or plain bars */
+  noteStyle?: NoteStyle;
   /** Draw horizontal beat/measure lines across the canvas */
   showBeatLines?: boolean;
   /** Pre-computed beat start times in seconds */
@@ -297,8 +345,6 @@ export class FallingNotesRenderer {
   private gradientCache = new Map<number, PIXI.FillGradient>();
 
   private effects!: ImpactEffects;
-  /** The moment of the song drawn last */
-  private lastTick: number | null = null;
   private measureLayer!: PIXI.Container;
   private gridLayer!: PIXI.Graphics;
   private beatLayer!: PIXI.Graphics;
@@ -364,9 +410,9 @@ export class FallingNotesRenderer {
       const t = new PIXI.Text({
         text: "",
         style: {
-          fontSize: 11,
+          fontSize: 11 * UI_FONT_SCALE,
           fill: 0xa855f7,
-          fontFamily: "Space Grotesk, system-ui, sans-serif",
+          fontFamily: UI_FONT,
           fontStyle: "italic",
           fontWeight: "700",
         },
@@ -390,9 +436,9 @@ export class FallingNotesRenderer {
       const t = new PIXI.Text({
         text: "",
         style: {
-          fontSize: 11,
+          fontSize: 11 * UI_FONT_SCALE,
           fill: 0x8896b8,
-          fontFamily: "Space Grotesk, system-ui, sans-serif",
+          fontFamily: UI_FONT,
           fontWeight: "600",
         },
       });
@@ -579,7 +625,9 @@ export class FallingNotesRenderer {
       base,
       this.noteLabel(note),
       this.opts.noteCornerRadius ?? 4,
-      this.opts.showNoteOutline ?? false
+      this.opts.showNoteOutline ?? false,
+      this.opts.noteStyle ?? "pen",
+      this.opts.darkMode !== false
     );
     this.active.set(note.id, bar);
   }
@@ -631,12 +679,9 @@ export class FallingNotesRenderer {
 
     const minH = this.opts.minNoteHeight ?? 8;
     const cornerRadius = this.opts.noteCornerRadius ?? 4;
-    const impactStyle = this.opts.impactStyle ?? "bloom";
+    const impactStyle = this.opts.impactStyle ?? "off";
     const now = performance.now();
-    const elapsed = currentSeconds - (this.lastTick ?? currentSeconds);
-    this.lastTick = currentSeconds;
     this.effects.lineY = height;
-    const falling: Parameters<ImpactEffects["trail"]>[0] = [];
     const doSustained = this.opts.showSustainedNotes ?? false;
     const sustainActive = doSustained && this.isSustainActive(currentSeconds);
 
@@ -655,16 +700,6 @@ export class FallingNotesRenderer {
         }
       }
       if (bar.impactFired && currentSeconds >= bar.note.endSeconds) this.effects.release(id, now);
-      if (impactStyle === "trail" && bar.container.y + barHeight < hitY) {
-        const width = this.barWidth(bar.note.midi);
-        falling.push({
-          x: bar.container.x + width / 2,
-          width,
-          top: bar.container.y,
-          bottom: bar.container.y + barHeight,
-          color: bar.baseColor,
-        });
-      }
 
       // ── Recycle ─────────────────────────────────────────────────────────────
       if (bar.container.y > hitY + 60) {
@@ -705,9 +740,6 @@ export class FallingNotesRenderer {
         this.sustainedNoteLayer.fill({ color: sn.baseColor, alpha });
       }
     }
-
-    // Only while the song moves on: not for a still frame, nor after a jump
-    if (elapsed > 0 && elapsed < 0.2) this.effects.trail(falling, elapsed * 1000, now);
 
     // Update measure number labels
     if (this.opts.showMeasureNums && this.opts.measureStarts?.length) {
@@ -832,7 +864,6 @@ export class FallingNotesRenderer {
       this.pool.push(bar);
     }
     this.active.clear();
-    this.lastTick = null;
     this.effects?.releaseAll(performance.now());
     this.sustainedNotes.clear();
     this.sustainedNoteLayer?.clear();
@@ -874,6 +905,8 @@ export class FallingNotesRenderer {
       ("flats" in opts && opts.flats !== this.opts.flats) ||
       ("fallingNotesLabelMode" in opts &&
         opts.fallingNotesLabelMode !== this.opts.fallingNotesLabelMode) ||
+      ("darkMode" in opts && opts.darkMode !== this.opts.darkMode) ||
+      ("noteStyle" in opts && opts.noteStyle !== this.opts.noteStyle) ||
       ("showNoteOutline" in opts && opts.showNoteOutline !== this.opts.showNoteOutline);
 
     // Fingering toggle is cheaper - re-label active bars in place rather than

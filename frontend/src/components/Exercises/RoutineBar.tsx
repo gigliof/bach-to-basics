@@ -55,12 +55,11 @@ export function RoutineBar() {
         </span>
         <span
           title={`${step.title}. ${step.detail}`}
+          className="title-hand"
           style={{
             flex: 1,
             minWidth: 0,
-            fontSize: 13,
-            fontWeight: 600,
-            color: "var(--color-text)",
+            fontSize: 18,
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",

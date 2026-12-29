@@ -1,7 +1,9 @@
+import { KEY_LOOKS, type PianoTheme as Theme } from "./keyLooks";
 /**
  * The 88 keys of the 3D keyboard, drawn like the flat one (PianoKeyboard): the
  * same colours, gradients, rounded corners and glow, on real keys that go down.
  */
+import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
 import {
   CanvasTexture,
   Color,
@@ -30,7 +32,6 @@ import {
 import { hexToNum, lighten } from "../../utils/colorUtils";
 import { textColorOn } from "../../utils/sheetNoteLabels";
 
-const FONT = "Space Grotesk, system-ui, sans-serif";
 const WHITE_WIDTH = KEY - 0.0007;
 const BLACK_WIDTH = KEY * 0.58;
 /** Room around a badge's circle for its white ring */
@@ -67,13 +68,6 @@ interface Key {
   /** What the badge shows */
   cue: KeyFace["badge"];
 }
-
-type Theme = "white" | "ivory";
-/** Top, middle and front of a white key */
-const WHITES: Record<Theme, [string, string, string]> = {
-  white: ["#c4c4bc", "#f5f5f0", "#e4e4dc"],
-  ivory: ["#cdc8a8", "#fff8e7", "#e8e0c8"],
-};
 
 const css = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
@@ -121,15 +115,15 @@ function drawKey(black: boolean, theme: Theme, glow: KeyGlow | null): HTMLCanvas
     }
   } else if (black) {
     fill([
-      [0, "#34343f"],
-      [0.18, "#1c1c24"],
-      [0.82, "#141419"],
-      [1, "#3a3a46"],
+      [0, KEY_LOOKS[theme].sharp[0]],
+      [0.18, KEY_LOOKS[theme].sharp[1]],
+      [0.82, KEY_LOOKS[theme].sharp[2]],
+      [1, KEY_LOOKS[theme].sharp[3]],
     ]);
     block("rgba(0,0,0,0.35)", 0, 0, px, h);
     block("rgba(0,0,0,0.35)", w - px, 0, px, h);
   } else {
-    const [top, middle, front] = WHITES[theme];
+    const [top, middle, front] = KEY_LOOKS[theme].natural;
     fill([
       [0, top],
       [0.07, middle],
@@ -156,7 +150,7 @@ function drawKey(black: boolean, theme: Theme, glow: KeyGlow | null): HTMLCanvas
     g.globalAlpha = 1;
   }
   if (!black && !on) {
-    g.strokeStyle = "#9a9a90";
+    g.strokeStyle = KEY_LOOKS[theme].border;
     g.lineWidth = 1.4 * px;
     g.beginPath();
     g.roundRect(0, 0, w, h, [0, 0, 4 * px, 4 * px]);
@@ -200,8 +194,8 @@ export class KeyboardMesh {
   private shortened = 1;
   private keyPixels = 23;
   private readonly sides = {
-    white: new MeshLambertMaterial({ color: WHITES.white[2] }),
-    black: new MeshLambertMaterial({ color: "#26262f" }),
+    white: new MeshLambertMaterial({ color: KEY_LOOKS.white.natural[2] }),
+    black: new MeshLambertMaterial({ color: KEY_LOOKS.white.sharpSide }),
   };
 
   constructor() {
@@ -257,7 +251,7 @@ export class KeyboardMesh {
   }
 
   private topFor(black: boolean, glow: KeyGlow | null): CanvasTexture {
-    const id = `${black ? "black" : this.theme}|${glow ? glow.kind + glow.color : ""}`;
+    const id = `${black ? "black" : ""}${this.theme}|${glow ? glow.kind + glow.color : ""}`;
     let texture = this.tops.get(id);
     if (!texture) {
       texture = new CanvasTexture(drawKey(black, this.theme, glow));
@@ -270,7 +264,9 @@ export class KeyboardMesh {
 
   setTheme(theme: Theme) {
     this.theme = theme;
-    this.sides.white.color = new Color(WHITES[theme][2]);
+    this.sides.white.color = new Color(KEY_LOOKS[theme].natural[2]);
+    this.sides.black.color = new Color(KEY_LOOKS[theme].sharpSide);
+    for (const key of this.keys.values()) if (key.label) key.label.drawn = "";
   }
 
   /**
@@ -293,8 +289,8 @@ export class KeyboardMesh {
     const { label, badge } = face;
     if (label || key.label)
       this.write((key.label ??= this.addText(key, 0.6)), label, (g, w, h) => {
-        g.fillStyle = key.black ? "#aaaaaa" : "#6b7280";
-        g.font = `600 ${w * (key.black ? 0.55 : 0.42)}px ${FONT}`;
+        g.fillStyle = key.black ? KEY_LOOKS[this.theme].sharpLabel : KEY_LOOKS[this.theme].label;
+        g.font = `600 ${w * (key.black ? 0.55 : 0.42) * UI_FONT_SCALE}px ${UI_FONT}`;
         g.fillText(label, w / 2, h / 2);
       });
     key.cue = badge;
@@ -322,7 +318,7 @@ export class KeyboardMesh {
       g.fill();
       g.stroke();
       g.fillStyle = textColorOn(cue!.color);
-      g.font = `700 ${Math.max(8, size * 0.62) * px}px ${FONT}`;
+      g.font = `700 ${Math.max(8, size * 0.62) * px * UI_FONT_SCALE}px ${UI_FONT}`;
       g.fillText(cue!.text, w / 2, w * 0.52);
     });
   }

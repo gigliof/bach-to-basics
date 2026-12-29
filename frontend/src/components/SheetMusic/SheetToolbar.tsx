@@ -1,4 +1,5 @@
 /** What the bars of tools over the sheet share (SheetInk, SheetFix) */
+import { DialogButton } from "../Dialog/Dialog";
 import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { iconProps } from "./sheetToolbarStyle";
 
@@ -126,6 +127,7 @@ export function ConfirmButton({
   return (
     <button
       type="button"
+      className="press"
       data-testid={testId}
       disabled={disabled}
       title={title}
@@ -137,17 +139,17 @@ export function ConfirmButton({
         height: 32,
         flexShrink: 0,
         padding: "0 10px",
-        borderRadius: 999,
-        fontSize: 12,
+        borderRadius: 10,
+        fontSize: 13,
         fontWeight: 600,
         fontFamily: "inherit",
         whiteSpace: "nowrap",
         cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.4 : 1,
-        border: `1px solid ${asking ? "color-mix(in srgb, var(--color-danger) 55%, transparent)" : "var(--color-border)"}`,
+        opacity: disabled ? 0.6 : 1,
+        border: `1.5px solid ${asking ? "color-mix(in srgb, var(--color-danger) 55%, transparent)" : "var(--color-line)"}`,
         background: asking
           ? "color-mix(in srgb, var(--color-danger) 8%, transparent)"
-          : "transparent",
+          : "var(--color-surface-2)",
         color: asking ? "var(--color-danger-text)" : "var(--color-text-muted)",
       }}
     >
@@ -166,26 +168,8 @@ export function DoneButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      data-testid={testId}
-      title={title}
-      onClick={onClick}
-      style={{
-        height: 32,
-        flexShrink: 0,
-        padding: "0 12px",
-        borderRadius: 999,
-        fontSize: 12,
-        fontWeight: 700,
-        fontFamily: "inherit",
-        cursor: "pointer",
-        border: "none",
-        background: "var(--color-accent)",
-        color: "var(--color-on-accent)",
-      }}
-    >
+    <DialogButton primary testId={testId} title={title} onClick={onClick}>
       Done
-    </button>
+    </DialogButton>
   );
 }

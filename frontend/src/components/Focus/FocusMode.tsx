@@ -23,10 +23,10 @@ export function FocusControls({ onExit }: { onExit: () => void }) {
         zIndex: 60,
         display: "flex",
         gap: 4,
-        padding: 4,
-        borderRadius: 999,
+        padding: "4px 4px 7px",
+        borderRadius: 10,
         background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         boxShadow: "0 6px 20px rgba(0,0,0,0.22)",
       }}
     >
@@ -60,16 +60,16 @@ function PillButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="touch-hit hit-inner"
+      className={`touch-hit hit-inner${accent ? " press" : ""}`}
       style={{
         width: 32,
         height: 32,
-        borderRadius: 999,
+        borderRadius: 10,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         cursor: "pointer",
-        border: accent ? "none" : "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         background: accent ? "var(--color-accent)" : "var(--color-surface-2)",
         color: accent ? "var(--color-on-accent)" : "var(--color-text-muted)",
       }}

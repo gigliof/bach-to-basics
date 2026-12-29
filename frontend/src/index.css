@@ -11,6 +11,14 @@
   --color-segment-raised: #3a3a72;
   --color-border: #2d2d55;
   --color-border-subtle: #232348;
+  /* The pen line around buttons, cards and dialogs; --color-border is for the
+     quiet lines that divide what's inside them */
+  --color-line: #7f82b4;
+
+  /* The start screen's halftone dots, and the paper of the speech balloon */
+  --color-dots-bg: #1f1f42;
+  --color-dots: #2d2d5c;
+  --color-balloon: #26264c;
 
   /* Accent */
   --color-accent: #8360cc;
@@ -18,9 +26,7 @@
   --color-accent-subtle: rgba(131, 96, 204, 0.18);
   --color-accent-subtle-border: rgba(131, 96, 204, 0.35);
   --color-accent-text: #c3a8ee;
-  /* Glow around accent buttons and tabs, and the faint wash behind the canvases */
   --color-accent-glow: rgba(131, 96, 204, 0.45);
-  --color-accent-wash: rgba(131, 96, 204, 0.07);
 
   /* Toggle switch inactive track */
   --color-toggle-off: #4a4f88;
@@ -70,13 +76,12 @@
   --fs-lg: 13px; /* inputs, menu items */
   --fs-xl: 15px; /* section titles */
   --fs-title: 18px;
+  /* Hand-lettered, for all of the app's text (on a canvas: utils/uiFont.ts) */
+  --font-text: "Patrick Hand", "Nunito Sans", system-ui, sans-serif;
+  --font-title: var(--font-text);
   --radius-sm: 5px; /* segments in panels, small buttons */
-  --radius-md: 8px; /* buttons, inputs, menus */
+  --radius-md: 10px; /* buttons, inputs, menus */
   --radius-lg: 12px; /* popovers, cards, dialogs */
-  --radius-pill: 999px; /* bar-level navigation segments, chips */
-  /* Segmented controls: pills (--radius-pill, 34 px with the group's padding)
-     for navigation in a bar (modes, views, Library sort); squared
-     (--radius-sm) for form choices inside a panel or dialog (Settings, Test). */
   --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.14); /* a raised segment */
   --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.22); /* menus, popovers */
   --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.45); /* dialogs */
@@ -91,6 +96,11 @@
   --color-segment-raised: #ffffff;
   --color-border: #dde1ea;
   --color-border-subtle: #eaecf4;
+  --color-line: #45496b;
+
+  --color-dots-bg: #e2e5f8;
+  --color-dots: #cbd0f0;
+  --color-balloon: #ffffff;
 
   /* Accent */
   --color-accent: #6668cf;
@@ -99,7 +109,6 @@
   --color-accent-subtle-border: rgba(102, 104, 207, 0.3);
   --color-accent-text: #5557bd;
   --color-accent-glow: rgba(102, 104, 207, 0.35);
-  --color-accent-wash: rgba(102, 104, 207, 0.06);
 
   /* Toggle switch inactive track */
   --color-toggle-off: #c1c9d6;
@@ -148,13 +157,18 @@ body,
   height: 100%;
   background: var(--color-bg);
   color: var(--color-text);
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-text);
+  /* It looks smaller than others at the same size: drawn 15% larger */
+  font-size-adjust: 0.54;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+}
+
+/* Pictures and the score's own fonts keep the size they are given */
+svg,
+.sheet-thumb,
+.paste-text {
+  font-size-adjust: none;
 }
 
 /* ── Typography scale ──────────────────────────────────────────────────────── */
@@ -163,6 +177,303 @@ body,
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--color-text-muted);
+}
+
+/* A title, or a song's name: the one weight the font has, at the size given
+   (the rest of the text is drawn 15% larger) */
+.title-hand {
+  font-family: var(--font-title);
+  font-size-adjust: none;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--color-text);
+}
+
+/* ── Start screen ──────────────────────────────────────────────────────────── */
+.halftone {
+  background: var(--color-dots-bg) radial-gradient(var(--color-dots) 24%, transparent 26%) 0 0 /
+    11px 11px;
+}
+.start-scene {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 88px;
+  width: 100%;
+  height: 100%;
+}
+.start-scene > .bach {
+  flex: 0 1 auto;
+  width: min(34vw, 380px, 90%);
+  height: auto;
+  max-height: 96%;
+}
+.start-balloon {
+  position: relative;
+  flex: 0 1 470px;
+  min-width: 0;
+  /* Beside his face, also where the screen is much taller than he is */
+  margin: auto 0 clamp(20px, 12vh, 130px);
+  padding: 26px 30px;
+}
+/* Too narrow for both side by side (a phone, a small window): Bach above */
+@media (max-width: 700px) {
+  .start-scene {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 34px;
+  }
+  .start-scene > .bach {
+    width: 110px;
+  }
+  .start-balloon {
+    flex: 0 0 auto;
+    width: min(100%, 380px);
+    margin: 0;
+    padding: 14px 16px;
+  }
+}
+
+.balloon-words {
+  position: relative;
+}
+
+/* ── Movement, as in a comic ───────────────────────────────────────────────── */
+/* Bach, the balloon, the main buttons and a new best. Never while music plays,
+   and nothing for whoever asked their device for less motion. */
+.press {
+  box-shadow: 0 3px 0 var(--color-line);
+}
+.press:disabled {
+  box-shadow: none;
+}
+.press:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--color-line);
+  transform: translateY(3px);
+}
+.bach-body {
+  transform-origin: 50px 100px;
+}
+/* Where the z's are without movement */
+.bach-z {
+  transform: translate(33px, -58px);
+}
+.bach-z:last-child {
+  transform: translate(43px, -69px);
+}
+/* Fills the dialog, with its middle on the score */
+.action-lines {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.action-lines svg {
+  position: absolute;
+  left: 50%;
+  top: 150px;
+  width: 640px;
+  height: 640px;
+  margin: -320px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .press {
+    transition:
+      transform 0.16s cubic-bezier(0.3, 1.7, 0.5, 1),
+      box-shadow 0.16s,
+      background 0.15s;
+  }
+  .press:active:not(:disabled) {
+    transition-duration: 0.05s;
+  }
+  /* Asleep, for a minute: a list can stay empty for long */
+  .bach-asleep .bach-body {
+    animation: bach-breathe 4s ease-in-out 15;
+  }
+  .bach-mouth {
+    animation: bach-snore 4s ease-in-out 15;
+  }
+  .bach-asleep .bach-z {
+    animation: bach-z 4s 1.5s linear 15 backwards;
+  }
+  .bach-asleep .bach-z:last-child {
+    animation-delay: 2.6s;
+  }
+  /* In thought, for a minute */
+  .bach-thinking .bach-body {
+    animation: bach-breathe 4s ease-in-out 15;
+  }
+  .bach-thought {
+    animation: bach-thought 4s ease-in-out 15 backwards;
+  }
+  .bach-listening .bach-body {
+    animation: bach-nod 1.1s ease-in-out infinite;
+  }
+  .bach-listening .bach-eyes {
+    animation: bach-look 4.4s infinite;
+  }
+  .bach-listening .bach-note {
+    animation: bach-note 2.2s ease-in-out infinite;
+  }
+  .bach-happy .bach-body {
+    animation: bach-hop 0.75s 0.25s;
+  }
+  .bach-star {
+    animation: bach-star 0.45s 0.45s backwards;
+  }
+  .balloon-paper {
+    transform-box: fill-box;
+    transform-origin: 0% 85%;
+    animation: balloon-pop 0.38s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+  .balloon-pen {
+    stroke-dasharray: 1;
+    animation: balloon-pen 0.62s 0.16s ease-out backwards;
+  }
+  .balloon-words {
+    animation: balloon-words 0.22s 0.5s backwards;
+  }
+  .action-lines svg {
+    animation: action-lines 0.5s cubic-bezier(0.2, 1.3, 0.5, 1);
+  }
+  .new-best {
+    animation: new-best 0.42s 0.18s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+  }
+}
+@media (max-width: 700px) {
+  .balloon-paper {
+    transform-origin: 50% 0%;
+  }
+}
+@keyframes bach-breathe {
+  50% {
+    transform: scale(1.012, 1.025);
+  }
+}
+/* In as he fills up, out as he sinks back */
+@keyframes bach-snore {
+  40% {
+    rx: 3.3px;
+    ry: 4.8px;
+  }
+  88% {
+    rx: 3.4px;
+    ry: 0.7px;
+  }
+}
+/* Out of his mouth as he breathes out, then up past his curls */
+@keyframes bach-z {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  12% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(28px, -38px) scale(0.85);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(38px, -74px) scale(1.2);
+  }
+}
+/* Each bubble comes, stays and goes */
+@keyframes bach-thought {
+  0%,
+  92%,
+  100% {
+    transform: scale(0);
+  }
+  12%,
+  80% {
+    transform: none;
+  }
+}
+@keyframes bach-nod {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+@keyframes bach-look {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  50%,
+  95% {
+    transform: translateX(-5px);
+  }
+}
+@keyframes bach-note {
+  50% {
+    transform: translate(4px, -6px) rotate(10deg);
+  }
+}
+@keyframes bach-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  18% {
+    transform: scale(1.05, 0.93);
+  }
+  50% {
+    transform: translateY(-9px) scale(0.97, 1.04);
+  }
+  80% {
+    transform: scale(1.04, 0.95);
+  }
+}
+@keyframes bach-star {
+  0% {
+    transform: scale(0) rotate(-30deg);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+}
+@keyframes balloon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+}
+@keyframes balloon-pen {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes balloon-words {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes action-lines {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes new-best {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-7deg);
+  }
 }
 
 /* ── Inputs & selects ──────────────────────────────────────────────────────── */
@@ -309,10 +620,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   height: 32px;
   min-width: 32px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--color-surface-2);
   color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-line);
   cursor: pointer;
   transition:
     background 0.12s,
@@ -338,8 +649,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   max-width: 100%;
   height: 40px;
   padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
   background: transparent;
   color: var(--color-text);
   font-family: inherit;
@@ -351,24 +662,22 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 .song-menu:hover,
 .song-menu[aria-expanded="true"] {
   background: var(--color-surface-2);
-  border-color: var(--color-border);
+  border-color: var(--color-line);
 }
 
 /* Primary play/pause button - circular, accent-colored */
 .t-btn.primary {
   background: var(--color-accent);
-  border-color: transparent;
   width: 40px;
   height: 40px;
   min-width: 40px;
   padding: 0;
   border-radius: 50%;
-  color: white;
-  box-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 50%, transparent);
+  color: var(--color-on-accent);
 }
 .t-btn.primary:hover:not(:disabled) {
   background: var(--color-accent-hover);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent) 65%, transparent);
+  color: var(--color-on-accent);
 }
 
 /* ── Stats ─────────────────────────────────────────────────────────────────── */
@@ -498,8 +807,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   line-height: 1.5;
   color: var(--color-text);
   background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 10px;
 }
 .paste-text::placeholder {
   color: var(--color-text-muted);
@@ -701,7 +1010,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
    - Black staff lines/noteheads to white (readable on dark background)
    - The container's background (--color-bg dark gray) shows through transparent SVG areas
    - Cursor/selection divs (.at-cursor-beat etc.) are NOT SVGs, so they keep their
-     natural purple accent colors - no pre-inversion math needed. */
+     natural accent colors - no pre-inversion math needed. */
 [data-theme="dark"] .sheet-dark-invert svg {
   filter: invert(1);
 }

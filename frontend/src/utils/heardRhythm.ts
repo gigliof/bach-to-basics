@@ -16,6 +16,8 @@ export interface HeardNote {
   end: number;
   /** 1-127 */
   velocity: number;
+  /** Where it's known: a MIDI file with a track for each */
+  hand?: "right" | "left";
 }
 
 export interface HeardRhythm {

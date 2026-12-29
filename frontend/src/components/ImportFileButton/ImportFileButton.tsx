@@ -1,10 +1,11 @@
 /**
  * The big "Import a file" button of the empty screens (Practice with nothing
- * open, an empty Library): accent fill, a soft glow that grows on hover.
+ * open, an empty Library).
  */
 export function ImportFileButton({ onClick }: { onClick: () => void }) {
   return (
     <button
+      className="press"
       onClick={onClick}
       style={{
         pointerEvents: "all",
@@ -14,23 +15,18 @@ export function ImportFileButton({ onClick }: { onClick: () => void }) {
         padding: "11px 28px",
         background: "var(--color-accent)",
         color: "var(--color-on-accent)",
-        border: "none",
+        border: "1.5px solid var(--color-line)",
         borderRadius: 10,
         fontSize: 14,
         fontWeight: 600,
         cursor: "pointer",
-        boxShadow: "0 0 24px var(--color-accent-glow)",
         fontFamily: "inherit",
-        transition: "all 0.15s",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.transform = "translateY(-1px)";
-        e.currentTarget.style.boxShadow =
-          "0 0 34px color-mix(in srgb, var(--color-accent) 60%, transparent)";
+        e.currentTarget.style.background = "var(--color-accent-hover)";
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.transform = "";
-        e.currentTarget.style.boxShadow = "0 0 24px var(--color-accent-glow)";
+        e.currentTarget.style.background = "var(--color-accent)";
       }}
     >
       <UploadIcon />

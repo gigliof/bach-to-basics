@@ -229,7 +229,7 @@ export function SheetFix({
             width: ring.size,
             height: ring.size,
             transform: "translate(-50%, -50%)",
-            borderRadius: 999,
+            borderRadius: 10,
             border: "2px solid var(--color-accent)",
             boxShadow: "0 0 0 3px color-mix(in srgb, var(--color-accent) 25%, transparent)",
             pointerEvents: "none",

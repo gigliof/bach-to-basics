@@ -3,6 +3,7 @@
  * (utils/routine.ts). Start goes through it step by step in Practice, under
  * RoutineBar; the same list, with what's been done, is where it ends.
  */
+import { Bach } from "../Bach/Bach";
 import { useEffect, useState } from "react";
 import { flushPracticeLog } from "../../hooks/usePracticeTracker";
 import {
@@ -68,8 +69,9 @@ export function Today({ level, hands }: { level: number; hands: RoutineHands }) 
           marginBottom: 8,
         }}
       >
-        <div>
-          <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>
+        {done && <Bach size={44} mood="happy" />}
+        <div style={{ flex: 1 }}>
+          <h2 className="title-hand" style={{ fontSize: 22 }}>
             {done ? "Done for today" : "Today's practice"}
           </h2>
           <p style={{ minHeight: 17, fontSize: 11, color: "var(--color-text-muted)" }}>
@@ -145,7 +147,7 @@ function Step({
         alignItems: "center",
         paddingRight: 10,
         background: "var(--color-surface)",
-        border: `1px solid ${hover ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+        border: `1.5px solid ${hover ? "var(--color-accent)" : "var(--color-line)"}`,
         borderRadius: 12,
         boxShadow: hover
           ? "0 4px 16px color-mix(in srgb, var(--color-accent) 12%, transparent)"
@@ -178,7 +180,7 @@ function Step({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            borderRadius: 999,
+            borderRadius: 10,
             fontSize: 12,
             fontWeight: 600,
             background: step.done ? "var(--color-success-subtle)" : "var(--color-accent-subtle)",
@@ -189,12 +191,10 @@ function Step({
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span
+            className="title-hand"
             style={{
               display: "block",
-              fontSize: 14,
-              fontWeight: 600,
-              lineHeight: 1.3,
-              color: "var(--color-text)",
+              fontSize: 18,
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -231,8 +231,8 @@ function Step({
         style={{
           width: 30,
           height: 30,
-          borderRadius: 7,
-          border: "1px solid var(--color-border)",
+          borderRadius: 10,
+          border: "1.5px solid var(--color-line)",
           background: "var(--color-surface-2)",
           color: "var(--color-text-muted)",
           opacity: step.seconds > 0 ? 0.4 : 1,

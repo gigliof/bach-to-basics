@@ -114,7 +114,7 @@ export function TransportControls(tools: ToolsMenuProps) {
     <div
       className="flex flex-col gap-1.5 flex-shrink-0 select-none"
       style={{
-        borderTop: "1px solid var(--color-border)",
+        borderTop: "1.5px solid var(--color-line)",
         background: "var(--color-surface)",
         // So the play button doesn't touch the edge of the window (here: a global
         // reset in index.css zeroes padding utilities)
@@ -268,7 +268,7 @@ export function TransportControls(tools: ToolsMenuProps) {
                   style={{
                     width: 32,
                     height: 32,
-                    borderRadius: 7,
+                    borderRadius: 10,
                     cursor: "pointer",
                     fontFamily: "inherit",
                     ...(active
@@ -280,13 +280,13 @@ export function TransportControls(tools: ToolsMenuProps) {
                             ? "var(--color-left-hand-text)"
                             : "var(--color-right-hand-text)",
                           border: isLeft
-                            ? "1px solid var(--color-left-hand-subtle-border)"
-                            : "1px solid var(--color-right-hand-subtle-border)",
+                            ? "1.5px solid var(--color-line)"
+                            : "1.5px solid var(--color-line)",
                         }
                       : {
                           background: "var(--color-surface-2)",
                           color: "var(--color-text-muted)",
-                          border: "1px solid var(--color-border)",
+                          border: "1.5px solid var(--color-line)",
                           opacity: 0.5,
                         }),
                   }}
@@ -324,8 +324,8 @@ export function TransportControls(tools: ToolsMenuProps) {
             <div
               className="flex items-center shrink-0"
               style={{
-                border: "1px solid var(--color-border)",
-                borderRadius: 7,
+                border: "1.5px solid var(--color-line)",
+                borderRadius: 10,
                 background: "var(--color-surface-2)",
               }}
             >
@@ -341,7 +341,7 @@ export function TransportControls(tools: ToolsMenuProps) {
                   padding: "0 8px",
                   background: "transparent",
                   border: "none",
-                  borderRight: "1px solid var(--color-border)",
+                  borderRight: "1.5px solid var(--color-line)",
                   color: loopActive ? "var(--color-accent-text)" : "var(--color-text-muted)",
                   fontSize: 11,
                   fontWeight: 700,
@@ -398,7 +398,7 @@ export function TransportControls(tools: ToolsMenuProps) {
                   padding: "0 8px",
                   background: "transparent",
                   border: "none",
-                  borderLeft: "1px solid var(--color-border)",
+                  borderLeft: "1.5px solid var(--color-line)",
                   color: loopActive ? "var(--color-accent-text)" : "var(--color-text-muted)",
                   fontSize: 11,
                   fontWeight: 700,
@@ -446,7 +446,7 @@ export function TransportControls(tools: ToolsMenuProps) {
                     ...speedPlace,
                     width: 220,
                     background: "var(--color-surface)",
-                    border: "1px solid var(--color-border)",
+                    border: "1.5px solid var(--color-line)",
                     borderRadius: 10,
                     boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
                     zIndex: 100,
@@ -505,7 +505,7 @@ export function TransportControls(tools: ToolsMenuProps) {
                         marginTop: 10,
                         width: "100%",
                         background: "var(--color-surface-2)",
-                        border: "1px solid var(--color-border)",
+                        border: "1.5px solid var(--color-line)",
                         borderRadius: 6,
                         color: "var(--color-accent-text)",
                         fontSize: 11,
@@ -549,7 +549,7 @@ function Btn({
 }) {
   return (
     <button
-      className={`t-btn${primary ? " primary" : ""}`}
+      className={`t-btn${primary ? " primary press" : ""}`}
       onClick={onClick}
       title={title}
       aria-label={ariaLabel ?? title}

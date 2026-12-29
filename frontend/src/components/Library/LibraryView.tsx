@@ -7,6 +7,8 @@
  * full screen under the header; the practice views stay mounted underneath,
  * so going back to Practice is instant (Escape works too).
  */
+import { HEADER_HEIGHT } from "../../utils/headerHeight";
+import { AsleepNote } from "../Bach/AsleepNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keySignatureToLabel } from "@bach-to-basics/shared";
 import { useAppStore } from "../../store/useAppStore";
@@ -117,14 +119,13 @@ export function LibraryView({
       data-testid="library"
       style={{
         position: "fixed",
-        top: 44, // under the header
+        top: HEADER_HEIGHT,
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
         overflowY: "auto",
-        background:
-          "radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-accent) 6%, transparent) 0%, transparent 60%), var(--color-notes-bg)",
+        background: "var(--color-notes-bg)",
       }}
     >
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 20px 40px" }}>
@@ -175,8 +176,8 @@ export function LibraryView({
                   fontFamily: "inherit",
                   color: "var(--color-text)",
                   background: "var(--color-surface)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: 8,
+                  border: "1.5px solid var(--color-line)",
+                  borderRadius: 10,
                 }}
               />
               <div
@@ -186,8 +187,8 @@ export function LibraryView({
                   display: "flex",
                   padding: 3,
                   background: "var(--color-surface-2)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: 999,
+                  border: "1.5px solid var(--color-line)",
+                  borderRadius: 10,
                 }}
               >
                 {SORTS.map(([value, label]) => (
@@ -199,7 +200,7 @@ export function LibraryView({
                     style={{
                       padding: "4px 12px",
                       fontSize: 12,
-                      borderRadius: 999,
+                      borderRadius: 7,
                       border: "none",
                       background: sort === value ? "var(--color-accent)" : "transparent",
                       color: sort === value ? "var(--color-on-accent)" : "var(--color-text-muted)",
@@ -222,10 +223,10 @@ export function LibraryView({
                   height: 34,
                   padding: "0 12px",
                   fontSize: 12,
-                  borderRadius: 999,
+                  borderRadius: 10,
                   fontFamily: "inherit",
                   cursor: "pointer",
-                  border: `1px solid ${favoritesOnly ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+                  border: "1.5px solid var(--color-line)",
                   background: favoritesOnly
                     ? "var(--color-accent-subtle)"
                     : "var(--color-surface-2)",
@@ -258,32 +259,22 @@ export function LibraryView({
             </div>
 
             {songs.length === 0 ? (
-              <div
-                style={{
-                  padding: "40px 0",
-                  textAlign: "center",
-                  fontSize: 13,
-                  color: "var(--color-text-muted)",
-                }}
-              >
-                {favoritesOnly && !query ? (
-                  "No favourites yet. Star a song to add it here."
-                ) : (
-                  <>
-                    No songs match your search.{" "}
-                    <button
-                      onClick={() => {
-                        setQuery("");
-                        setFavoritesOnly(false);
-                        searchRef.current?.focus();
-                      }}
-                      style={{ ...linkStyle, fontSize: 13 }}
-                    >
-                      Clear search
-                    </button>
-                  </>
-                )}
-              </div>
+              favoritesOnly && !query ? (
+                <AsleepNote title="No favourites yet">Star a song to add it here.</AsleepNote>
+              ) : (
+                <AsleepNote title="No songs found">
+                  <button
+                    onClick={() => {
+                      setQuery("");
+                      setFavoritesOnly(false);
+                      searchRef.current?.focus();
+                    }}
+                    style={{ ...linkStyle, fontSize: 13 }}
+                  >
+                    Clear search
+                  </button>
+                </AsleepNote>
+              )
             ) : (
               <div
                 role="list"
@@ -394,7 +385,7 @@ function SongCard({
         minHeight: 118,
         padding: "12px 12px 10px 14px",
         background: "var(--color-surface)",
-        border: `1px solid ${isOpen ? "var(--color-accent)" : hover ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+        border: `1.5px solid ${isOpen ? "var(--color-accent)" : hover ? "var(--color-accent)" : "var(--color-line)"}`,
         borderRadius: 12,
         boxShadow: hover
           ? "0 4px 16px color-mix(in srgb, var(--color-accent) 12%, transparent)"
@@ -423,14 +414,12 @@ function SongCard({
             onBlur={(e) => {
               if (renaming) endRename(e.currentTarget.value);
             }}
+            className="title-hand"
             style={{
               flex: 1,
               minWidth: 0,
               padding: "3px 6px",
-              fontSize: 14,
-              fontWeight: 600,
-              fontFamily: "inherit",
-              color: "var(--color-text)",
+              fontSize: 18,
               background: "var(--color-surface-2)",
               border: "1px solid var(--color-accent)",
               borderRadius: 6,
@@ -445,6 +434,7 @@ function SongCard({
               e.stopPropagation();
               open();
             }}
+            className="title-hand"
             style={{
               flex: 1,
               minWidth: 0,
@@ -453,11 +443,7 @@ function SongCard({
               background: "transparent",
               textAlign: "left",
               cursor: "pointer",
-              fontFamily: "inherit",
-              fontSize: 14,
-              fontWeight: 600,
-              lineHeight: 1.3,
-              color: "var(--color-text)",
+              fontSize: 18,
               display: "-webkit-box",
               WebkitLineClamp: 2,
               WebkitBoxOrient: "vertical",
@@ -542,8 +528,8 @@ function SongCard({
             minWidth: 170,
             padding: 6,
             background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 8,
+            border: "1.5px solid var(--color-line)",
+            borderRadius: 10,
             boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
             display: "flex",
             flexDirection: "column",
@@ -611,19 +597,7 @@ function SongCard({
 
 function EmptyLibrary({ onImport, onDemo }: { onImport: () => void; onDemo: () => void }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 10,
-        padding: "60px 20px",
-        textAlign: "center",
-      }}
-    >
-      <span style={{ fontSize: 15, fontWeight: 700, color: "var(--color-text)" }}>
-        No songs yet
-      </span>
+    <AsleepNote title="No songs yet">
       <span style={{ fontSize: 13, color: "var(--color-text-muted)", maxWidth: 340 }}>
         Every piece you import is kept here, on this device, with your fingering, notes and practice
         settings.
@@ -632,7 +606,7 @@ function EmptyLibrary({ onImport, onDemo }: { onImport: () => void; onDemo: () =
       <span style={{ marginTop: 6 }}>
         <ImportFileButton onClick={onImport} />
       </span>
-      <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
+      <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: 6 }}>
         or{" "}
         <button
           onClick={() => useAppStore.getState().setPasteOpen(true)}
@@ -646,7 +620,7 @@ function EmptyLibrary({ onImport, onDemo }: { onImport: () => void; onDemo: () =
           try a demo piece
         </button>
       </span>
-    </div>
+    </AsleepNote>
   );
 }
 
@@ -703,11 +677,11 @@ export function Pill({
       title={title}
       style={{
         padding: "2px 8px",
-        borderRadius: 999,
+        borderRadius: 10,
         fontSize: 11,
         fontWeight: 600,
         whiteSpace: "nowrap",
-        border: `1px solid ${tone === "accent" ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+        border: `1.5px solid ${tone === "accent" ? "var(--color-accent-subtle-border)" : "var(--color-line)"}`,
         background: tone === "accent" ? "var(--color-accent-subtle)" : "var(--color-surface-2)",
         color: tone === "accent" ? "var(--color-accent-text)" : "var(--color-text-muted)",
       }}
@@ -812,6 +786,7 @@ function MenuButton({
   return (
     <button
       ref={ref}
+      className="press"
       onClick={onClick}
       style={{
         flex: 1,
@@ -820,8 +795,8 @@ function MenuButton({
         fontWeight: 600,
         fontFamily: "inherit",
         cursor: "pointer",
-        borderRadius: 6,
-        border: danger ? "none" : "1px solid var(--color-border)",
+        borderRadius: 10,
+        border: "1.5px solid var(--color-line)",
         background: danger ? "var(--color-danger)" : "var(--color-surface-2)",
         color: danger ? "var(--color-on-accent)" : "var(--color-text)",
       }}

@@ -34,7 +34,9 @@ export function QuietLink({
 export function Heading({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 style={{ fontSize: 14, fontWeight: 600, color: "var(--color-text)" }}>{title}</h2>
+      <h2 className="title-hand" style={{ fontSize: 22 }}>
+        {title}
+      </h2>
       <p style={{ fontSize: 12, lineHeight: 1.5, color: "var(--color-text-muted)" }}>{children}</p>
     </div>
   );
@@ -93,10 +95,11 @@ export function TapButton({
       onClick={(e) => e.detail === 0 && onTap()}
       disabled={disabled}
       data-testid="video-tap"
+      className="press"
       style={{
         height: 56,
-        border: "none",
-        borderRadius: 7,
+        border: "1.5px solid var(--color-line)",
+        borderRadius: 10,
         fontSize: 16,
         fontWeight: 600,
         fontFamily: "inherit",

@@ -1,3 +1,5 @@
+import { Bach } from "../Bach/Bach";
+import { actionLines } from "../Bach/actionLines";
 import { useState } from "react";
 import { Buttons, Dialog, DialogButton, Segmented } from "../Dialog/Dialog";
 import { useAppStore } from "../../store/useAppStore";
@@ -117,9 +119,14 @@ function TestSetup() {
 
 // ── Results ───────────────────────────────────────────────────────────────────
 
+/** From this score Bach smiles: a "Good job" or better */
+const PLEASED = 75;
+
+const ACTION_LINES = actionLines();
+
 function verdict(score: number): string {
   if (score >= 90) return "Excellent!";
-  if (score >= 75) return "Good job";
+  if (score >= PLEASED) return "Good job";
   if (score >= 50) return "Getting there";
   return "Keep practising";
 }
@@ -149,13 +156,28 @@ function TestResults() {
       nextPiece(sight, useAppStore.getState().library, useSkipped.getState().skipped)
     );
   };
+  const beaten = isNewBest && previousBest !== null;
   const handLabel =
     hands.length === 2 ? "Both hands" : `${hands[0] === "left" ? "Left" : "Right"} hand`;
 
   return (
     <Dialog title="Test results" onClose={closeTest}>
+      {/* Across the whole dialog, behind its title too: a record has its moment */}
+      {beaten && (
+        <div className="action-lines" aria-hidden="true">
+          <svg viewBox="0 0 640 640">
+            <path d={ACTION_LINES} fill="var(--color-accent)" opacity="0.4" />
+          </svg>
+        </div>
+      )}
       <div style={{ textAlign: "center" }}>
+        {result.score >= PLEASED && (
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <Bach size={96} mood="happy" />
+          </div>
+        )}
         <div
+          className={beaten ? "new-best" : undefined}
           style={{
             fontSize: 48,
             fontWeight: 700,
@@ -241,8 +263,8 @@ function Stat({ label, value, color }: { label: string; value: number; color: st
     <div
       style={{
         background: "var(--color-surface-2)",
-        border: "1px solid var(--color-border)",
-        borderRadius: 8,
+        border: "1.5px solid var(--color-line)",
+        borderRadius: 10,
         padding: "8px 4px",
         textAlign: "center",
       }}

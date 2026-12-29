@@ -7,6 +7,7 @@
  * Images the browser can't show (TIFF in Chrome, HEIC outside Safari) skip
  * the dialog and are sent as they are.
  */
+import { DialogButton } from "../Dialog/Dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import {
@@ -176,7 +177,7 @@ function CropView({
         style={{
           background: "var(--color-surface)",
           color: "var(--color-text)",
-          border: "1px solid var(--color-border)",
+          border: "1.5px solid var(--color-line)",
           borderRadius: 12,
           boxShadow: "0 16px 48px rgba(0,0,0,0.45)",
           padding: 16,
@@ -189,7 +190,7 @@ function CropView({
         }}
       >
         <div>
-          <h2 id="scan-crop-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+          <h2 id="scan-crop-title" className="title-hand" style={{ fontSize: 22 }}>
             Select the music to read
           </h2>
           <p style={{ margin: "2px 0 0", color: "var(--color-text-muted)", fontSize: 12 }}>
@@ -257,47 +258,13 @@ function CropView({
         {error && <div style={{ color: "var(--color-danger-text)", fontSize: 12 }}>{error}</div>}
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <CropButton onClick={() => finish(null)}>Cancel</CropButton>
-          <CropButton onClick={() => finish(file)}>Use whole image</CropButton>
-          <CropButton primary onClick={() => void confirm()} disabled={busy}>
+          <DialogButton onClick={() => finish(null)}>Cancel</DialogButton>
+          <DialogButton onClick={() => finish(file)}>Use whole image</DialogButton>
+          <DialogButton primary onClick={() => void confirm()} disabled={busy}>
             {busy ? "Cropping" : "Read selection"}
-          </CropButton>
+          </DialogButton>
         </div>
       </div>
     </div>
-  );
-}
-
-function CropButton({
-  primary,
-  disabled,
-  onClick,
-  children,
-}: {
-  primary?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      style={{
-        height: 34,
-        padding: "0 14px",
-        borderRadius: 7,
-        fontSize: 13,
-        fontWeight: 600,
-        fontFamily: "inherit",
-        cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.6 : 1,
-        border: primary ? "none" : "1px solid var(--color-border)",
-        background: primary ? "var(--color-accent)" : "var(--color-surface-2)",
-        color: primary ? "var(--color-on-accent)" : "var(--color-text)",
-      }}
-    >
-      {children}
-    </button>
   );
 }

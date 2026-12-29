@@ -687,6 +687,7 @@ export function SheetInk({
             zIndex: 5,
             transform: "translateY(-50%)",
             fontFamily: TEXT_FONT,
+            fontSizeAdjust: "none",
             lineHeight: 1.25,
             padding: "0 3px",
             minWidth: 90,
@@ -902,7 +903,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                   padding: "0 6px",
                   borderRadius: 10,
                   cursor: "pointer",
-                  border: `1px solid ${palette ? "var(--color-accent)" : "var(--color-border)"}`,
+                  border: `1.5px solid ${palette ? "var(--color-accent)" : "var(--color-line)"}`,
                   background: palette ? "var(--color-accent-subtle)" : "transparent",
                   color: "var(--color-text)",
                   display: "flex",
@@ -935,12 +936,12 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                 type="button"
                 aria-label={`Colour: ${c === "ink" ? "black" : c}`}
                 aria-pressed={c === color}
-                title={c === "ink" ? "black" : c}
+                title={c === "ink" ? "Black" : c[0].toUpperCase() + c.slice(1)}
                 onClick={() => setColor(c)}
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 999,
+                  borderRadius: 10,
                   cursor: "pointer",
                   padding: 0,
                   border: `2px solid ${c === color ? "var(--color-accent)" : "transparent"}`,
@@ -954,7 +955,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                   style={{
                     width: 18,
                     height: 18,
-                    borderRadius: 999,
+                    borderRadius: 10,
                     background: inkCss(
                       c,
                       isHighlighter ? "highlighter" : "pen",
@@ -978,7 +979,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 8,
+                  borderRadius: 10,
                   cursor: "pointer",
                   padding: 0,
                   border: `1px solid ${i === size ? "var(--color-accent)" : "transparent"}`,
@@ -992,7 +993,7 @@ function InkToolbar({ style, opensUp }: { style: React.CSSProperties; opensUp: b
                   style={{
                     width: [4, 7, 11][i],
                     height: [4, 7, 11][i],
-                    borderRadius: 999,
+                    borderRadius: 10,
                     background: "var(--color-text)",
                   }}
                 />
@@ -1123,7 +1124,7 @@ function StampPalette({
         padding: 8,
         borderRadius: 14,
         background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         boxShadow: "0 6px 20px rgba(0,0,0,0.22)",
         display: "flex",
         flexDirection: "column",
@@ -1156,7 +1157,7 @@ function StampPalette({
                 style={{
                   width: 34,
                   height: 34,
-                  borderRadius: 8,
+                  borderRadius: 10,
                   padding: 0,
                   cursor: "pointer",
                   display: "flex",

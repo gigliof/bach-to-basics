@@ -1,123 +1,186 @@
 /**
- * The light where a falling note meets its key (Settings > Impact effect).
+ * What happens where a falling note meets its key (Settings > Impact effect),
+ * in the same hand as the notes: a soft light with short round strokes (Bloom),
+ * drops (Splash, saved as "side"), a small puff of smoke (Puff, saved as
+ * "trail"), a low light on the key (Glow),
+ * or one pen line opening around it (Ripple).
  *
- * Everything is a soft picture that is moved, tinted and faded, and every
- * position is worked out from the time since it began, so it looks the same at
- * 60 and 120 frames a second. In real time (milliseconds), whatever the speed
- * of the song: it finishes its fade when the song pauses or waits.
+ * Everything is a picture that is moved, turned and tinted, and every position
+ * is worked out from the time since it began, so it looks the same at 60 and
+ * 120 frames a second. In real time (milliseconds), whatever the speed of the
+ * song: it finishes when the song pauses or waits.
  */
 import { Container, Sprite, Texture } from "pixi.js";
 import type { ImpactStyle } from "../../store/useAppStore";
-import { mixColor } from "../../utils/colorUtils";
 
-// ── How things move ───────────────────────────────────────────────────────────
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (v: number) => {
   const t = clamp01(v);
   return t * t * (3 - 2 * t);
 };
+const easeOut = (v: number) => 1 - (1 - clamp01(v)) ** 3;
 
-const ATTACK = 70;
-/** A held note settles at this much of its first light */
-const HELD = 0.4;
-const SETTLE = 200;
-const RELEASE = 170;
-/** The shortest a note shines before it fades */
-const SHORTEST = 110;
-const RING = 700;
-const GONE = 0.01;
-
-/** Light of a note struck `age` ago and let go `since` ago (null: still held) */
-export function glowLevel(age: number, since: number | null): number {
-  const held = HELD + (1 - HELD) * Math.exp(-Math.max(0, age - ATTACK) / SETTLE);
-  return (
-    smooth(age / ATTACK) * held * (since === null ? 1 : Math.exp(-Math.max(0, since) / RELEASE))
-  );
+/** 0 to 1, by chance but always the same for the same `i` and `n` */
+function chance(i: number, n: number): number {
+  const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5;
+  return v - Math.floor(v);
 }
 
+// ── How things move ───────────────────────────────────────────────────────────
+/** The shortest a note keeps its strokes or its glow */
+const SHORTEST = 110;
+const OPEN = 150;
+const SHUT = 160;
+/** The glow comes up gently and takes its time to go */
+const GLOW_IN = 180;
+export const GLOW_OUT = 420;
+/** The strokes around a held key are drawn anew this often, so they stay alive */
+const REDRAWN = 150;
+const STROKES = 5;
+/** A width of key at which everything has its drawn size */
+const KEY_WIDTH = 22;
+const scaleFor = (width: number) => Math.min(1.6, Math.max(0.7, width / KEY_WIDTH));
+
+/** Length of the strokes, 0 to 1, `age` after the hit and `since` the release (null: held) */
+export function strokeLength(age: number, since: number | null): number {
+  const settled = 0.62 + 0.38 * Math.exp(-Math.max(0, age - OPEN) / 140);
+  return easeOut(age / OPEN) * settled * (since === null ? 1 : 1 - clamp01(since / SHUT));
+}
+
+/** Strength of the glow, 0 to 1: up, down a little while the note is held, then slowly out */
+export function glowLevel(age: number, since: number | null): number {
+  const held = 0.7 + 0.3 * Math.exp(-Math.max(0, age - GLOW_IN) / 350);
+  return smooth(age / GLOW_IN) * held * (since === null ? 1 : 1 - smooth(since / GLOW_OUT));
+}
+
+/** A drop of ink, a puff or a ripple on its way */
 export interface Mote {
+  kind: "drop" | "puff" | "ring";
   x: number;
   y: number;
-  /** Pixels per second at the start */
+  /** A drop's speed at the start, in pixels per second; how far a puff drifts */
   vx: number;
   vy: number;
-  /** How fast the air slows it down, per second */
-  drag: number;
-  gravity: number;
   size: number;
-  alpha: number;
   life: number;
-  /** When it sets off */
   born: number;
+  /** Of a ripple: how clearly it is drawn, 0 to 1 */
+  strength?: number;
 }
 
-/** Where a mote is `age` ms after setting off, and how it looks */
+/** How fast the air slows a drop down, per second, and how it falls */
+const DRAG = 4;
+const FALL = 460;
+
+/** Where a mote is `age` ms after setting off, how big it is and which way it points */
 export function moteAt(m: Mote, age: number) {
-  const t = age / 1000;
-  const reach = (1 - Math.exp(-m.drag * t)) / m.drag;
   const p = clamp01(age / m.life);
+  if (m.kind === "ring") {
+    // Quick at first, then ever slower and fainter, as on still water
+    return {
+      x: m.x,
+      y: m.y,
+      size: m.size * (0.3 + 0.7 * easeOut(p)),
+      angle: 0,
+      alpha: (m.strength ?? 1) * smooth(p * 8) * (1 - smooth((p - 0.25) / 0.75)),
+    };
+  }
+  if (m.kind === "puff") {
+    return {
+      x: m.x + m.vx * easeOut(p),
+      y: m.y + m.vy * p,
+      size: m.size * Math.sin(Math.PI * p),
+      angle: 0,
+      alpha: 1,
+    };
+  }
+  const t = age / 1000;
+  const slowed = Math.exp(-DRAG * t);
+  const reach = (1 - slowed) / DRAG;
   return {
     x: m.x + m.vx * reach,
-    y: m.y + m.vy * reach + (m.gravity * t * t) / 2,
-    // In quickly, out slowly
-    alpha: m.alpha * smooth(p / 0.12) * (1 - smooth((p - 0.12) / 0.88)),
-    size: m.size * (1 - 0.45 * p),
+    y: m.y + m.vy * reach + (FALL * t * t) / 2,
+    size: m.size * Math.min(1, p * 9) * (1 - p ** 3),
+    angle: Math.atan2(m.vy * slowed + FALL * t, m.vx * slowed),
+    alpha: 1,
   };
 }
 
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 
-/** Motes thrown left and right from a key `width` wide */
-export function burst(x: number, y: number, width: number, now: number): Mote[] {
-  const reach = Math.min(1.6, Math.max(0.75, width / 22));
-  return Array.from({ length: 12 }, (_, i) => {
+/** Drops of ink thrown left and right from a key `width` wide */
+export function drops(x: number, y: number, width: number, now: number): Mote[] {
+  const scale = scaleFor(width);
+  return Array.from({ length: 8 }, (_, i) => {
     const side = i % 2 ? 1 : -1;
     return {
-      x: x + side * width * between(0.3, 0.5),
-      y: y - between(0, 3),
-      vx: side * between(50, 260) * reach,
-      vy: -between(30, 170) * reach,
-      drag: 4.2,
-      gravity: 45,
-      size: between(2.2, 4.6) * reach,
-      alpha: between(0.55, 0.95),
-      life: between(520, 950),
-      born: now + between(0, 45),
+      kind: "drop",
+      x: x + side * width * 0.5,
+      y: y - 3,
+      vx: side * (55 + 46 * (i >> 1) + between(0, 50)) * scale,
+      vy: -between(120, 350) * scale,
+      size: between(2.6, 5) * scale,
+      life: between(560, 840),
+      born: now,
     };
   });
 }
 
-/** A speck left behind at the side of a falling note */
-export function speck(x: number, y: number, width: number, now: number): Mote {
-  const side = Math.random() < 0.5 ? -1 : 1;
+/** Two small clouds on each side of a key, as a note lands */
+export function puffs(x: number, y: number, width: number, now: number): Mote[] {
+  const scale = scaleFor(width);
+  return [-1, 1].flatMap((side) =>
+    [
+      [0.75, 5.5],
+      [1.2, 4],
+    ].map(([away, size]) => ({
+      kind: "puff" as const,
+      x: x + side * width * away,
+      y: y - 5 * scale,
+      vx: side * 18 * scale,
+      vy: -6 * scale,
+      size: size * scale,
+      life: 400,
+      born: now,
+    }))
+  );
+}
+
+/** One ripple around a key, fainter when there are `others` around it already */
+export function ripple(x: number, y: number, width: number, now: number, others: number): Mote {
   return {
-    x: x + side * width * 0.5,
+    kind: "ring",
+    x,
     y,
-    vx: side * between(8, 34),
-    vy: between(10, 45),
-    drag: 1.4,
-    gravity: 0,
-    size: between(1.6, 3.4),
-    alpha: between(0.35, 0.75),
-    life: between(900, 1600),
+    vx: 0,
+    vy: 0,
+    size: width * 1.9,
+    life: 620,
     born: now,
+    strength: 0.9 / (1 + others / 6),
   };
 }
 
 // ── What is drawn ─────────────────────────────────────────────────────────────
-const MAX_GLOWS = 60;
-const MAX_MOTES = 260;
-/** Specks a second beside each falling note, when there are few */
-const SPECKS = 9;
+const INK = "#23202b";
+/** Tinted with the rest, it becomes a deeper shade of the note's colour */
+const SOFT_INK = "#85828f";
+/** Half the size of what is drawn in each picture */
+const BODY = { drop: 15, puff: 21, ring: 88 };
+const MAX_HITS = 60;
+const MAX_MOTES = 240;
+const COLORS = {
+  puff: { light: 0xffffff, dark: 0xc6caea },
+};
 
-interface Glow {
+interface Hit {
   id: string;
   midi: number;
   born: number;
   released: number | null;
-  halo: Sprite;
-  core: Sprite;
-  ring: Sprite | null;
+  halo: Sprite | null;
+  glow: Sprite | null;
+  strokes: Sprite[];
 }
 
 /** Where a key is on the canvas now: its middle and its width */
@@ -130,84 +193,85 @@ export class ImpactEffects {
   darkMode = true;
   /** The line where the notes meet the keys */
   lineY = 0;
-  private readonly soft = picture(128, drawSoft);
-  private readonly ringPicture = picture(256, drawRing);
-  private glows: Glow[] = [];
+  private readonly pictures = {
+    halo: picture(128, 128, drawHalo),
+    stroke: picture(96, 28, drawStroke),
+    drop: picture(64, 44, drawDrop),
+    puff: picture(48, 48, drawPuff),
+    ring: picture(192, 192, drawRing),
+  };
+  private readonly calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  private hits: Hit[] = [];
   private motes: { mote: Mote; sprite: Sprite }[] = [];
   private readonly spare: Sprite[] = [];
-  /** Part of a speck still owed, so few notes get theirs too */
-  private owed = 0;
 
   constructor(private readonly place: KeyPlace) {}
 
   get active() {
-    return this.glows.length > 0 || this.motes.length > 0;
+    return this.hits.length > 0 || this.motes.length > 0;
+  }
+
+  private tint(kind: keyof typeof COLORS) {
+    return COLORS[kind][this.darkMode ? "dark" : "light"];
   }
 
   /** A note reaches its key */
   strike(id: string, midi: number, color: number, style: ImpactStyle, now: number) {
-    if (style !== "bloom" && style !== "side") return;
-    if (this.glows.length >= MAX_GLOWS) this.dropGlow(this.glows.shift()!);
-    const light = mixColor(color, 0xffffff, this.darkMode ? 0.6 : 0.3);
-    this.glows.push({
-      id,
-      midi,
-      born: now,
-      // The motes are the show there: the light only starts them off
-      released: style === "side" ? now + SHORTEST : null,
-      halo: this.sprite(this.behind, this.soft, color),
-      core: this.sprite(this.front, this.soft, light),
-      ring: style === "bloom" ? this.sprite(this.behind, this.ringPicture, color) : null,
-    });
-    if (style !== "side") return;
+    if (style === "bloom" || style === "glow") {
+      if (this.hits.length >= MAX_HITS) this.dropHit(this.hits.shift()!);
+      this.hits.push({
+        id,
+        midi,
+        born: now,
+        released: null,
+        glow: style === "glow" ? this.sprite(this.pictures.halo, color) : null,
+        halo: style === "bloom" ? this.sprite(this.pictures.halo, color) : null,
+        strokes:
+          style === "bloom"
+            ? Array.from({ length: STROKES }, () => this.sprite(this.pictures.stroke, color, 0))
+            : [],
+      });
+      return;
+    }
+    if (this.calm.matches || (style !== "side" && style !== "trail" && style !== "ripple")) return;
     const { x, width } = this.place(midi);
-    for (const mote of burst(x, this.lineY, width, now)) this.addMote(mote, color);
+    const thrown =
+      style === "ripple"
+        ? [ripple(x, this.lineY, width, now, this.motes.length)]
+        : (style === "side" ? drops : puffs)(x, this.lineY, width, now);
+    const tint = style === "trail" ? this.tint("puff") : color;
+    for (const mote of thrown) {
+      if (this.motes.length >= MAX_MOTES) this.recycle(this.motes.shift()!.sprite);
+      this.motes.push({ mote, sprite: this.sprite(this.pictures[mote.kind], tint) });
+    }
   }
 
-  /** The note ends: its light fades */
+  /** The note ends */
   release(id: string, now: number) {
-    for (const g of this.glows) if (g.id === id) g.released ??= Math.max(now, g.born + SHORTEST);
+    for (const h of this.hits) if (h.id === id) h.released ??= Math.max(now, h.born + SHORTEST);
   }
 
   releaseAll(now: number) {
-    for (const g of this.glows) g.released ??= Math.max(now, g.born + SHORTEST);
+    for (const h of this.hits) h.released ??= Math.max(now, h.born + SHORTEST);
   }
 
   /** As if the note hadn't reached its key yet */
   takeBack(id: string) {
-    this.glows = this.glows.filter((g) => {
-      if (g.id === id) this.dropGlow(g);
-      return g.id !== id;
+    this.hits = this.hits.filter((h) => {
+      if (h.id === id) this.dropHit(h);
+      return h.id !== id;
     });
-  }
-
-  /** Specks beside the notes still falling, for the `ms` that went by */
-  trail(
-    bars: { x: number; width: number; top: number; bottom: number; color: number }[],
-    ms: number,
-    now: number
-  ) {
-    if (!bars.length) return;
-    this.owed += Math.min(bars.length * SPECKS, MAX_MOTES * 0.7) * (ms / 1000);
-    for (; this.owed >= 1; this.owed--) {
-      const bar = bars[Math.floor(Math.random() * bars.length)];
-      const top = Math.max(0, bar.top);
-      if (bar.bottom <= top) continue;
-      this.addMote(speck(bar.x, between(top, bar.bottom), bar.width, now), bar.color);
-    }
   }
 
   /** Move everything to where it is now */
   frame(now: number) {
-    this.glows = this.glows.filter((g) => {
-      const age = now - g.born;
-      const since = g.released === null ? null : now - g.released;
-      const level = glowLevel(age, since);
-      if (since !== null && since > 0 && level < GONE && age > RING) {
-        this.dropGlow(g);
+    this.hits = this.hits.filter((h) => {
+      const since = h.released === null || now < h.released ? null : now - h.released;
+      if (since !== null && since >= (h.glow ? GLOW_OUT : SHUT)) {
+        this.dropHit(h);
         return false;
       }
-      this.poseGlow(g, age, level);
+      this.pose(h, now - h.born, since);
       return true;
     });
     this.motes = this.motes.filter(({ mote, sprite }) => {
@@ -216,50 +280,62 @@ export class ImpactEffects {
         this.recycle(sprite);
         return false;
       }
-      sprite.visible = age >= 0;
-      if (!sprite.visible) return true;
-      const { x, y, alpha, size } = moteAt(mote, age);
+      const { x, y, size, angle, alpha } = moteAt(mote, age);
+      sprite.visible = size > 0.3;
       sprite.position.set(x, y);
+      sprite.rotation = angle;
       sprite.alpha = alpha;
-      sprite.width = sprite.height = size * 4; // the picture fades out well inside its edge
+      sprite.scale.set(size / BODY[mote.kind]);
       return true;
     });
   }
 
-  private poseGlow({ midi, halo, core, ring }: Glow, age: number, level: number) {
+  private pose({ midi, born, halo, glow, strokes }: Hit, age: number, since: number | null) {
     const { x, width } = this.place(midi);
-    const open = 1 - Math.exp(-age / 130);
-    halo.visible = core.visible = true;
-    halo.position.set(x, this.lineY);
-    halo.width = width * (2.4 + 2.4 * open);
-    halo.height = width * (2.6 + 2.8 * open);
-    halo.alpha = level * (this.darkMode ? 0.75 : 0.6);
-    core.position.set(x, this.lineY);
-    core.width = width * (1.5 + 0.5 * open);
-    core.height = width * 0.9;
-    core.alpha = level * 0.9;
-    if (!ring) return;
-    const p = clamp01(age / RING);
-    ring.visible = p < 1;
-    ring.position.set(x, this.lineY);
-    ring.width = ring.height = width * (1 + 5 * (1 - (1 - p) ** 3));
-    ring.alpha = 0.35 * smooth(p / 0.12) * (1 - p) ** 2;
+    const scale = scaleFor(width);
+    const calm = this.calm.matches;
+    if (glow) {
+      // Low and wide, resting on the key: the notes on their way stay clear
+      const level = glowLevel(age, since);
+      glow.visible = level > 0.01;
+      glow.position.set(x, this.lineY);
+      glow.width = width * 4.4;
+      glow.height = width * 3;
+      glow.alpha = 0.7 * level;
+    }
+    const redrawn = calm ? 0 : Math.floor(age / REDRAWN) % 3;
+    const open = calm ? 0.62 : strokeLength(age, since);
+    if (halo) {
+      halo.visible = open > 0.01;
+      halo.position.set(x, this.lineY);
+      halo.width = halo.height = width * (2.2 + 1.8 * open);
+      halo.alpha = 0.45 * Math.min(1, open * 1.4);
+    }
+    const inner = Math.max(width * 0.5 + 8, 21 * scale);
+    strokes.forEach((stroke, i) => {
+      const angle = -Math.PI + (Math.PI * (i + 0.5)) / STROKES;
+      const start = inner + 3 * scale * chance(i + redrawn * 9, 0);
+      const long = (15 + 4 * chance(i, born % 97) + 2 * chance(i + redrawn * 5, 2)) * scale * open;
+      stroke.visible = long > 1;
+      stroke.alpha = 0.75;
+      stroke.position.set(x + Math.cos(angle) * start, this.lineY + Math.sin(angle) * start);
+      stroke.rotation = angle;
+      stroke.width = long;
+      stroke.height = 3.5 * scale;
+    });
   }
 
-  private addMote(mote: Mote, color: number) {
-    if (this.motes.length >= MAX_MOTES) this.recycle(this.motes.shift()!.sprite);
-    const tint = this.darkMode ? mixColor(color, 0xffffff, 0.25) : color;
-    const sprite = this.sprite(this.front, this.soft, tint);
-    this.motes.push({ mote, sprite });
-  }
-
-  private sprite(layer: Container, texture: Texture, tint: number): Sprite {
+  private sprite(texture: Texture, tint: number, anchorX = 0.5, anchorY = 0.5): Sprite {
     const s = this.spare.pop() ?? new Sprite();
     s.texture = texture;
-    s.anchor.set(0.5);
+    s.anchor.set(anchorX, anchorY);
     s.tint = tint;
+    s.rotation = 0;
+    s.alpha = 1;
+    s.scale.set(1);
     s.visible = false; // until frame() puts it in its place
-    layer.addChild(s);
+    const over = texture === this.pictures.drop || texture === this.pictures.puff;
+    (over ? this.front : this.behind).addChild(s);
     return s;
   }
 
@@ -268,46 +344,105 @@ export class ImpactEffects {
     this.spare.push(s);
   }
 
-  private dropGlow({ halo, core, ring }: Glow) {
-    this.recycle(halo);
-    this.recycle(core);
-    if (ring) this.recycle(ring);
+  private dropHit({ halo, glow, strokes }: Hit) {
+    if (glow) this.recycle(glow);
+    if (halo) this.recycle(halo);
+    for (const s of strokes) this.recycle(s);
   }
 
   clear() {
-    for (const g of this.glows) this.dropGlow(g);
+    for (const h of this.hits) this.dropHit(h);
     for (const { sprite } of this.motes) this.recycle(sprite);
-    this.glows = [];
+    this.hits = [];
     this.motes = [];
-    this.owed = 0;
   }
 
   destroy() {
     this.clear();
     for (const s of this.spare) s.destroy();
-    this.soft.destroy(true);
-    this.ringPicture.destroy(true);
+    for (const p of Object.values(this.pictures)) p.destroy(true);
   }
 }
 
-/** A white picture, tinted when it's shown */
-function picture(size: number, draw: (g: CanvasRenderingContext2D, half: number) => void): Texture {
+// ── The pictures ──────────────────────────────────────────────────────────────
+/** White, tinted when it's shown: a pen line stays near black */
+function picture(
+  width: number,
+  height: number,
+  draw: (g: CanvasRenderingContext2D, width: number, height: number) => void
+): Texture {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext("2d")!, size / 2);
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext("2d")!;
+  g.fillStyle = "#ffffff";
+  g.strokeStyle = INK;
+  g.lineJoin = "round";
+  draw(g, width, height);
   return Texture.from(canvas);
 }
 
-function fillRadial(g: CanvasRenderingContext2D, half: number, alphaAt: (r: number) => number) {
-  const light = g.createRadialGradient(half, half, 0, half, half, half);
-  for (let i = 0; i <= 24; i++)
-    light.addColorStop(i / 24, `rgba(255,255,255,${alphaAt(i / 24).toFixed(3)})`);
-  g.fillStyle = light;
-  g.fillRect(0, 0, half * 2, half * 2);
+/** A short round stroke, like one of a felt pen */
+function drawStroke(g: CanvasRenderingContext2D, w: number, h: number) {
+  g.lineCap = "round";
+  g.lineWidth = h;
+  g.strokeStyle = "#ffffff";
+  g.beginPath();
+  g.moveTo(h / 2, h / 2);
+  g.lineTo(w - h / 2, h / 2);
+  g.stroke();
 }
 
-const drawSoft = (g: CanvasRenderingContext2D, half: number) =>
-  fillRadial(g, half, (r) => Math.exp(-r * r * 6) * (1 - smooth((r - 0.7) / 0.3)));
+function drawHalo(g: CanvasRenderingContext2D, w: number) {
+  const light = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  light.addColorStop(0, "rgba(255,255,255,1)");
+  light.addColorStop(0.45, "rgba(255,255,255,0.55)");
+  light.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = light;
+  g.fillRect(0, 0, w, w);
+}
 
-const drawRing = (g: CanvasRenderingContext2D, half: number) =>
-  fillRadial(g, half, (r) => Math.exp(-(((r - 0.72) / 0.1) ** 2)) * (1 - smooth((r - 0.9) / 0.1)));
+/** Flying to the right, its tail behind it */
+function drawDrop(g: CanvasRenderingContext2D, w: number, h: number) {
+  const r = 15;
+  const x = w - r - 5;
+  const y = h / 2;
+  g.beginPath();
+  g.moveTo(5, y);
+  g.quadraticCurveTo(x - r, y - r, x, y - r);
+  g.arc(x, y, r, -Math.PI / 2, Math.PI / 2);
+  g.quadraticCurveTo(x - r, y + r, 5, y);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = SOFT_INK;
+  g.lineWidth = 4;
+  g.stroke();
+}
+
+function drawPuff(g: CanvasRenderingContext2D, w: number) {
+  g.beginPath();
+  g.arc(w / 2, w / 2, w / 2 - 4, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 5;
+  g.stroke();
+}
+
+/** One turn of the pen: the line is a little uneven, and now thicker, now thinner */
+function drawRing(g: CanvasRenderingContext2D, w: number) {
+  const points = 72;
+  const edge = (out: number) => {
+    for (let k = 0; k <= points; k++) {
+      const i = out > 0 ? k : points - k;
+      const a = (i / points) * Math.PI * 2;
+      const line = 5.4 + 1.9 * Math.sin(2 * a + 1) + 0.8 * Math.sin(5 * a);
+      const r = 88 + 1.4 * Math.sin(3 * a) + (out * line) / 2;
+      const [x, y] = [w / 2 + r * Math.cos(a), w / 2 + r * Math.sin(a)];
+      if (k === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+  };
+  g.beginPath();
+  edge(1);
+  edge(-1);
+  g.fill();
+}

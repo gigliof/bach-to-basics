@@ -23,7 +23,7 @@ export function BarButton({
         fontSize: 15,
         lineHeight: 1,
         background: "var(--color-surface-2)",
-        border: "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         color: "var(--color-text-muted)",
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.45 : 1,

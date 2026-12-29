@@ -77,7 +77,7 @@ export function SheetNoteLabels({
               width: w,
               height: d,
               boxSizing: "border-box",
-              borderRadius: 999,
+              borderRadius: 10,
               // Open noteheads (half/whole) stay open: a ring on the paper colour
               background: b.open ? paper : color,
               border: b.open ? `${Math.max(1.5, d * 0.12)}px solid ${color}` : "none",

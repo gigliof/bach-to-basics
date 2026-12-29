@@ -42,8 +42,8 @@ function TuneList({ tunes }: { tunes: AbcTune[] }) {
             fontFamily: "inherit",
             color: "var(--color-text)",
             background: "var(--color-surface-2)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 8,
+            border: "1.5px solid var(--color-line)",
+            borderRadius: 10,
           }}
         />
       )}

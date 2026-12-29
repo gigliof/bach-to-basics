@@ -201,10 +201,6 @@ export function PianoKeyboardView() {
     >
       {/* Skeleton: matches the falling-notes pane above so the piano slot looks
           like one continuous panel until PixiJS finishes drawing the keys.
-          We replicate the falling-notes background EXACTLY (base color + the same
-          purple radial gradient), but mirror the gradient anchor to `50% 0%` so the
-          brightest tint is at the TOP of the skeleton - meeting the brightest tint
-          at the BOTTOM of the falling-notes pane. Result: no color seam at the boundary.
           Note: only this overlay's color matches the falling-notes pane - the piano
           container's `#0d0d10` background (the dark "wooden frame" that shows through
           key gaps after init) is intentionally NOT changed. */}
@@ -213,9 +209,7 @@ export function PianoKeyboardView() {
         style={{
           position: "absolute",
           inset: 0,
-          background:
-            "radial-gradient(ellipse at 50% 0%, var(--color-accent-wash) 0%, transparent 65%), " +
-            (settings.theme === "dark" ? "#141428" : "#eef1fa"),
+          background: "var(--color-notes-bg)",
           opacity: pianoReady ? 0 : 1,
           transition: "opacity 0.2s ease-out",
           pointerEvents: "none",

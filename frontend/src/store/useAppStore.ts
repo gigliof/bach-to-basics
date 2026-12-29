@@ -1,3 +1,4 @@
+import type { PianoTheme } from "../components/PianoKeyboard/keyLooks";
 import { create } from "zustand";
 import { syncEngine } from "../engine/SyncEngine";
 import bus from "../engine/EventBus";
@@ -13,6 +14,7 @@ import type {
 } from "@bach-to-basics/shared";
 import { createPlayer, type InstrumentId } from "../engine/AudioEngine";
 import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks";
+import { askServer } from "../utils/askServer";
 import { isRestorable, loadSettings, saveSettings } from "./persistence";
 import {
   DEFAULT_PRACTICE,
@@ -61,7 +63,10 @@ export type { InstrumentId } from "../engine/AudioEngine";
 export { INSTRUMENT_LABELS } from "../engine/AudioEngine";
 
 /** Which visual effect plays when a note reaches the hit line. */
-export type ImpactStyle = "off" | "bloom" | "side" | "trail";
+export type ImpactStyle = "off" | "bloom" | "side" | "trail" | "glow" | "ripple";
+
+/** How the falling notes are drawn: with a pen line, or as plain bars */
+export type NoteStyle = "pen" | "clean";
 
 /** Which pitch classes to show in the falling-notes view */
 export type NoteFilter = "all" | "white" | "black" | "c_only";
@@ -152,7 +157,7 @@ export interface AppSettings {
   pitchColors: PitchColorMode;
   /** Chord names above the staff, detected where 3+ notes are struck together */
   sheetChordNames: boolean;
-  pianoTheme: "white" | "ivory";
+  pianoTheme: PianoTheme;
   /** Flat or 3D keyboard; the hands always play on the 3D one */
   keyboardStyle: "2d" | "3d";
   /** A burst of light around a key when it's struck, on the 3D keyboard (default off) */
@@ -192,6 +197,7 @@ export interface AppSettings {
   showLiveAccuracy: boolean;
   /** Draw a colored outline stroke around falling note bars */
   showNoteOutline: boolean;
+  noteStyle: NoteStyle;
   // ── MIDIano live-app additions ────────────────────────────────────────────
   /** Shift audio scheduling by ±ms to compensate for audio interface latency (positive = play earlier) */
   renderOffset: number; // -200..+200 ms
@@ -235,6 +241,10 @@ export interface AppState {
   // ── Document ─────────────────────────────────────────────────────────────
   document: MusicDocument | null;
   isLoadingDocument: boolean;
+  /** Still finding out whether there's a song to reopen: no start screen yet */
+  starting: boolean;
+  /** Why the open song's sheet music couldn't be written; null while it is, or once it's there */
+  sheetProblem: string | null;
   /** True while finger numbers are being worked out */
   isGeneratingFingering: boolean;
   /** True while /export/pdf is in flight (server-side LilyPond render) */
@@ -345,6 +355,8 @@ export interface AppState {
   refreshLibrary: () => Promise<void>;
   /** Open a song from the library, with its practice settings */
   openSong: (id: string) => Promise<void>;
+  /** Ask the server for the sheet music of the open song, if it has none */
+  writeSheet: () => void;
   /** Open a scale, a chord, a sight-reading piece or a study, with its practice settings from last time */
   openExercise: (spec: PracticeSpec | Study) => Promise<void>;
   /** Rename a song or (un)mark it as a favourite */
@@ -440,18 +452,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pianoTheme: "white",
   keyboardStyle: "3d",
   keySplash: false,
-  showGrid: false,
+  showGrid: true,
   showMeasureNums: true,
   transposeSemitones: 0,
   speedTrainer: { enabled: false, startPct: 60, endPct: 100, stepPct: 5, currentPct: 60 },
   countInBars: 0,
-  impactStyle: "bloom" as ImpactStyle,
+  impactStyle: "off" as ImpactStyle,
   sheetMusicWhiteBackground: false,
   // ── MIDIano-inspired additions ────────────────────────────────────────────
   scrollToSeek: false,
   minNoteHeight: 8,
   noteCornerRadius: 4,
-  showBeatLines: false,
+  showBeatLines: true,
   showSustainPedal: false,
   handVolume: { left: 1, right: 1 },
   // ── "Consider later" additions ────────────────────────────────────────────
@@ -462,6 +474,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playFilePedal: true,
   showLiveAccuracy: false,
   showNoteOutline: false,
+  noteStyle: "pen",
   // ── MIDIano live-app additions ────────────────────────────────────────────
   renderOffset: 0,
   showSustainedNotes: false,
@@ -546,6 +559,8 @@ export const useAppStore = create<AppState>((set, get) => {
   return {
     document: null,
     isLoadingDocument: false,
+    starting: true,
+    sheetProblem: null,
     isGeneratingFingering: false,
     isExportingPdf: false,
     isExportingMp3: false,
@@ -592,12 +607,13 @@ export const useAppStore = create<AppState>((set, get) => {
         const bufferForXml = rawBuffer.slice(0);
 
         // Parse in Web Worker (transfers rawBuffer ownership)
-        const doc = await parseMidiInWorker(rawBuffer, id, title);
+        const doc = await parseMidiInWorker(rawBuffer, id, title, "file");
         set({ document: doc });
         await syncEngine.loadDocument(doc);
 
-        // Request MusicXML from backend (non-blocking), using the copy
-        fetchMusicXml(bufferForXml, doc, id).catch(console.warn);
+        // Its sheet music is written in the worker. If it couldn't be, the server
+        // may manage (non-blocking), using the copy
+        if (!doc.musicXml) void fetchMusicXml(bufferForXml, doc);
       } catch (err) {
         set({ loadError: String(err) });
       } finally {
@@ -710,15 +726,10 @@ export const useAppStore = create<AppState>((set, get) => {
 
         // OMR can take 10-120 s; no client-side fetch timeout -
         // the server's subprocess timeout is the effective limit.
-        const res = await fetch(isImage ? "/api/omr/image2midi" : "/api/omr/pdf2midi", {
+        const res = await askServer(isImage ? "/api/omr/image2midi" : "/api/omr/pdf2midi", {
           method: "POST",
           body: form,
         });
-
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
-        }
 
         const { musicxml, midi_b64 } = (await res.json()) as {
           musicxml: string;
@@ -769,7 +780,8 @@ export const useAppStore = create<AppState>((set, get) => {
         }));
         await syncEngine.loadDocument(finalDoc);
       } catch (err) {
-        set({ loadError: String(err) });
+        const msg = err instanceof Error ? err.message : String(err);
+        set({ loadError: msg });
       } finally {
         set({ isLoadingDocument: false, loadingMessage: null });
       }
@@ -792,25 +804,20 @@ export const useAppStore = create<AppState>((set, get) => {
 
         // Basic Pitch can take 10-60 s on the backend; no client-side fetch
         // timeout - the server's subprocess timeout is the effective limit.
-        const res = await fetch("/api/transcribe/mp3", { method: "POST", body: form });
-
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
-        }
+        const res = await askServer("/api/transcribe/mp3", { method: "POST", body: form });
 
         // Endpoint returns a raw MIDI file (audio/midi) - parse it through the
         // same Web Worker pipeline as a regular .mid import.
         const midiBuffer = await res.arrayBuffer();
         const bufferForDoc = midiBuffer.slice(0);
-        const heard = await parseMidiInWorker(midiBuffer, id, title, true);
+        const heard = await parseMidiInWorker(midiBuffer, id, title, "recording");
         // With its beats found it's a score already; without, the server writes one
         const doc = heard.musicXml ? heard : { ...heard, midiBuffer: bufferForDoc };
 
         set({ document: doc });
         await syncEngine.loadDocument(doc);
 
-        if (!doc.musicXml) fetchMusicXml(bufferForDoc.slice(0), doc, id).catch(console.warn);
+        if (!doc.musicXml) void fetchMusicXml(bufferForDoc.slice(0), doc);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
@@ -965,7 +972,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       set({ isExportingMusicXml: true, loadError: null });
       try {
-        const res = await fetch("/api/export/musicxml", {
+        const res = await askServer("/api/export/musicxml", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -974,10 +981,6 @@ export const useAppStore = create<AppState>((set, get) => {
             use_flats: settings.useFlats,
           }),
         });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
-        }
         triggerDownload(
           new Blob([await res.text()], { type }),
           `${exportName(doc, settings)}.musicxml`
@@ -996,7 +999,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({ isExportingPdf: true, loadError: null });
       try {
-        const res = await fetch("/api/export/pdf", {
+        const res = await askServer("/api/export/pdf", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1005,10 +1008,6 @@ export const useAppStore = create<AppState>((set, get) => {
             use_flats: settings.useFlats,
           }),
         });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
-        }
         const blob = await res.blob();
         triggerDownload(blob, `${exportName(doc, settings)}.pdf`);
       } catch (err) {
@@ -1034,15 +1033,11 @@ export const useAppStore = create<AppState>((set, get) => {
         const wavBuffer = await wavBlob.arrayBuffer();
         const wavBase64 = arrayBufferToBase64(wavBuffer);
 
-        const res = await fetch("/api/export/mp3", {
+        const res = await askServer("/api/export/mp3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ wav_base64: wavBase64 }),
         });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { detail?: string };
-          throw new Error(body.detail ?? `Server error ${res.status}`);
-        }
 
         const blob = await res.blob();
         triggerDownload(blob, `${exportName(doc, settings)}.mp3`);
@@ -1205,9 +1200,14 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       set({ document: doc, appMode: "practice", loadError: null });
       await syncEngine.loadDocument(doc);
-      // A MIDI import whose sheet music hadn't arrived before it was closed
-      if (doc.sourceType === "midi" && !doc.musicXml && doc.midiBuffer)
-        fetchMusicXml(doc.midiBuffer.slice(0), doc, doc.id).catch(console.warn);
+      // An import whose sheet music hadn't arrived before it was closed
+      get().writeSheet();
+    },
+
+    writeSheet: () => {
+      const { document: doc } = get();
+      if (doc && !doc.musicXml && !doc.mxlBuffer && doc.midiBuffer)
+        void writeSheetFor(doc, doc.midiBuffer);
     },
 
     openExercise: async (spec) => {
@@ -1535,6 +1535,18 @@ async function keepDocumentInLibrary() {
 
 /** At startup: read the library and reopen the song from the previous visit. */
 export async function restoreLastDocument(): Promise<void> {
+  const started = () => useAppStore.setState({ starting: false });
+  // The start screen never waits long, even if the browser's storage hangs
+  const timer = setTimeout(started, 1500);
+  try {
+    await reopenLast();
+  } finally {
+    clearTimeout(timer);
+    started();
+  }
+}
+
+async function reopenLast(): Promise<void> {
   await useAppStore.getState().refreshLibrary();
   const id = await getLastSongId();
   const { document: open, library } = useAppStore.getState();
@@ -1544,12 +1556,12 @@ export async function restoreLastDocument(): Promise<void> {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/** `recording`: transcribed from audio, so its beats, bars and hands are still to be found */
+/** `sheet`: what to write its sheet music from, if there's none (midi.worker.ts) */
 function parseMidiInWorker(
   buffer: ArrayBuffer,
   id: string,
   title: string,
-  recording = false
+  sheet?: "file" | "recording"
 ): Promise<MusicDocument> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("../workers/midi.worker.ts", import.meta.url), {
@@ -1573,7 +1585,7 @@ function parseMidiInWorker(
       worker.terminate();
       reject(e);
     };
-    worker.postMessage({ buffer, id, title, recording }, [buffer]);
+    worker.postMessage({ buffer, id, title, sheet }, [buffer]);
   });
 }
 
@@ -1910,20 +1922,44 @@ async function fetchMidiFromXml(
   }
 }
 
-async function fetchMusicXml(buffer: ArrayBuffer, doc: MusicDocument, _id: string): Promise<void> {
+/**
+ * Write the sheet music of a song that has none. Its notes stay as they are:
+ * they may have fingers and practice of your own.
+ */
+async function writeSheetFor(doc: MusicDocument, midi: ArrayBuffer): Promise<void> {
+  useAppStore.setState({ sheetProblem: null });
+  let musicXml: string | null = null;
+  try {
+    const { sheetOf } = await import("../utils/midiScore");
+    musicXml = sheetOf(doc);
+  } catch (err) {
+    console.warn(err);
+  }
+  if (!musicXml) return fetchMusicXml(midi.slice(0), doc);
+  const { document: current } = useAppStore.getState();
+  if (current?.id === doc.id) useAppStore.setState({ document: { ...current, musicXml } });
+}
+
+/** Have the server write a song's sheet music from its MIDI, when the app couldn't */
+async function fetchMusicXml(buffer: ArrayBuffer, doc: MusicDocument): Promise<void> {
+  useAppStore.setState({ sheetProblem: null });
   const blob = new Blob([buffer], { type: "audio/midi" });
   const form = new FormData();
   form.append("file", blob, "track.mid");
 
   const titleParam = encodeURIComponent(doc.title ?? "");
-  const res = await fetch(`/api/transcribe/midi2musicxml?title=${titleParam}`, {
-    method: "POST",
-    body: form,
-  });
-  if (!res.ok) return;
-
-  const { musicxml } = (await res.json()) as { musicxml: string };
-  doc.musicXml = musicxml;
+  try {
+    const res = await askServer(`/api/transcribe/midi2musicxml?title=${titleParam}`, {
+      method: "POST",
+      body: form,
+    });
+    const { musicxml } = (await res.json()) as { musicxml: string };
+    doc.musicXml = musicxml;
+  } catch (err) {
+    if (useAppStore.getState().document?.id === doc.id)
+      useAppStore.setState({ sheetProblem: err instanceof Error ? err.message : String(err) });
+    return;
+  }
 
   // Notify sheet view that MusicXML is now available
   const { document: currentDoc } = useAppStore.getState();

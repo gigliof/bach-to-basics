@@ -136,9 +136,9 @@ export function EasierDialog({ songId, onClose }: { songId: string; onClose: () 
         data-testid="easier-preview"
         style={{
           padding: "8px 12px",
-          borderRadius: 8,
+          borderRadius: 10,
           background: "var(--color-surface-2)",
-          border: "1px solid var(--color-border)",
+          border: "1.5px solid var(--color-line)",
           fontSize: 12,
           color: "var(--color-text-muted)",
         }}

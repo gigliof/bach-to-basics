@@ -79,7 +79,7 @@ export function SheetHoverPreview({
         pointerEvents: "none",
         zIndex: 6,
         padding: "3px 9px",
-        borderRadius: 999,
+        borderRadius: 10,
         fontSize: 13,
         fontWeight: 700,
         whiteSpace: "nowrap",

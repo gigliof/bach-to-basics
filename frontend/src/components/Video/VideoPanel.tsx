@@ -161,8 +161,8 @@ function VideoLink({
             fontFamily: "inherit",
             color: "var(--color-text)",
             background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-            borderRadius: 8,
+            border: "1.5px solid var(--color-line)",
+            borderRadius: 10,
           }}
         />
         <DialogButton primary onClick={add}>
@@ -314,7 +314,7 @@ function FollowedVideo({
             aspectRatio: "16 / 9",
             minHeight: 200, // YouTube's own minimum
             border: "none",
-            borderRadius: 8,
+            borderRadius: 10,
             background: "var(--color-notes-bg)",
           }}
         />

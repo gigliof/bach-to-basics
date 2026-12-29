@@ -64,6 +64,7 @@ export function FallingNotesView() {
       showSustainPedal: settings.showSustainPedal,
       sustainRanges: doc?.sustainRanges,
       showNoteOutline: settings.showNoteOutline,
+      noteStyle: settings.noteStyle,
       showSustainedNotes: settings.showSustainedNotes,
       darkMode: settings.theme === "dark",
     });
@@ -172,6 +173,7 @@ export function FallingNotesView() {
       showSustainPedal: settings.showSustainPedal,
       sustainRanges: doc?.sustainRanges,
       showNoteOutline: settings.showNoteOutline,
+      noteStyle: settings.noteStyle,
       showSustainedNotes: settings.showSustainedNotes,
       darkMode: settings.theme === "dark",
     });
@@ -197,6 +199,7 @@ export function FallingNotesView() {
     settings.showSustainPedal,
     doc?.sustainRanges,
     settings.showNoteOutline,
+    settings.noteStyle,
     settings.showSustainedNotes,
     settings.theme,
   ]);
@@ -217,6 +220,8 @@ export function FallingNotesView() {
     flats,
     settings.fallingNotesLabelMode,
     settings.showNoteOutline,
+    settings.noteStyle,
+    settings.theme,
   ]);
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -237,12 +242,8 @@ export function FallingNotesView() {
       onWheel={handleWheel}
       style={{
         minHeight: 200,
-        // In "all" the parent column carries one continuous glow (so sheet +
-        // falling read as one surface, no seam). Other modes paint their own.
-        background:
-          settings.layoutMode === "all"
-            ? "transparent"
-            : "radial-gradient(ellipse at 50% 100%, var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)",
+        // In "all" the parent column carries it, for the sheet and the notes
+        background: settings.layoutMode === "all" ? "transparent" : "var(--color-notes-bg)",
         borderTop: settings.layoutMode === "all" ? "none" : "1px solid var(--color-notes-border)",
       }}
     />

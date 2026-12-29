@@ -1,3 +1,5 @@
+import { KEY_LOOKS, type PianoTheme } from "./keyLooks";
+import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
 import * as PIXI from "pixi.js";
 import { isBlackKey, midiToPitch, midiToNoteName } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
@@ -21,13 +23,6 @@ const WHITE_COUNT = Array.from({ length: MIDI_MAX - MIDI_MIN + 1 }, (_, i) => MI
 ).length;
 
 // ── Color tokens ──────────────────────────────────────────────────────────────
-const C_WHITE_TOP = 0xc4c4bc; // subtle shadow at key hinge
-const C_WHITE_MID = 0xf5f5f0; // main key face
-const C_WHITE_BTM = 0xe4e4dc; // front edge shadow
-
-const C_BORDER = 0x9a9a90;
-const C_LABEL = 0x6b7280;
-
 // Active state colors (hand-aware)
 const C_PLAYBACK = 0xb59fe2;
 const C_INPUT = 0x62c48d;
@@ -45,22 +40,15 @@ function lg(stops: Array<[number, number | string]>): PIXI.FillGradient {
   });
 }
 
-// ── Key color factories (themed) ──────────────────────────────────────────────
-function whiteKeyColors(ivory: boolean): { top: number; mid: number; btm: number } {
-  return ivory
-    ? { top: 0xcdc8a8, mid: 0xfff8e7, btm: 0xe8e0c8 }
-    : { top: C_WHITE_TOP, mid: C_WHITE_MID, btm: C_WHITE_BTM };
-}
-
 // Pre-built gradient factories for the ~10 possible states
 const GRAD = {
-  whiteNormal: (ivory: boolean) => {
-    const c = whiteKeyColors(ivory);
+  natural: (theme: PianoTheme) => {
+    const [top, middle, front] = KEY_LOOKS[theme].natural.map(hexToNum);
     return lg([
-      [0, c.top],
-      [0.07, c.mid],
-      [0.88, c.mid],
-      [1, c.btm],
+      [0, top],
+      [0.07, middle],
+      [0.88, middle],
+      [1, front],
     ]);
   },
   // Horizontal overlay: soft shadow down each side, transparent in the middle.
@@ -84,13 +72,15 @@ const GRAD = {
   // body, and a slightly lighter "front lip" at the bottom so the key isn't a
   // flat 100% black slab. (Kept restrained - stronger glossy/face attempts read
   // as plasticky on our renderer.)
-  blackNormal: () =>
-    lg([
-      [0, 0x34343f], // top sheen - catches a bit of light
-      [0.18, 0x1c1c24],
-      [0.82, 0x141419], // darkest part of the body
-      [1, 0x3a3a46], // lighter front lip at the bottom
-    ]),
+  sharp: (theme: PianoTheme) => {
+    const [sheen, body, darkest, lip] = KEY_LOOKS[theme].sharp.map(hexToNum);
+    return lg([
+      [0, sheen],
+      [0.18, body],
+      [0.82, darkest],
+      [1, lip],
+    ]);
+  },
   activeWhite: (base: number) =>
     lg([
       [0, 0x050508], // deep hinge shadow
@@ -111,7 +101,7 @@ export interface PianoKeyboardOptions {
   width: number;
   height: number;
   noteLabelMode: NoteLabelMode;
-  pianoTheme: "white" | "ivory";
+  pianoTheme: PianoTheme;
   showFingering: boolean;
   showHandColors: boolean;
   /** The black keys called by their flat (see flatPitches) */
@@ -254,9 +244,11 @@ export class PianoKeyboard {
         const label = new PIXI.Text({
           text: labelStr,
           style: {
-            fontSize: lFontSz,
-            fill: white ? C_LABEL : 0xaaaaaa,
-            fontFamily: "Space Grotesk, system-ui, sans-serif",
+            fontSize: lFontSz * UI_FONT_SCALE,
+            fill: white
+              ? KEY_LOOKS[this.opts.pianoTheme].label
+              : KEY_LOOKS[this.opts.pianoTheme].sharpLabel,
+            fontFamily: UI_FONT,
             fontWeight: "600",
           },
         });
@@ -279,9 +271,9 @@ export class PianoKeyboard {
         const text = new PIXI.Text({
           text: "",
           style: {
-            fontSize: 10,
+            fontSize: 10 * UI_FONT_SCALE,
             fill: 0xffffff,
-            fontFamily: "Space Grotesk, system-ui, sans-serif",
+            fontFamily: UI_FONT,
             fontWeight: "700",
           },
         });
@@ -368,13 +360,13 @@ export class PianoKeyboard {
     g.clear();
     const r = white ? 4 : 3;
 
-    const ivory = this.opts.pianoTheme === "ivory";
+    const theme = this.opts.pianoTheme;
 
     let fill: PIXI.FillGradient | number;
     if (!active) {
       fill = white
-        ? this.getGrad(ivory ? "wn-iv" : "wn", () => GRAD.whiteNormal(ivory))
-        : this.getGrad("bn", GRAD.blackNormal);
+        ? this.getGrad(`natural-${theme}`, () => GRAD.natural(theme))
+        : this.getGrad(`sharp-${theme}`, () => GRAD.sharp(theme));
     } else {
       const base = activeColor ?? C_PLAYBACK;
       const hexKey = (white ? "aw" : "ab") + base.toString(16);
@@ -417,7 +409,7 @@ export class PianoKeyboard {
     // Border
     if (white) {
       g.roundRect(0.5, 0.5, w - 1, h - 1, r);
-      g.stroke({ width: 1, color: active ? 0x00000033 : C_BORDER });
+      g.stroke({ width: 1, color: active ? 0x00000033 : hexToNum(KEY_LOOKS[theme].border) });
     }
 
     // Black key inner shadow on left/right edges (inactive)

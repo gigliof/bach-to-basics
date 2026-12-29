@@ -13,18 +13,23 @@ import type {
 import { midiToPitch } from "@bach-to-basics/shared";
 import { assignHandsToTracks } from "../utils/handAssignment";
 import { heardScore } from "../utils/heardScore";
+import { withSheet } from "../utils/midiScore";
 import { minorTonicFromMajorName } from "../utils/keyNames";
 
 interface Request {
   buffer: ArrayBuffer;
   id: string;
   title: string;
-  /** Transcribed from audio: only the notes' times count, the rest is found here */
-  recording?: boolean;
+  /**
+   * What to write its sheet music from: a MIDI "file", or a "recording"
+   * transcribed from audio (only the notes' times count, the rest is found
+   * here). Without it there's none: the music comes from a score.
+   */
+  sheet?: "file" | "recording";
 }
 
 self.onmessage = (e: MessageEvent<Request>) => {
-  const { buffer, id, recording } = e.data;
+  const { buffer, id, sheet } = e.data;
   // L5 - strip control characters that could corrupt downstream metadata
   const title = e.data.title.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 200);
 
@@ -142,11 +147,22 @@ self.onmessage = (e: MessageEvent<Request>) => {
       sustainRanges,
     };
 
-    self.postMessage({ ok: true, doc: (recording && writeDown(doc)) || doc });
+    const withMusic =
+      sheet === "recording" ? writeDown(doc) : sheet === "file" ? fromFile(doc) : null;
+    self.postMessage({ ok: true, doc: withMusic ?? doc });
   } catch (err) {
     self.postMessage({ ok: false, error: String(err) });
   }
 };
+
+function fromFile(doc: MusicDocument): MusicDocument | null {
+  try {
+    return withSheet(doc);
+  } catch (err) {
+    console.warn(err);
+    return null;
+  }
+}
 
 function writeDown({ id, title, notes }: MusicDocument): MusicDocument | null {
   try {

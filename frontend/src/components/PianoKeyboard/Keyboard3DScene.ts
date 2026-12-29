@@ -2,6 +2,8 @@
  * The 3D keyboard, with two drawn hands playing on it if they're on. All 88
  * keys, or on a phone, with the hands, closer and following them.
  */
+import type { PianoTheme } from "./keyLooks";
+import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
 import {
   AmbientLight,
   CanvasTexture,
@@ -190,7 +192,7 @@ export class Keyboard3DScene {
     this.colorOf = colorOf;
   }
 
-  setTheme(theme: "white" | "ivory") {
+  setTheme(theme: PianoTheme) {
     this.keyboard.setTheme(theme);
     for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) this.touched.add(midi);
   }
@@ -399,7 +401,7 @@ function numberSprite(finger: FingerNumber, color: string): Sprite {
   g.fill();
   g.stroke();
   g.fillStyle = textColorOn(color);
-  g.font = "700 58px Space Grotesk, system-ui, sans-serif";
+  g.font = `700 ${58 * UI_FONT_SCALE}px ${UI_FONT}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(String(finger), 48, 52);

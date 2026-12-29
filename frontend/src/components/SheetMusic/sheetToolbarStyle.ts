@@ -8,7 +8,7 @@ export const TOOLBAR: CSSProperties = {
   padding: 5,
   borderRadius: 14,
   background: "var(--color-surface)",
-  border: "1px solid var(--color-border)",
+  border: "1.5px solid var(--color-line)",
   boxShadow: "0 6px 20px rgba(0,0,0,0.22)",
   maxWidth: "calc(100vw - 16px)",
   overflowX: "auto",

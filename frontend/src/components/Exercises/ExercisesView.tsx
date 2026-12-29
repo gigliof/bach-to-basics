@@ -10,6 +10,7 @@
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice.
  */
+import { HEADER_HEIGHT } from "../../utils/headerHeight";
 import { useEffect, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { relativeDay, type SongEntry } from "../../store/library";
@@ -230,14 +231,13 @@ export function ExercisesView() {
       data-testid="exercises"
       style={{
         position: "fixed",
-        top: routineEar ? 44 + ROUTINE_BAR_HEIGHT : 44, // under the header
+        top: routineEar ? HEADER_HEIGHT + ROUTINE_BAR_HEIGHT : HEADER_HEIGHT,
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
         overflowY: "auto",
-        background:
-          "radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-accent) 6%, transparent) 0%, transparent 60%), var(--color-notes-bg)",
+        background: "var(--color-notes-bg)",
       }}
     >
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 20px 40px" }}>
@@ -357,7 +357,7 @@ export function ExercisesView() {
                         marginBottom: 8,
                       }}
                     >
-                      <h2 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>
+                      <h2 className="title-hand" style={{ fontSize: 22 }}>
                         {heading}
                       </h2>
                       {heading === "Scales" && (
@@ -439,10 +439,7 @@ function NextPiece({ level, hands }: Pick<SightSpec, "level" | "hands">) {
 
   return (
     <section aria-labelledby="next-piece" style={{ marginBottom: 20 }}>
-      <h2
-        id="next-piece"
-        style={{ marginBottom: 8, fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}
-      >
+      <h2 id="next-piece" className="title-hand" style={{ marginBottom: 8, fontSize: 22 }}>
         Next piece
       </h2>
       <div
@@ -455,14 +452,12 @@ function NextPiece({ level, hands }: Pick<SightSpec, "level" | "hands">) {
           gap: 12,
           padding: "12px 14px",
           background: "var(--color-surface)",
-          border: "1px solid var(--color-border)",
+          border: "1.5px solid var(--color-line)",
           borderRadius: 12,
         }}
       >
         <div aria-live="polite" aria-atomic="true">
-          <div
-            style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: "var(--color-text)" }}
-          >
+          <div className="title-hand" style={{ fontSize: 18 }}>
             {cardTitle(spec)}
           </div>
           <div style={{ marginTop: 4, fontSize: 11, color: "var(--color-text-muted)" }}>
@@ -513,7 +508,7 @@ function ExerciseCard({
           fontFamily: "inherit",
           textAlign: "left",
           background: "var(--color-surface)",
-          border: `1px solid ${isOpen ? "var(--color-accent)" : hover ? "var(--color-accent-subtle-border)" : "var(--color-border)"}`,
+          border: `1.5px solid ${isOpen ? "var(--color-accent)" : hover ? "var(--color-accent)" : "var(--color-line)"}`,
           borderRadius: 12,
           boxShadow: hover
             ? "0 4px 16px color-mix(in srgb, var(--color-accent) 12%, transparent)"
@@ -522,9 +517,7 @@ function ExerciseCard({
           transition: "border-color 0.12s, box-shadow 0.12s",
         }}
       >
-        <span
-          style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: "var(--color-text)" }}
-        >
+        <span className="title-hand" style={{ fontSize: 18 }}>
           {cardTitle(spec)}
         </span>
         <span

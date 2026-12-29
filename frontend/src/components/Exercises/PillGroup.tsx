@@ -35,8 +35,8 @@ export function PillGroup<T extends string | number>({
           width: "max-content",
           padding: 3,
           background: "var(--color-surface-2)",
-          border: "1px solid var(--color-border)",
-          borderRadius: 999,
+          border: "1.5px solid var(--color-line)",
+          borderRadius: 10,
         }}
       >
         {options.map((o) => {
@@ -51,7 +51,7 @@ export function PillGroup<T extends string | number>({
               style={{
                 padding: "4px 12px",
                 fontSize: 12,
-                borderRadius: 999,
+                borderRadius: 7,
                 border: "none",
                 background: active ? "var(--color-accent)" : "transparent",
                 color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",

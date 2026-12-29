@@ -70,7 +70,7 @@ export function ScorePill() {
       className="flex items-center gap-1 text-xs font-semibold shrink-0"
       style={{
         padding: "4px 10px",
-        borderRadius: 999,
+        borderRadius: 10,
         fontSize: 12,
         border: `1px solid ${counted ? `color-mix(in srgb, ${color} 50%, transparent)` : "var(--color-border)"}`,
         background: counted ? `color-mix(in srgb, ${color} 8%, transparent)` : "transparent",

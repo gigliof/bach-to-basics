@@ -37,7 +37,7 @@ export function ChipBtn({
       className="flex items-center gap-1 text-xs font-medium transition-all shrink-0 touch-hit"
       style={{
         height: 32,
-        borderRadius: 7,
+        borderRadius: 10,
         padding: "0 8px",
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.45 : 1,
@@ -46,12 +46,12 @@ export function ChipBtn({
           ? {
               background: "var(--color-accent-subtle)",
               color: "var(--color-accent-text)",
-              border: "1px solid var(--color-accent-subtle-border)",
+              border: "1.5px solid var(--color-line)",
             }
           : {
               background: "var(--color-surface-2)",
               color: "var(--color-text-muted)",
-              border: "1px solid var(--color-border)",
+              border: "1.5px solid var(--color-line)",
             }),
       }}
     >

@@ -1,3 +1,6 @@
+import { HEADER_HEIGHT } from "../utils/headerHeight";
+import { Bach } from "../components/Bach/Bach";
+import { Balloon } from "../components/Bach/Balloon";
 import {
   type ComponentType,
   lazy,
@@ -125,8 +128,10 @@ export function PracticeView() {
     clearLoadError,
     notice,
     clearNotice,
-    document: doc,
     isLoadingDocument,
+    loadingMessage,
+    starting,
+    document: doc,
     appMode,
     setAppMode,
   } = useAppStore();
@@ -313,50 +318,27 @@ export function PracticeView() {
           // Hidden, not removed, in focus mode: everything keeps its state
           display: focus ? "none" : undefined,
           position: "relative",
-          height: 44,
+          height: HEADER_HEIGHT,
           background: "var(--color-surface)",
-          borderBottom: "1px solid var(--color-border)",
+          borderBottom: "1.5px solid var(--color-line)",
           paddingLeft: 10,
           paddingRight: 10,
         }}
       >
-        {/* Left: gradient logo + app name → links to GitHub repo */}
+        {/* Left: the whole logo, name included → links to GitHub repo */}
         <a
           href="https://github.com/gigliof/bach-to-basics"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 shrink-0"
-          style={{ textDecoration: "none" }}
+          className="shrink-0"
           aria-label="Bach to Basics on GitHub"
         >
-          <div
-            role="img"
-            aria-hidden="true"
-            className="flex items-center justify-center shrink-0 select-none"
-            style={{
-              width: 32,
-              height: 32,
-              background: "linear-gradient(135deg, #7a68cc 0%, #9878d8 100%)",
-              borderRadius: 8,
-              boxShadow: "0 3px 10px var(--color-accent-glow)",
-            }}
-          >
-            <PianoKeysIcon />
-          </div>
-          {/* Typographic pun: "Bach" and "Basics" bold, "to" muted */}
-          {/* Name hidden below 1400 px (logo only) so the modes keep their labels
-              and the view tabs their place in the centre */}
-          <span
-            className="hidden min-[1400px]:inline"
-            style={{ fontSize: 15, whiteSpace: "nowrap", letterSpacing: "-0.3px", lineHeight: 1 }}
-          >
-            <span style={{ fontWeight: 700, color: "var(--color-text)" }}>Bach</span>
-            <span style={{ fontWeight: 400, color: "var(--color-text-muted)", margin: "0 3px" }}>
-              to
-            </span>
-            <span style={{ fontWeight: 700, color: "var(--color-text)" }}>Basics</span>
-            <span className="sr-only"> on GitHub</span>
-          </span>
+          <img
+            src={settings.theme === "dark" ? "/logo-header-dark.png" : "/logo-header.png"}
+            alt=""
+            draggable={false}
+            style={{ height: 50, width: "auto", display: "block" }}
+          />
         </a>
 
         {/* App modes: what the screen is for. Practice is the default; a score
@@ -369,10 +351,7 @@ export function PracticeView() {
           aria-label="Mode"
           className="flex items-center shrink-0"
           style={{
-            padding: 3,
-            background: "var(--color-surface-2)",
-            borderRadius: 999,
-            border: "1px solid var(--color-border)",
+            gap: 2,
           }}
         >
           {APP_MODES.map(({ mode, label, title, Icon }) => {
@@ -390,11 +369,10 @@ export function PracticeView() {
                 style={{
                   padding: "4px 11px",
                   fontSize: 12,
-                  borderRadius: 999,
-                  border: "none",
+                  borderRadius: 10,
+                  border: `1.5px solid ${active ? "var(--color-line)" : "transparent"}`,
                   background: active ? "var(--color-segment-raised)" : "transparent",
                   color: active ? "var(--color-text)" : "var(--color-text-muted)",
-                  boxShadow: active ? "0 1px 4px rgba(0,0,0,0.14)" : "none",
                   cursor: "pointer",
                   fontFamily: "inherit",
                 }}
@@ -422,12 +400,7 @@ export function PracticeView() {
               role="radiogroup"
               aria-label="View"
               className="flex items-center"
-              style={{
-                padding: 3,
-                background: "var(--color-surface-2)",
-                borderRadius: 999,
-                border: "1px solid var(--color-border)",
-              }}
+              style={{ gap: 2 }}
             >
               {(["falling", "sheet", "all"] as LayoutMode[]).map((mode) => (
                 <button
@@ -441,15 +414,11 @@ export function PracticeView() {
                   style={{
                     padding: "4px 12px",
                     fontSize: 12,
-                    borderRadius: 999,
-                    border: "none",
+                    borderRadius: 10,
+                    border: `1.5px solid ${layoutMode === mode ? "var(--color-line)" : "transparent"}`,
                     background: layoutMode === mode ? "var(--color-accent)" : "transparent",
                     color:
                       layoutMode === mode ? "var(--color-on-accent)" : "var(--color-text-muted)",
-                    boxShadow:
-                      layoutMode === mode
-                        ? "0 0 12px color-mix(in srgb, var(--color-accent) 35%, transparent)"
-                        : "none",
                     cursor: "pointer",
                   }}
                 >
@@ -472,8 +441,9 @@ export function PracticeView() {
             style={{
               width: 30,
               height: 30,
+              borderRadius: 10,
               background: "var(--color-surface-2)",
-              border: "1px solid var(--color-border)",
+              border: "1.5px solid var(--color-line)",
               color: "var(--color-text-muted)",
             }}
           >
@@ -487,8 +457,9 @@ export function PracticeView() {
             style={{
               width: 30,
               height: 30,
+              borderRadius: 10,
               background: "var(--color-surface-2)",
-              border: "1px solid var(--color-border)",
+              border: "1.5px solid var(--color-line)",
               color: "var(--color-text-muted)",
             }}
           >
@@ -513,17 +484,8 @@ export function PracticeView() {
         <div
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
           style={{
-            // "all": one continuous glow on the whole column (sheet + falling
-            // read transparently over it), so there's no seam and the overall
-            // tone matches the other views (whose panes carry the same glow).
-            // Anchored just above the piano (calc(100% - keyboard height)) so the
-            // glow's brightest point lands where the other views' do - otherwise
-            // it sits behind the opaque keybed and reads slightly dimmer (visible
-            // in dark mode, where the purple contrasts more).
-            background:
-              layoutMode === "all"
-                ? "radial-gradient(ellipse at 50% calc(100% - 160px), var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)"
-                : undefined,
+            // "all": behind the sheet and the notes alike, which leave it to this
+            background: layoutMode === "all" ? "var(--color-notes-bg)" : undefined,
           }}
         >
           {/* Dedicated Sheet mode: full-height vertical page */}
@@ -571,7 +533,11 @@ export function PracticeView() {
         </div>
 
         {/* ── Empty state overlay (above the keyboard) ───────────────────── */}
-        {!doc && !isLoadingDocument && <EmptyState onImport={loadFile} />}
+        {/* Not while a song is opening, which takes a moment; reading a photo or a
+            recording takes longer, and says so there */}
+        {!doc && !starting && (!isLoadingDocument || loadingMessage) && (
+          <EmptyState onImport={loadFile} />
+        )}
       </main>
 
       {/* ── Library, Exercises and Stats (full screen under the header) ──────────────── */}
@@ -676,8 +642,10 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
   const entries = useAppStore((s) => s.library);
   const library = useMemo(() => importedSongs(entries), [entries]);
   const recent = visibleSongs(library, { sort: "recent" }).slice(0, RECENT_COUNT);
+  const loading = useAppStore((s) => s.isLoadingDocument);
+  const loadingMessage = useAppStore((s) => s.loadingMessage);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Centred in the space above the keyboard, so nothing lands on the keys
+  // In the space above the keyboard, so nothing lands on the keys
   const [keyboardHeight, setKeyboardHeight] = useState(() => keyboardHeightFor(window.innerWidth));
   useEffect(() => {
     const onResize = () => setKeyboardHeight(keyboardHeightFor(window.innerWidth));
@@ -686,6 +654,7 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
   }, []);
   return (
     <div
+      className="halftone"
       style={{
         position: "absolute",
         top: 0,
@@ -693,164 +662,171 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
         right: 0,
         bottom: keyboardHeight,
         zIndex: 10,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 20,
-        textAlign: "center",
-        padding: 40,
+        overflow: "auto",
+        padding: "0 32px",
+        // A file can be dropped on it, and the notes behind it aren't needed
         pointerEvents: "none",
       }}
     >
-      {/* Illustration */}
-      <div
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: 18,
-          background:
-            "linear-gradient(135deg, color-mix(in srgb, var(--color-accent) 25%, transparent) 0%, color-mix(in srgb, var(--color-accent) 10%, transparent) 100%), var(--color-notes-bg)",
-          border: "1px solid color-mix(in srgb, var(--color-accent) 25%, transparent)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--color-accent-text)",
-        }}
-      >
-        <MusicNoteIcon />
-      </div>
-
-      <div style={{ maxWidth: 300 }}>
-        <div style={{ fontSize: 18, fontWeight: 700, color: "var(--color-text)", marginBottom: 8 }}>
-          {recent.length > 0 ? "Pick up where you left off" : "Open a piece to practise"}
-        </div>
-        <div style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}>
-          {recent.length > 0
-            ? "One of your recent songs, or a new file"
-            : "Sheet music, a MIDI file or a recording"}
-        </div>
-      </div>
-
-      {recent.length > 0 ? (
-        /* Returning user: the songs practised last, instead of the file types */
-        <div
-          data-testid="recent-songs"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: 8,
-            maxWidth: 600,
-          }}
-        >
-          {recent.map((song) => (
-            <button
-              key={song.id}
-              onClick={() => void useAppStore.getState().openSong(song.id)}
-              title={`Open ${song.title}`}
+      <div className="start-scene">
+        <Bach mood={loading ? "listening" : "awake"} />
+        <Balloon>
+          {loading ? (
+            <h2 className="title-hand" style={{ fontSize: 28, textAlign: "center" }}>
+              {loadingMessage || "Opening"}
+            </h2>
+          ) : (
+            <div
               style={{
-                pointerEvents: "all",
                 display: "flex",
                 flexDirection: "column",
-                alignItems: "flex-start",
-                gap: 1,
-                width: 176,
-                padding: "7px 12px",
-                borderRadius: 10,
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                textAlign: "left",
-                cursor: "pointer",
-                fontFamily: "inherit",
+                alignItems: "center",
+                gap: 16,
+                textAlign: "center",
               }}
             >
-              <span style={recentLine(12, 600, "var(--color-text)")}>{song.title}</span>
-              <span style={recentLine(11, 400, "var(--color-text-muted)")}>
-                {song.composer ??
-                  (song.playedAt ? `Played ${relativeDay(song.playedAt)}` : "Not played yet")}
+              <div>
+                <h2 className="title-hand" style={{ fontSize: 32, marginBottom: 4 }}>
+                  {recent.length > 0 ? "Pick up where you left off" : "Open a piece to practise"}
+                </h2>
+                <div style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}>
+                  {recent.length > 0
+                    ? "One of your recent songs, or a new file"
+                    : "Sheet music, a MIDI file or a recording"}
+                </div>
+              </div>
+
+              {recent.length > 0 ? (
+                /* Returning user: the songs practised last, instead of the file types */
+                <div
+                  data-testid="recent-songs"
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    justifyContent: "center",
+                    gap: 8,
+                    maxWidth: 600,
+                  }}
+                >
+                  {recent.map((song) => (
+                    <button
+                      key={song.id}
+                      onClick={() => void useAppStore.getState().openSong(song.id)}
+                      title={`Open ${song.title}`}
+                      style={{
+                        pointerEvents: "all",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "flex-start",
+                        gap: 1,
+                        width: 176,
+                        padding: "7px 12px",
+                        borderRadius: 10,
+                        border: "1.5px solid var(--color-line)",
+                        background: "var(--color-surface)",
+                        textAlign: "left",
+                        cursor: "pointer",
+                        fontFamily: "inherit",
+                      }}
+                    >
+                      <span
+                        className="title-hand"
+                        style={{ ...recentLine(18, 400, "var(--color-text)"), lineHeight: 1.15 }}
+                      >
+                        {song.title}
+                      </span>
+                      <span style={recentLine(11, 400, "var(--color-text-muted)")}>
+                        {song.composer ??
+                          (song.playedAt
+                            ? `Played ${relativeDay(song.playedAt)}`
+                            : "Not played yet")}
+                      </span>
+                    </button>
+                  ))}
+                  {library.length > RECENT_COUNT && (
+                    <button
+                      onClick={() => useAppStore.getState().setAppMode("library")}
+                      className="press"
+                      style={{
+                        pointerEvents: "all",
+                        alignSelf: "center",
+                        padding: "6px 12px",
+                        borderRadius: 10,
+                        border: "1.5px solid var(--color-line)",
+                        background: "var(--color-surface-2)",
+                        color: "var(--color-text-muted)",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        fontFamily: "inherit",
+                        cursor: "pointer",
+                      }}
+                    >
+                      All {library.length} songs →
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* What the app opens */}
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      justifyContent: "center",
+                      gap: 6,
+                      maxWidth: 340,
+                    }}
+                  >
+                    {FORMAT_CHIPS.map(([label, title]) => (
+                      <span
+                        key={label}
+                        title={title}
+                        style={{
+                          pointerEvents: "all",
+                          cursor: "default",
+                          padding: "3px 9px",
+                          borderRadius: 10,
+                          fontSize: 11,
+                          fontWeight: 500,
+                          color: "var(--color-text-muted)",
+                          border: "1.5px solid var(--color-line)",
+                          background: "var(--color-surface-2)",
+                        }}
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* Primary CTA */}
+              <ImportFileButton onClick={() => fileInputRef.current?.click()} />
+
+              <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -4 }}>
+                or drag &amp; drop anywhere,{" "}
+                <button
+                  data-testid="paste-music"
+                  onClick={() => useAppStore.getState().setPasteOpen(true)}
+                  title="Paste music written as text: ABC notation or MusicXML"
+                  style={textLink}
+                >
+                  paste ABC or MusicXML
+                </button>
+                , or{" "}
+                <button
+                  data-testid="try-demo"
+                  onClick={onDemo}
+                  title="Open the demo piece: Minuet in G major, BWV Anh. 114 (J. S. Bach, attr. C. Petzold)"
+                  style={textLink}
+                >
+                  try a demo piece
+                </button>
               </span>
-            </button>
-          ))}
-          {library.length > RECENT_COUNT && (
-            <button
-              onClick={() => useAppStore.getState().setAppMode("library")}
-              style={{
-                pointerEvents: "all",
-                alignSelf: "center",
-                padding: "6px 12px",
-                borderRadius: 999,
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface-2)",
-                color: "var(--color-text-muted)",
-                fontSize: 11,
-                fontWeight: 600,
-                fontFamily: "inherit",
-                cursor: "pointer",
-              }}
-            >
-              All {library.length} songs →
-            </button>
+            </div>
           )}
-        </div>
-      ) : (
-        <>
-          {/* What the app opens */}
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              gap: 6,
-              maxWidth: 340,
-            }}
-          >
-            {FORMAT_CHIPS.map(([label, title]) => (
-              <span
-                key={label}
-                title={title}
-                style={{
-                  pointerEvents: "all",
-                  cursor: "default",
-                  padding: "3px 9px",
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 500,
-                  color: "var(--color-text-muted)",
-                  border: "1px solid var(--color-border)",
-                  background: "var(--color-surface-2)",
-                }}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Primary CTA */}
-      <ImportFileButton onClick={() => fileInputRef.current?.click()} />
-
-      <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -10 }}>
-        or drag &amp; drop anywhere,{" "}
-        <button
-          data-testid="paste-music"
-          onClick={() => useAppStore.getState().setPasteOpen(true)}
-          title="Paste music written as text: ABC notation or MusicXML"
-          style={textLink}
-        >
-          paste ABC or MusicXML
-        </button>
-        , or{" "}
-        <button
-          data-testid="try-demo"
-          onClick={onDemo}
-          title="Open the demo piece: Minuet in G major, BWV Anh. 114 (J. S. Bach, attr. C. Petzold)"
-          style={textLink}
-        >
-          try a demo piece
-        </button>
-      </span>
+        </Balloon>
+      </div>
 
       <input
         ref={fileInputRef}
@@ -866,10 +842,6 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
     </div>
   );
 }
-
-// ── Piano-mode background ─────────────────────────────────────────────────────
-// Mirrors the grid drawn by FallingNotesRenderer so the piano-only view has the
-// same dark background + black-key lanes + octave separator lines.
 
 // ── Error toast ───────────────────────────────────────────────────────────────
 // Shown whenever loadError is non-null. An error stays until dismissed with ✕
@@ -905,7 +877,7 @@ function ErrorToast({
         background: "var(--color-surface)",
         border:
           tone === "info"
-            ? "1px solid var(--color-accent-subtle-border)"
+            ? "1.5px solid var(--color-line)"
             : "1px solid color-mix(in srgb, var(--color-danger) 50%, transparent)",
         borderRadius: 10,
         boxShadow: "0 8px 32px rgba(0,0,0,0.45)",
@@ -958,28 +930,6 @@ function ErrorToast({
 }
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
-
-const MusicNoteIcon = () => (
-  <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-  </svg>
-);
-
-/** Piano keyboard icon: 5 white keys with 3 black keys (C-D-E-F-G pattern) */
-const PianoKeysIcon = () => (
-  <svg width="18" height="14" viewBox="0 0 17 14" fill="none" aria-hidden="true">
-    {/* White keys */}
-    <rect x="0" y="0" width="3" height="13" rx="0.5" fill="white" fillOpacity="0.95" />
-    <rect x="3.5" y="0" width="3" height="13" rx="0.5" fill="white" fillOpacity="0.95" />
-    <rect x="7" y="0" width="3" height="13" rx="0.5" fill="white" fillOpacity="0.95" />
-    <rect x="10.5" y="0" width="3" height="13" rx="0.5" fill="white" fillOpacity="0.95" />
-    <rect x="14" y="0" width="3" height="13" rx="0.5" fill="white" fillOpacity="0.95" />
-    {/* Black keys */}
-    <rect x="2" y="0" width="2.5" height="8.5" rx="0.5" fill="rgba(0,0,0,0.5)" />
-    <rect x="5.5" y="0" width="2.5" height="8.5" rx="0.5" fill="rgba(0,0,0,0.5)" />
-    <rect x="12.5" y="0" width="2.5" height="8.5" rx="0.5" fill="rgba(0,0,0,0.5)" />
-  </svg>
-);
 
 const LibraryIcon = () => (
   <svg

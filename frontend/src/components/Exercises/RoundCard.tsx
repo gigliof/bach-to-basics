@@ -29,7 +29,7 @@ export function RoundCard({
       style={{
         padding: "14px 16px 16px",
         background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         borderRadius: 12,
       }}
     >

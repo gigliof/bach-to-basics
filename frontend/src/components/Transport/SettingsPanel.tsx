@@ -1,3 +1,4 @@
+import { KEY_LOOKS, type PianoTheme } from "../PianoKeyboard/keyLooks";
 import { useAppStore } from "../../store/useAppStore";
 import type {
   NoteFilter,
@@ -6,6 +7,7 @@ import type {
   NoteLabelMode,
   InstrumentId,
   ImpactStyle,
+  NoteStyle,
 } from "../../store/useAppStore";
 import { COLOR_PRESET_VALUES, INSTRUMENT_LABELS } from "../../store/useAppStore";
 import { useState, createContext, useContext, useEffect, useRef } from "react";
@@ -97,11 +99,13 @@ function formatTranspose(n: number): string {
 
 function Toggle({
   active,
+  disabled,
   onClick,
   title,
   "aria-label": ariaLabel,
 }: {
   active: boolean;
+  disabled?: boolean;
   onClick: () => void;
   title?: string;
   "aria-label"?: string;
@@ -113,11 +117,13 @@ function Toggle({
       aria-checked={active}
       aria-label={ariaLabel ?? rowLabel ?? title}
       onClick={onClick}
+      disabled={disabled}
       title={title}
       style={{
         display: "inline-flex",
         alignItems: "center",
-        cursor: "pointer",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.45 : 1,
         flexShrink: 0,
         border: "none",
         background: "transparent",
@@ -267,8 +273,8 @@ function BtnGroup<T extends string | number>({
         width: fullWidth ? "100%" : undefined,
         padding: 3,
         background: "var(--color-surface-2)",
-        borderRadius: 8,
-        border: "1px solid var(--color-border)",
+        borderRadius: 10,
+        border: "1.5px solid var(--color-line)",
         gap: 2,
         flexShrink: 0,
       }}
@@ -285,7 +291,7 @@ function BtnGroup<T extends string | number>({
             title={opt.title}
             style={{
               padding: "3px 10px",
-              borderRadius: 5,
+              borderRadius: 7,
               border: "none",
               background: active ? "var(--color-accent)" : "transparent",
               color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
@@ -332,6 +338,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const KEY_COLOURS: { value: PianoTheme; label: string; title: string }[] = [
+  { value: "white", label: "White", title: "Bright white piano keys" },
+  { value: "ivory", label: "Ivory", title: "Warm cream-toned piano keys" },
+  { value: "soft", label: "Soft", title: "Dimmer grey keys, easier on the eyes in the dark" },
+  {
+    value: "harpsichord",
+    label: "Harpsichord",
+    title: "Dark naturals and light sharps, as on many harpsichords of Bach's time",
+  },
+];
+
 /** Lightweight divider that names a sub-group within a Section. */
 function SubHeader({ children }: { children: React.ReactNode }) {
   return (
@@ -345,7 +362,7 @@ function SubHeader({ children }: { children: React.ReactNode }) {
         paddingTop: 12,
         paddingBottom: 2,
         marginTop: 4,
-        borderTop: "1px solid var(--color-border)",
+        borderTop: "1.5px solid var(--color-line)",
       }}
     >
       {children}
@@ -377,11 +394,12 @@ function RevertFingerEditsButton({ disabled }: { disabled: boolean }) {
           setConfirmed(false);
         }
       }}
+      className="press"
       style={{
-        fontSize: 11,
+        fontSize: 12,
         padding: "3px 9px",
-        borderRadius: 5,
-        border: `1px solid ${confirmed ? "color-mix(in srgb, var(--color-danger) 55%, transparent)" : "var(--color-border)"}`,
+        borderRadius: 10,
+        border: `1.5px solid ${confirmed ? "color-mix(in srgb, var(--color-danger) 55%, transparent)" : "var(--color-line)"}`,
         background: confirmed
           ? "color-mix(in srgb, var(--color-danger) 8%, transparent)"
           : "var(--color-surface-2)",
@@ -441,16 +459,17 @@ function ConfirmButton({
       onClick={handleClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      className="press"
       style={{
         flex: 1,
         minWidth: 0,
         padding: "8px 4px",
-        borderRadius: 8,
+        borderRadius: 10,
         border: confirmed
-          ? "1px solid color-mix(in srgb, var(--color-danger) 55%, transparent)"
+          ? "1.5px solid color-mix(in srgb, var(--color-danger) 55%, transparent)"
           : red
-            ? "1px solid color-mix(in srgb, var(--color-danger) 35%, transparent)"
-            : "1px solid var(--color-border)",
+            ? "1.5px solid color-mix(in srgb, var(--color-danger) 35%, transparent)"
+            : "1.5px solid var(--color-line)",
         background: confirmed
           ? "color-mix(in srgb, var(--color-danger) 8%, transparent)"
           : "var(--color-surface-2)",
@@ -477,8 +496,8 @@ const neutralButton: React.CSSProperties = {
   flex: 1,
   minWidth: 0,
   padding: "8px 4px",
-  borderRadius: 8,
-  border: "1px solid var(--color-border)",
+  borderRadius: 10,
+  border: "1.5px solid var(--color-line)",
   background: "var(--color-surface-2)",
   color: "var(--color-text-muted)",
   fontSize: 12,
@@ -555,7 +574,7 @@ function BackupRow() {
           aria-label="Restore backup"
           style={{
             padding: "10px 12px",
-            borderRadius: 8,
+            borderRadius: 10,
             border: "1px solid var(--color-accent-subtle-border)",
             background: "var(--color-accent-subtle)",
             fontSize: 12,
@@ -567,7 +586,12 @@ function BackupRow() {
           ? They're added to the library here (a song already here is replaced), and your settings
           are replaced. Stats and best scores are merged.
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button type="button" style={neutralButton} onClick={() => setPending(null)}>
+            <button
+              type="button"
+              className="press"
+              style={neutralButton}
+              onClick={() => setPending(null)}
+            >
               Cancel
             </button>
             <button
@@ -576,9 +600,9 @@ function BackupRow() {
               autoFocus
               disabled={busy === "restore"}
               onClick={() => void restore()}
+              className="press"
               style={{
                 ...neutralButton,
-                border: "none",
                 background: "var(--color-accent)",
                 color: "var(--color-on-accent)",
                 fontWeight: 600,
@@ -596,6 +620,7 @@ function BackupRow() {
             title="Save your songs (with finger edits and annotations), settings, best scores and stats to a file, to keep or to move to another device"
             disabled={busy !== null}
             onClick={() => void backUp()}
+            className="press"
             style={{ ...neutralButton, cursor: busy ? "wait" : "pointer" }}
           >
             {busy === "backup" ? "Backing up" : "Back up"}
@@ -606,6 +631,7 @@ function BackupRow() {
             title="Bring back a backup file: its songs are added to this library"
             disabled={busy !== null}
             onClick={() => fileRef.current?.click()}
+            className="press"
             style={neutralButton}
           >
             Restore
@@ -649,6 +675,7 @@ function ResetButton() {
         href="https://ko-fi.com/gigliof"
         target="_blank"
         rel="noopener noreferrer"
+        className="press"
         style={{
           display: "flex",
           alignItems: "center",
@@ -656,17 +683,14 @@ function ResetButton() {
           gap: 6,
           width: "100%",
           padding: "8px 0",
-          borderRadius: 8,
-          border: "1px solid var(--color-accent-subtle-border)",
+          borderRadius: 10,
+          border: "1.5px solid var(--color-line)",
           background: "var(--color-accent-subtle)",
           color: "var(--color-accent-text)",
           fontSize: 12,
           fontWeight: 500,
           textDecoration: "none",
-          transition: "opacity 0.15s",
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.75")}
-        onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
       >
         <MetronomeIcon /> Buy me a metronome
       </a>
@@ -818,7 +842,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           transform: open ? "translateX(0)" : "translateX(100%)",
           transition: "transform 0.2s ease, box-shadow 0.2s ease",
           background: "var(--color-surface)",
-          borderLeft: "1px solid var(--color-border)",
+          borderLeft: "1.5px solid var(--color-line)",
           // Closed, the panel waits just off the right edge: its shadow would
           // darken the edge of every view, so it only casts one while open
           boxShadow: open ? "-6px 0 24px rgba(0,0,0,0.14)" : "none",
@@ -831,7 +855,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           className="flex items-center justify-between shrink-0 border-b"
           style={{ borderColor: "var(--color-border)", padding: "14px 20px" }}
         >
-          <span style={{ fontSize: 16, fontWeight: 700, color: "var(--color-text)" }}>
+          <span className="title-hand" style={{ fontSize: 22 }}>
             Settings
           </span>
           <button
@@ -844,8 +868,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               alignItems: "center",
               justifyContent: "center",
               background: "var(--color-surface-2)",
-              border: "1px solid var(--color-border)",
-              borderRadius: 7,
+              border: "1.5px solid var(--color-line)",
+              borderRadius: 10,
               color: "var(--color-text-muted)",
               cursor: "pointer",
               fontSize: 14,
@@ -887,7 +911,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                         alignItems: "center",
                         gap: 5,
                         padding: "8px 4px 6px",
-                        borderRadius: 8,
+                        borderRadius: 10,
                         border: active
                           ? "2px solid var(--color-accent)"
                           : "2px solid var(--color-border)",
@@ -958,12 +982,13 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               <button
                 onClick={() => handleColorThemeChange("custom")}
                 aria-pressed={settings.colorTheme === "custom"}
+                title="Custom"
                 style={{
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
                   padding: "7px 10px",
-                  borderRadius: 8,
+                  borderRadius: 10,
                   border:
                     settings.colorTheme === "custom"
                       ? "2px solid var(--color-accent)"
@@ -1042,9 +1067,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                     display: "flex",
                     gap: 12,
                     padding: "8px 10px",
-                    borderRadius: 8,
+                    borderRadius: 10,
                     background: "var(--color-surface-2)",
-                    border: "1px solid var(--color-border)",
+                    border: "1.5px solid var(--color-line)",
                   }}
                 >
                   {(
@@ -1077,7 +1102,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           width: 36,
                           height: 28,
                           padding: 2,
-                          border: "1px solid var(--color-border)",
+                          border: "1.5px solid var(--color-line)",
                           borderRadius: 6,
                           background: "none",
                           cursor: "pointer",
@@ -1110,9 +1135,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                       flexDirection: "column",
                       gap: 6,
                       padding: "4px 10px 6px",
-                      borderRadius: 8,
+                      borderRadius: 10,
                       background: "var(--color-surface-2)",
-                      border: "1px solid var(--color-border)",
+                      border: "1.5px solid var(--color-line)",
                     }}
                   >
                     <div
@@ -1213,41 +1238,16 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
               />
             </Row>
 
-            {/* Key color - custom picker with mini piano-key previews */}
-            <Row label="Key colour" title="Visual colour of the piano keyboard's white keys">
+            {/* A corner of the keyboard in each look */}
+            <Row label="Key colour" title="The colours of the piano keyboard" stacked>
               <div
                 role="radiogroup"
                 aria-label="Piano key colour"
-                style={{ display: "inline-flex", gap: 6 }}
+                style={{ display: "flex", gap: 6 }}
               >
-                {(
-                  [
-                    {
-                      value: "white" as const,
-                      label: "White",
-                      title: "Bright white piano keys",
-                      topColor: "#c4c4bc",
-                      midColor: "#f5f5f0",
-                      btmColor: "#e4e4dc",
-                    },
-                    {
-                      value: "ivory" as const,
-                      label: "Ivory",
-                      title: "Warm cream-toned piano keys",
-                      topColor: "#cdc8a8",
-                      midColor: "#fff8e7",
-                      btmColor: "#e8e0c8",
-                    },
-                  ] as {
-                    value: "white" | "ivory";
-                    label: string;
-                    title: string;
-                    topColor: string;
-                    midColor: string;
-                    btmColor: string;
-                  }[]
-                ).map(({ value, label, title, topColor, midColor, btmColor }) => {
+                {KEY_COLOURS.map(({ value, label, title }) => {
                   const active = settings.pianoTheme === value;
+                  const { natural, sharp } = KEY_LOOKS[value];
                   return (
                     <button
                       key={value}
@@ -1256,34 +1256,36 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                       onClick={() => updateSettings({ pianoTheme: value })}
                       title={title}
                       style={{
+                        flex: "1 1 0",
+                        minWidth: 0,
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
                         gap: 5,
-                        padding: "6px 10px 5px",
-                        borderRadius: 8,
+                        padding: "7px 2px 6px",
+                        borderRadius: 10,
                         border: active
                           ? "2px solid var(--color-accent)"
                           : "2px solid var(--color-border)",
                         background: active
                           ? "var(--color-accent-subtle)"
-                          : "var(--color-surface-3)",
+                          : "var(--color-surface-2)",
                         cursor: "pointer",
                         transition: "border-color 0.15s, background 0.15s",
                         fontFamily: "inherit",
                       }}
                     >
-                      {/* Mini piano key */}
-                      <div
-                        style={{
-                          width: 20,
-                          height: 34,
-                          borderRadius: "0 0 3px 3px",
-                          background: `linear-gradient(to bottom, ${topColor} 0%, ${midColor} 8%, ${midColor} 88%, ${btmColor} 100%)`,
-                          border: "1px solid rgba(0,0,0,0.18)",
-                          boxShadow: "0 2px 4px rgba(0,0,0,0.18)",
-                        }}
-                      />
+                      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+                        {[0.5, 17].map((x) => (
+                          <path
+                            key={x}
+                            d={`M${x} 0.5h16.5v30q0 3 -3 3h-10.5q-3 0 -3 -3z`}
+                            fill={natural[1]}
+                            stroke="rgba(0,0,0,0.35)"
+                          />
+                        ))}
+                        <path d="M12 0.5h10v18q0 2 -2 2h-6q-2 0 -2 -2z" fill={sharp[1]} />
+                      </svg>
                       <span
                         style={{
                           fontSize: 11,
@@ -1441,12 +1443,29 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             </Row>
 
             <Row
+              label="Note style"
+              sublabel="drawn with a pen, or plain bars"
+              title="How the falling notes are drawn"
+            >
+              <BtnGroup
+                aria-label="Note style"
+                options={[
+                  { value: "pen", label: "Pen", title: "A hand-drawn line around each note" },
+                  { value: "clean", label: "Clean", title: "Plain bars" },
+                ]}
+                value={settings.noteStyle}
+                onChange={(v) => updateSettings({ noteStyle: v as NoteStyle })}
+              />
+            </Row>
+
+            <Row
               label="Note outline"
-              sublabel="coloured border around note bars"
+              sublabel="coloured border around Clean notes"
               title="Draw a coloured border around each falling note bar, in its hand colour"
             >
               <Toggle
-                active={settings.showNoteOutline}
+                active={settings.showNoteOutline && settings.noteStyle === "clean"}
+                disabled={settings.noteStyle !== "clean"}
                 onClick={() => updateSettings({ showNoteOutline: !settings.showNoteOutline })}
               />
             </Row>
@@ -1564,11 +1583,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                         ? "Generate finger numbers again. Those printed in the score are kept, and the gaps between them filled in - useful for editorial scores (e.g. Henle) where only hard passages are annotated."
                         : "Generate a finger number for every note"
                   }
+                  className="press"
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     padding: "3px 9px",
-                    borderRadius: 5,
-                    border: "1px solid var(--color-border)",
+                    borderRadius: 10,
+                    border: "1.5px solid var(--color-line)",
                     background: "var(--color-surface-2)",
                     color: isGeneratingFingering
                       ? "var(--color-text-muted)"
@@ -1703,22 +1723,32 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   {
                     value: "off" as ImpactStyle,
                     label: "Off",
-                    title: "No visual effect on note impact",
+                    title: "No visual effect on note impact (default)",
+                  },
+                  {
+                    value: "trail" as ImpactStyle,
+                    label: "Puff",
+                    title: "A small puff of smoke when a note lands",
+                  },
+                  {
+                    value: "glow" as ImpactStyle,
+                    label: "Glow",
+                    title: "A soft, low light on the key while the note sounds",
+                  },
+                  {
+                    value: "ripple" as ImpactStyle,
+                    label: "Ripple",
+                    title: "One thin line that opens around the key when a note lands",
+                  },
+                  {
+                    value: "side" as ImpactStyle,
+                    label: "Splash",
+                    title: "Drops thrown left and right when a note lands",
                   },
                   {
                     value: "bloom" as ImpactStyle,
                     label: "Bloom",
-                    title: "Soft light that opens up and stays while the note sounds (default)",
-                  },
-                  {
-                    value: "side" as ImpactStyle,
-                    label: "Side",
-                    title: "Specks of light thrown left and right when a note lands",
-                  },
-                  {
-                    value: "trail" as ImpactStyle,
-                    label: "Trail",
-                    title: "Specks of light left behind as a note falls",
+                    title: "A soft light and short strokes around the key while the note sounds",
                   },
                 ]}
                 value={settings.impactStyle}

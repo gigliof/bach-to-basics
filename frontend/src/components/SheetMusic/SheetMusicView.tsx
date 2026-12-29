@@ -9,6 +9,7 @@ import { SheetPencilTools } from "./SheetPencilTools";
 import { SheetFix } from "./SheetFix";
 import { SheetReview } from "./SheetReview";
 import { collectStaves, type StaffBox } from "../../utils/sheetStaves";
+import { SheetMissing } from "./SheetMissing";
 import { SheetInk } from "./SheetInk";
 import { collectBarBoxes, secondsToAtTick, type SheetBarBox } from "../../utils/sheetEditing";
 import {
@@ -359,6 +360,15 @@ export function SheetMusicView() {
       };
 
       bus.on("transport:tick", onTick as never);
+      // Just drawn with the music paused halfway: no tick comes to bring the cursor
+      try {
+        api.midiLoaded.on(() => {
+          const seconds = syncEngine.state.currentSeconds;
+          if (seconds > 0) requestAnimationFrame(() => onTick({ seconds, tick: 0 }));
+        });
+      } catch {
+        /* ignore */
+      }
       cleanupBus = () => bus.off("transport:tick", onTick as never);
     });
 
@@ -539,17 +549,17 @@ export function SheetMusicView() {
     }
   }, [doc?.musicXml, doc?.mxlBuffer]);
 
+  const hasSheet = !!(doc?.musicXml || doc?.mxlBuffer);
+
   // Background logic:
   //   dark + keep white: explicit #fff so black notation stays readable on white
-  //   "all" (horizontal band): TRANSPARENT - the parent column carries one
-  //     continuous glow that both the sheet band and the falling-notes pane sit
-  //     over, so there's no seam and the overall tone matches the other views.
-  //   page mode: radial gradient + var(--color-notes-bg), matching FallingNotesView
+  //   "all" (horizontal band): transparent, over the parent column's
+  //   page mode: the same background as every other view
   const scrollBg = keepWhite
     ? "#ffffff"
     : horizontalSheet
       ? "transparent"
-      : "radial-gradient(ellipse at 50% 100%, var(--color-accent-wash) 0%, transparent 65%), var(--color-notes-bg)";
+      : "var(--color-notes-bg)";
 
   return (
     <div
@@ -569,6 +579,7 @@ export function SheetMusicView() {
         overflowY: horizontalSheet ? "hidden" : "auto",
       }}
     >
+      {doc && !hasSheet && <SheetMissing band={horizontalSheet} />}
       {/*
         Page mode: page-width wrapper centres the score and caps it at ~A4
         screen width (900 px). Horizontal mode: no width cap - the strip must
@@ -583,9 +594,9 @@ export function SheetMusicView() {
           margin: horizontalSheet ? 0 : "0 auto",
           padding: "8px 16px",
           position: "relative",
-          // A song closed (deleted from the library) leaves its last render
-          // behind: hide it until the next song is loaded
-          visibility: doc ? "visible" : "hidden",
+          // A song closed (deleted from the library), or one without sheet
+          // music, leaves the last render behind: hide it until the next one
+          ...(hasSheet ? null : { visibility: "hidden", height: 0, overflow: "hidden" }),
         }}
       >
         {/* isolate: alphaTab's cursor layer (z-index 1000) stays below our overlays */}

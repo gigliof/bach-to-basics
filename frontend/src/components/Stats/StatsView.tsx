@@ -6,6 +6,7 @@
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice. What counts as practice is in store/practiceLog.ts.
  */
+import { HEADER_HEIGHT } from "../../utils/headerHeight";
 import { useEffect, useMemo } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import {
@@ -77,14 +78,13 @@ export function StatsView() {
       data-testid="stats"
       style={{
         position: "fixed",
-        top: 44, // under the header
+        top: HEADER_HEIGHT,
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
         overflowY: "auto",
-        background:
-          "radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-accent) 6%, transparent) 0%, transparent 60%), var(--color-notes-bg)",
+        background: "var(--color-notes-bg)",
       }}
     >
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 20px 40px" }}>
@@ -163,7 +163,7 @@ export function StatsView() {
                           rowGap: 5,
                           padding: "8px 10px",
                           border: "none",
-                          borderRadius: 8,
+                          borderRadius: 10,
                           background: "transparent",
                           textAlign: "left",
                           cursor: "pointer",
@@ -172,11 +172,10 @@ export function StatsView() {
                       >
                         <span style={{ minWidth: 0 }}>
                           <span
+                            className="title-hand"
                             style={{
                               display: "block",
-                              fontSize: 13,
-                              fontWeight: 600,
-                              color: "var(--color-text)",
+                              fontSize: 18,
                               whiteSpace: "nowrap",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
@@ -205,7 +204,7 @@ export function StatsView() {
                           style={{
                             gridColumn: "1 / -1",
                             height: 4,
-                            borderRadius: 999,
+                            borderRadius: 10,
                             background: "var(--color-surface-3)",
                             overflow: "hidden",
                           }}
@@ -215,7 +214,7 @@ export function StatsView() {
                               display: "block",
                               height: "100%",
                               width: `${Math.max(2, (s.seconds / top[0].seconds) * 100)}%`,
-                              borderRadius: 999,
+                              borderRadius: 10,
                               background: "var(--color-accent)",
                             }}
                           />
@@ -256,7 +255,7 @@ function Tile({
       style={{
         padding: "14px 16px",
         background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         borderRadius: 12,
       }}
     >
@@ -295,13 +294,15 @@ function Card({
       style={{
         padding: "14px 16px 16px",
         background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
+        border: "1.5px solid var(--color-line)",
         borderRadius: 12,
         minWidth: 0,
       }}
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)" }}>{title}</span>
+        <span className="title-hand" style={{ fontSize: 22 }}>
+          {title}
+        </span>
         {subtitle && (
           <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{subtitle}</span>
         )}
