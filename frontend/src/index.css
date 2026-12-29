@@ -498,6 +498,12 @@ select {
 .settings-row:hover {
   background: var(--color-surface-2);
 }
+.settings-group {
+  background: var(--color-surface);
+}
+.settings-group:hover {
+  background: var(--color-surface-2);
+}
 
 /* ── Scrollbar ─────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {

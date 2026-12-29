@@ -16,7 +16,7 @@ import { PianoKeyboardView } from "../components/PianoKeyboard/PianoKeyboardView
 import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
 import type { Beside } from "../components/Transport/ToolsMenu";
-import { SettingsPanel } from "../components/Transport/SettingsPanel";
+import { SettingsPanel } from "../components/Settings/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
 import { TestDialogs } from "../components/Test/TestDialogs";
 import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";

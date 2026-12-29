@@ -70,7 +70,8 @@ function useBlink(on: boolean): boolean {
  */
 export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood }) {
   const blinking = useBlink(mood === "awake" || mood === "thinking");
-  const width = (size ?? 200) < 130 ? 2.4 : 1.8;
+  // The smaller he is, the thicker the pen; without a size he fills the start screen
+  const width = !size ? 1.5 : size < 130 ? 2.4 : 1.8;
   const pen = {
     stroke: INK,
     strokeWidth: width,
