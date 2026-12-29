@@ -35,11 +35,11 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 - [Works on the sheet music](#on-the-sheet-music): fingering, corrections, drawings
 - [Plays with your piano, and exports](#sound-midi-and-export)
 
-The song's name, at the bottom left, opens the menu to import and export. **Tools**, at the bottom right, has the rest: draw, fix notes, take a test, play with a video, show the original and Focus. The button beside Settings switches between light and dark.
+The song's name, at the bottom left, opens the menu to import and export. **Tools**, at the bottom right, has the rest: draw, fix notes, take a test, play with a video, show the original and Focus. **Settings** opens on the options used most, with the rest in eight groups, and the button beside it switches between light and dark.
 
 ### Open almost anything
 
-- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). MusicXML and ABC can also be pasted as text, from the song's menu or with `Ctrl/Cmd+V` anywhere. An ABC file with several tunes asks which one to open.
+- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). A MIDI file gets its sheet music written in the browser, even when it was played freely. MusicXML and ABC can also be pasted as text, from the song's menu or with `Ctrl/Cmd+V` anywhere. An ABC file with several tunes asks which one to open.
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone and iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Crop a photo to just the piece first; afterwards, the **original** can be shown next to the sheet music to spot what was misread.
 - **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch). The app then finds the beat, the metre, the key and the hands, and writes the sheet music; the cursor follows the recording as it speeds up and slows down.
 - **Library**: every piece you open is kept on your device, with its fingering, annotations and practice settings. Search it, mark favourites, or sort it, by estimated level (1 to 5) too.
@@ -49,7 +49,7 @@ The song's name, at the bottom left, opens the menu to import and export. **Tool
 
 ### Three views
 
-- **Notes**: falling notes in the colour of each hand, with measure numbers, beat lines, pedal bands and an effect as they land.
+- **Notes**: falling notes in the colour of each hand, drawn with a pen or plain, with bar numbers, beat lines and, if you like, pedal bands and an effect as they land.
 - **Sheet**: sheet music with a cursor that follows playback, and optional **note names** and **chord names**.
 - **Both**: the sheet music above the falling notes.
 
@@ -57,7 +57,7 @@ Below them, an **88-key piano** lights up what's playing and what you play; tap 
 
 **Two animated hands** play the piece on it, each finger pressing its key, following the song's fingering when it has one. The app works out their movement, so take it as a guide: the odd fast leap or hand crossing can look unnatural. They can be turned off in Settings.
 
-Five colour themes or your own, light or dark, and **Colour by pitch** (each note name its own colour) on the sheet alone or on the falling notes and keys too. **Focus** (F) leaves only the music, full screen.
+Five colour themes or your own, four key colours, light or dark, and **Colour by pitch** (each note name its own colour) on the sheet alone or on the falling notes and keys too. **Focus** (F) leaves only the music, full screen.
 
 ### Practice
 
@@ -98,7 +98,7 @@ From Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, tests
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr), with the file's **sustain pedal**.
 - **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV. **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog, no LilyPond needed.
-- **Installable** as an app (PWA), and usable offline once loaded: MusicXML, ABC and the exercises open without the backend.
+- **Installable** as an app (PWA), and usable offline once loaded: MIDI, MusicXML, ABC and the exercises open without the backend.
 - **Private**: your songs, edits and scores stay on your device, and nothing is collected. Files go only to the app's own backend, to be converted. YouTube is contacted only when you open a video, and what the app hears of it is dropped once its bars are found. **Back up** saves everything to a file, and **Clear all data** erases it.
 
 ## Getting started
@@ -175,7 +175,7 @@ All backend settings are environment variables (copy `.env.example` to `.env`):
 <details>
 <summary><strong>No sheet music after opening a MIDI file</strong></summary>
 
-The sheet is made on the backend. Check that it's running (`curl http://localhost:8000/health`) and look at its terminal for `music21` errors. Very dense scores can need a higher `MUSIC21_TIMEOUT_S`.
+The sheet is written in the browser. Only a file too unusual for that goes to the backend: check that it's running (`curl http://localhost:8000/health`), press **Try again**, and look at its terminal for `music21` errors. Very dense scores can need a higher `MUSIC21_TIMEOUT_S`.
 
 </details>
 
