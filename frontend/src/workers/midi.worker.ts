@@ -12,10 +12,19 @@ import type {
 } from "@bach-to-basics/shared";
 import { midiToPitch } from "@bach-to-basics/shared";
 import { assignHandsToTracks } from "../utils/handAssignment";
+import { heardScore } from "../utils/heardScore";
 import { minorTonicFromMajorName } from "../utils/keyNames";
 
-self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: string }>) => {
-  const { buffer, id } = e.data;
+interface Request {
+  buffer: ArrayBuffer;
+  id: string;
+  title: string;
+  /** Transcribed from audio: only the notes' times count, the rest is found here */
+  recording?: boolean;
+}
+
+self.onmessage = (e: MessageEvent<Request>) => {
+  const { buffer, id, recording } = e.data;
   // L5 - strip control characters that could corrupt downstream metadata
   const title = e.data.title.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 200);
 
@@ -133,8 +142,26 @@ self.onmessage = (e: MessageEvent<{ buffer: ArrayBuffer; id: string; title: stri
       sustainRanges,
     };
 
-    self.postMessage({ ok: true, doc });
+    self.postMessage({ ok: true, doc: (recording && writeDown(doc)) || doc });
   } catch (err) {
     self.postMessage({ ok: false, error: String(err) });
   }
 };
+
+function writeDown({ id, title, notes }: MusicDocument): MusicDocument | null {
+  try {
+    return heardScore(
+      id,
+      title,
+      notes.map((n) => ({
+        midi: n.midi,
+        start: n.startSeconds,
+        end: n.endSeconds,
+        velocity: n.velocity,
+      }))
+    );
+  } catch (err) {
+    console.warn(err);
+    return null;
+  }
+}

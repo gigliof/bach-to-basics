@@ -21,6 +21,10 @@
 # pkg_resources (80.x).
 setuptools<81
 
+# tensorflow-macos 2.14 was built for NumPy 1 but doesn't say so: with NumPy 2 it
+# installs, then fails to import.
+numpy<2
+
 # `[tf]` extra is REQUIRED since basic-pitch 0.4+ made the model backend opt-in.
 # Without it, basic-pitch installs but `predict()` fails (no TensorFlow to load
 # the ICASSP_2022_MODEL_PATH saved model). The `[onnx]` extra would be lighter

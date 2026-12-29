@@ -20,6 +20,11 @@ except ImportError as e:
         f"Original error: {e}"
     )
 
+# Basic Pitch's own values (0.5 and 128 ms) leave out sixteenths at 120 a minute,
+# and take more overtones of a piano for notes.
+ONSET_THRESHOLD = 0.6
+SHORTEST_NOTE_MS = 70
+
 
 async def transcribe_audio_to_midi(audio_bytes: bytes, filename: str) -> bytes:
     """Transcribe audio bytes to MIDI bytes using Basic Pitch."""
@@ -37,7 +42,10 @@ def _transcribe(audio_bytes: bytes, filename: str) -> bytes:
         audio_path = f.name
 
     _model_output, midi_data, _note_events = predict(  # type: ignore[name-defined]
-        audio_path, ICASSP_2022_MODEL_PATH  # type: ignore[name-defined]
+        audio_path,
+        ICASSP_2022_MODEL_PATH,  # type: ignore[name-defined]
+        onset_threshold=ONSET_THRESHOLD,
+        minimum_note_length=SHORTEST_NOTE_MS,
     )
 
     midi_tmp = tempfile.NamedTemporaryFile(suffix=".mid", delete=False)

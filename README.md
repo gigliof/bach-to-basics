@@ -41,7 +41,7 @@ The song's name, at the bottom left, opens the menu to import and export. **Tool
 
 - **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). MusicXML and ABC can also be pasted as text, from the song's menu or with `Ctrl/Cmd+V` anywhere. An ABC file with several tunes asks which one to open.
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone and iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Crop a photo to just the piece first; afterwards, the **original** can be shown next to the sheet music to spot what was misread.
-- **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch).
+- **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch). The app then finds the beat, the metre, the key and the hands, and writes the sheet music; the cursor follows the recording as it speeds up and slows down.
 - **Library**: every piece you open is kept on your device, with its fingering, annotations and practice settings. Search it, mark favourites, or sort it, by estimated level (1 to 5) too.
 - **Make it easier** writes a simpler copy of a song: the melody in the right hand, a bass note or a simple chord in the left, no wide stretches and no ornaments.
 

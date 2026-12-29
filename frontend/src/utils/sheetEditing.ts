@@ -70,6 +70,15 @@ export function findBarAt(bars: SheetBarBox[], x: number, y: number): SheetBarBo
   return bars.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) ?? null;
 }
 
+/** The tempo to name a piece by: its first, or the usual one when it follows a player beat by beat. */
+export function mainTempo(tempoMap: TempoEvent[], ppq: number): number | undefined {
+  const last = tempoMap[tempoMap.length - 1];
+  if (!last || tempoMap.length < 8 || last.tick / tempoMap.length > ppq * 1.6)
+    return tempoMap[0]?.bpm;
+  const sorted = tempoMap.map((t) => t.bpm).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
 /** Seconds (at normal speed) of a document tick, following the tempo map. */
 export function docTickToSeconds(tick: number, tempoMap: TempoEvent[], ppq: number): number {
   if (!tempoMap.length) return tick * (60 / (120 * ppq));

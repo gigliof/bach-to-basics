@@ -9,6 +9,7 @@ import { isFlat } from "../../utils/noteSpelling";
 import { printScore } from "../../utils/printScore";
 import { transposeKeyName } from "../../utils/sheetTranspose";
 import { Menu, MenuHeading, MenuItem, MenuLine } from "./Menu";
+import { mainTempo } from "../../utils/sheetEditing";
 
 /** The open song: its name, key and speed, and a menu to import another or export it */
 export function SongMenu() {
@@ -55,7 +56,7 @@ export function SongMenu() {
   };
 
   const { transposeSemitones, useFlats } = settings;
-  const bpm = doc?.tempoMap[0]?.bpm;
+  const bpm = doc && mainTempo(doc.tempoMap, doc.ppq);
   // With Transpose on, the key it's played (and drawn) in, and the written one
   const key =
     doc?.keySignature &&

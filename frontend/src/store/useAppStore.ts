@@ -803,14 +803,14 @@ export const useAppStore = create<AppState>((set, get) => {
         // same Web Worker pipeline as a regular .mid import.
         const midiBuffer = await res.arrayBuffer();
         const bufferForDoc = midiBuffer.slice(0);
-        const doc = await parseMidiInWorker(midiBuffer, id, title);
+        const heard = await parseMidiInWorker(midiBuffer, id, title, true);
+        // With its beats found it's a score already; without, the server writes one
+        const doc = heard.musicXml ? heard : { ...heard, midiBuffer: bufferForDoc };
 
-        set({ document: { ...doc, midiBuffer: bufferForDoc } });
-        await syncEngine.loadDocument({ ...doc, midiBuffer: bufferForDoc });
+        set({ document: doc });
+        await syncEngine.loadDocument(doc);
 
-        // Kick off MusicXML transcription so the sheet-music view eventually
-        // populates, mirroring loadMidiFile's pattern. Fire-and-forget.
-        fetchMusicXml(bufferForDoc.slice(0), doc, id).catch(console.warn);
+        if (!doc.musicXml) fetchMusicXml(bufferForDoc.slice(0), doc, id).catch(console.warn);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
@@ -1544,7 +1544,13 @@ export async function restoreLastDocument(): Promise<void> {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Promise<MusicDocument> {
+/** `recording`: transcribed from audio, so its beats, bars and hands are still to be found */
+function parseMidiInWorker(
+  buffer: ArrayBuffer,
+  id: string,
+  title: string,
+  recording = false
+): Promise<MusicDocument> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("../workers/midi.worker.ts", import.meta.url), {
       type: "module",
@@ -1567,7 +1573,7 @@ function parseMidiInWorker(buffer: ArrayBuffer, id: string, title: string): Prom
       worker.terminate();
       reject(e);
     };
-    worker.postMessage({ buffer, id, title }, [buffer]);
+    worker.postMessage({ buffer, id, title, recording }, [buffer]);
   });
 }
 
