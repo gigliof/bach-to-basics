@@ -192,7 +192,7 @@ function Eyes({ mood, closed }: { mood: BachMood; closed: boolean }) {
 function Mouth({ mood }: { mood: BachMood }) {
   if (mood === "happy") return <path d="M40 71q10 3 20 0q-2 11-10 11t-10-11z" fill={MOUTH} />;
   if (mood === "asleep")
-    return <ellipse className="bach-mouth" cx="51" cy="76" rx="3" ry="3.6" fill={MOUTH} />;
+    return <ellipse className="bach-mouth" cx="51" cy="76" rx="3.4" ry="0.7" fill={MOUTH} />;
   if (mood === "thinking") return <path d="M43 75q5-2 10 1" />;
   return <path d={mood === "listening" ? "M45 75q5 1 9-1" : "M42 75c5 4 12 3 17-2"} />;
 }

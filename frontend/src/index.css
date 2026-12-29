@@ -352,13 +352,13 @@ svg,
     transform: scale(1.012, 1.025);
   }
 }
-/* In as he fills up, out as he sinks back */
+/* From almost closed: open as he fills up, closed again as he sinks back */
 @keyframes bach-snore {
-  40% {
+  45% {
     rx: 3.3px;
     ry: 4.8px;
   }
-  88% {
+  92% {
     rx: 3.4px;
     ry: 0.7px;
   }
