@@ -347,18 +347,18 @@ const NOTATIONS_AFTER = [
   ...["duration", "tie", "voice", "type", "dot", "accidental", "time-modification"],
   ...["stem", "notehead", "staff", "beam"],
 ];
-const withNotation = (text: string, mark: string) =>
+export const withNotation = (text: string, mark: string) =>
   has(text, "notations")
     ? text.replace(/<notations[^>]*>/, (o) => o + mark)
     : insertAfter(text, NOTATIONS_AFTER, `<notations>${mark}</notations>`);
-const withoutEmpty = (text: string) => text.replace(/\s*<notations>\s*<\/notations>/, "");
+export const withoutEmpty = (text: string) => text.replace(/\s*<notations>\s*<\/notations>/, "");
 
-const tied = (text: string, type: "start" | "stop") =>
+export const tied = (text: string, type: "start" | "stop") =>
   withNotation(
     insertAfter(text, ["duration", "tie"], `<tie type="${type}"/>`),
     `<tied type="${type}"/>`
   );
-const untied = (text: string, type: "start" | "stop") =>
+export const untied = (text: string, type: "start" | "stop") =>
   withoutEmpty(
     text.replace(new RegExp(`\\s*<tied?\\s[^>]*type="${type}"[^>]*?(?:/>|></tied?>)`, "g"), "")
   );

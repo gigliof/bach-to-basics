@@ -1,7 +1,7 @@
 /**
  * Corrects the score, usually where a photo or a PDF was misread: a note's
  * pitch, accidental or length, a note too many or missing (scoreAdd.ts), or the
- * time or key signature (scoreSigns.ts).
+ * time or key signature (scoreSigns.ts), or the bar lines (scoreBars.ts).
  *
  * The MusicXML is changed where it's written, and the notes that are played
  * (falling notes, sound, keyboard) follow (scoreReplay.ts). The bar always adds
@@ -10,6 +10,7 @@
 import type { KeySignature, MusicDocument, NoteEvent, ScoreSnapshot } from "@bach-to-basics/shared";
 import { keyName } from "./keyNames";
 import { fillRest, placeNote, toOtherHand, toggleTie, toggleTriplet, type Spot } from "./scoreAdd";
+import { canMoveBars, moveBars, recount } from "./scoreBars";
 import { replay } from "./scoreReplay";
 import { setKey, setTime } from "./scoreSigns";
 import {
@@ -69,7 +70,9 @@ export type ScoreFix =
   | NoteFix
   | { kind: "place"; spot: Spot; ticks: number }
   | { kind: "time"; from: number | null; beats: number; type: number }
-  | { kind: "key"; from: number | null; fifths: number };
+  | { kind: "key"; from: number | null; fifths: number }
+  /** The bar lines, a beat later (1) or earlier (-1) */
+  | { kind: "bars"; from: number | null; by: 1 | -1 };
 
 export { NOTE_VALUES, writtenValue } from "./scoreWrite";
 
@@ -212,6 +215,10 @@ type Written = { xml: string; id: number | null };
 function writeFix(score: Score, id: number | null, fix: ScoreFix): Written | null {
   if (fix.kind === "time") return { xml: setTime(score, fix.from, fix.beats, fix.type), id: null };
   if (fix.kind === "key") return { xml: setKey(score, fix.from, fix.fifths), id: null };
+  if (fix.kind === "bars") {
+    if (!canMoveBars(score)) throw new Refused("The bar lines of a score with repeats stay.");
+    return { xml: moveBars(score, fix.from, fix.by), id: null };
+  }
   if (fix.kind === "place") {
     const midi = midiOf({ ...atHeight(fix.spot.height), alter: 0 });
     if (midi <= LOWEST || midi >= HIGHEST) return null;
@@ -303,7 +310,10 @@ export function fixScore(
         )
       : []
   );
-  const playback = replay(before, after, doc, (b) => retimed.has(b));
+  const playback =
+    fix.kind === "bars"
+      ? { ...doc, timeSignatures: recount(before, after, doc) }
+      : replay(before, after, doc, (b) => retimed.has(b));
   if (!playback) return { why: CANT };
   const at = after.notes.findIndex((n) => n.id === written.id && n.pitch);
   return {

@@ -89,7 +89,7 @@ From Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, tests
 ### On the sheet music
 
 - **Fingering** is worked out in the browser when the score has none, and its gaps are filled in when it has. Change any finger by tapping a note with the Pencil or right-clicking it.
-- **Fix notes** when a photo or PDF was misread: change a note's pitch, accidental or length, tie it, make a triplet, move it to the other hand, delete it or add a missing one. The time and key signature can be changed too, from any bar on. The sound, the falling notes and the exports follow, and the score can always go back to how it was imported.
+- **Fix notes** when a photo or PDF was misread: change a note's pitch, accidental or length, tie it, make a triplet, move it to the other hand, delete it or add a missing one. The time and key signature can be changed too, and the bar lines moved a beat earlier or later, from any bar on. The sound, the falling notes and the exports follow, and the score can always go back to how it was imported.
 - **Draw on the score** with a pen, a highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text and shapes. Drawings follow their bar in every view and are saved with the song.
 - **Apple Pencil**: hover over a note to see its name and light up its key, or tap two bars to loop them. Drawing and fixing work with the mouse too.
 

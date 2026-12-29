@@ -24,7 +24,7 @@ interface ScoreFixState {
   adding: boolean;
   /** How long the notes added are, in ticks */
   length: number;
-  /** The bar a new time or key signature starts at; null: the whole song */
+  /** The bar a new time or key signature starts at, or the bar lines move from; null: the whole song */
   from: number | null;
   past: Moment[];
   future: Moment[];
@@ -51,6 +51,10 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
       library: s.library.map((e) => (e.id === doc.id ? { ...e, thumbnail: undefined } : e)),
     }));
     syncEngine.replaceNotes(doc);
+    // The bar lines moved: the bar chosen may be gone
+    const { from } = get();
+    const bars = readScore(doc.musicXml!).parts[0]?.length ?? 0;
+    if (from !== null && from >= bars) set({ from: null });
   };
   const moment = (): Moment | null => {
     const doc = useAppStore.getState().document;
@@ -67,7 +71,9 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
         ? { past: rest, future: [...get().future, now], chosen: to.chosen }
         : { future: rest, past: [...get().past, now], chosen: to.chosen }
     );
-    show(withScore(doc, to.score));
+    // Without one kept, the score open is the one imported: Restore still needs it
+    const scoreSnapshot = doc.scoreSnapshot ?? snapshotScore(doc);
+    show(withScore({ ...doc, scoreSnapshot }, to.score));
   };
 
   return {

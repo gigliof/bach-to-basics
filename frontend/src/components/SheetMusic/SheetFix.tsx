@@ -1,7 +1,7 @@
 /**
  * Fixing the score on the sheet. Notes: tap one (finger, Pencil or mouse) and
- * change it or delete it, or add one that's missing. Score: its time and key, all
- * of it or from the bar tapped on. The Fix button that starts it is in the
+ * change it or delete it, or add one that's missing. Score: its time, key and bar
+ * lines, all of it or from the bar tapped on. The Fix button that starts it is in the
  * transport bar; the bar of tools docks where the drawing one does.
  */
 import { useEffect, useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -17,6 +17,7 @@ import {
   pitchLabel,
   writtenValue,
 } from "../../utils/scoreFix";
+import { canMoveBars } from "../../utils/scoreBars";
 import { signsAt } from "../../utils/scoreSigns";
 import { readScore, type Score, type ScoreNote } from "../../utils/scoreXml";
 import { findHoveredNote, type SheetNoteBox } from "../../utils/sheetNoteLabels";
@@ -455,6 +456,7 @@ function ScoreTools({ score }: { score: Score }) {
   const scale = useAppStore((s) => s.document?.keySignature?.scale ?? "major");
   const { time, fifths } = signsAt(score, from);
   const now = `${time.beats}/${time.type}`;
+  const movable = useMemo(() => canMoveBars(score), [score]);
   const pretty = (key: string) => key.replace("b", "♭").replace("#", "♯");
 
   return (
@@ -482,6 +484,22 @@ function ScoreTools({ score }: { score: Score }) {
           }))}
           onChange={(k) => k !== fifths && fix({ kind: "key", from, fifths: k })}
         />
+      </Setting>
+      <Setting name="Bar lines">
+        {([-1, 1] as const).map((by) => (
+          <ToolButton
+            key={by}
+            label={
+              movable
+                ? `Move the bar lines a beat ${by < 0 ? "earlier" : "later"}`
+                : "Bar lines can't move in a score with repeats"
+            }
+            disabled={!movable}
+            onClick={() => fix({ kind: "bars", from, by })}
+          >
+            <Icon d={by < 0 ? "M19 12H5M11 6l-6 6 6 6" : "M5 12h14M13 6l6 6-6 6"} />
+          </ToolButton>
+        ))}
       </Setting>
       <Setting name="From">
         <ChoiceMenu
