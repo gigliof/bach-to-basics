@@ -28,11 +28,15 @@ export function midiAsFixed(
   }
   // How far each moment moved: with its bar, when the time signature changed
   const was = doc.scoreSnapshot;
-  const retimed = JSON.stringify(was.timeSignatures) !== JSON.stringify(doc.timeSignatures);
+  // Written twice or half as long (scoreBars.ts): the tempo says by how much
+  const scale =
+    (doc.tempoMap[0]?.bpm ?? 120) / (was.tempoMap?.[0]?.bpm ?? doc.tempoMap[0]?.bpm ?? 120);
+  const retimed =
+    scale !== 1 || JSON.stringify(was.timeSignatures) !== JSON.stringify(doc.timeSignatures);
   const moves = was.notes
     .flatMap((n) => {
       const to = now.get(n.id)?.startTick;
-      return to === undefined ? [] : [{ tick: n.startTick, by: to - n.startTick }];
+      return to === undefined ? [] : [{ tick: n.startTick, by: to - n.startTick * scale }];
     })
     .sort((a, b) => a.tick - b.tick);
   const move = (tick: number) => {
@@ -44,7 +48,7 @@ export function midiAsFixed(
       if (moves[mid].tick > tick) hi = mid;
       else lo = mid + 1;
     }
-    return Math.max(0, tick + (moves[lo - 1]?.by ?? 0));
+    return Math.max(0, Math.round(tick * scale) + (moves[lo - 1]?.by ?? 0));
   };
 
   const trackOf = new Map<string, number>();
@@ -89,7 +93,11 @@ export function midiAsFixed(
       ticks: t.tick,
       timeSignature: [t.numerator, t.denominator],
     }));
-    for (const t of header.tempos) t.ticks = move(t.ticks);
+    if (scale !== 1 && !header.tempos.length) header.tempos.push({ ticks: 0, bpm: 120 });
+    for (const t of header.tempos) {
+      t.ticks = move(t.ticks);
+      t.bpm *= scale;
+    }
   }
   const signatures = header.keySignatures.map((k) => ({
     // (the reader names a minor key after its major one)

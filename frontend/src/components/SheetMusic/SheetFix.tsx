@@ -1,8 +1,9 @@
 /**
  * Fixing the score on the sheet. Notes: tap one (finger, Pencil or mouse) and
  * change it or delete it, or add one that's missing. Score: its time, key and bar
- * lines, all of it or from the bar tapped on. The Fix button that starts it is in the
- * transport bar; the bar of tools docks where the drawing one does.
+ * lines, all of it or from the bar tapped on, and its note values. The Fix button
+ * that starts it is in the transport bar; the bar of tools docks where the drawing
+ * one does.
  */
 import { useEffect, useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useScoreFix } from "../../store/scoreFix";
@@ -17,7 +18,7 @@ import {
   pitchLabel,
   writtenValue,
 } from "../../utils/scoreFix";
-import { canMoveBars } from "../../utils/scoreBars";
+import { canMoveBars, canScale } from "../../utils/scoreBars";
 import { signsAt } from "../../utils/scoreSigns";
 import { readScore, type Score, type ScoreNote } from "../../utils/scoreXml";
 import { findHoveredNote, type SheetNoteBox } from "../../utils/sheetNoteLabels";
@@ -254,7 +255,7 @@ function FixToolbar({
   note: ScoreNote | null;
   style: CSSProperties;
 }) {
-  const { undo, redo, setFixing, setPage } = useScoreFix.getState();
+  const { undo, redo, setFixing, setPage, setFrom } = useScoreFix.getState();
   const page = useScoreFix((s) => s.page);
   const adding = useScoreFix((s) => s.adding);
   const from = useScoreFix((s) => s.from);
@@ -262,8 +263,7 @@ function FixToolbar({
   const canRedo = useScoreFix((s) => s.future.length > 0);
 
   let what = "Tap a note or a rest";
-  if (page === "score") what = from === null ? "Whole song" : `From bar ${from + 1}`;
-  else if (note?.pitch) what = pitchLabel(note.pitch);
+  if (note?.pitch) what = pitchLabel(note.pitch);
   else if (note) what = "Rest";
   else if (adding) what = "Tap where it goes";
 
@@ -295,24 +295,39 @@ function FixToolbar({
             { value: "score", label: "Score" },
           ]}
         />
-        <span
-          aria-live="polite"
-          data-testid="fix-what"
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            padding: "0 4px",
-            textAlign: "center",
-            fontSize: 12,
-            fontWeight: 700,
-            color: "var(--color-text-muted)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {what}
-        </span>
+        {page === "score" ? (
+          <div style={{ flex: 1, display: "flex", justifyContent: "center" }}>
+            <ChoiceMenu
+              up
+              label="Where it changes"
+              value={from ?? 0}
+              options={(score.parts[0] ?? []).map((_, i) => ({
+                value: i,
+                label: i ? `From bar ${i + 1}` : "Whole song",
+              }))}
+              onChange={(bar) => setFrom(bar || null)}
+            />
+          </div>
+        ) : (
+          <span
+            aria-live="polite"
+            data-testid="fix-what"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              padding: "0 4px",
+              textAlign: "center",
+              fontSize: 12,
+              fontWeight: 700,
+              color: "var(--color-text-muted)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {what}
+          </span>
+        )}
         <ToolButton label="Undo" disabled={!canUndo} onClick={undo}>
           <UndoIcon />
         </ToolButton>
@@ -450,13 +465,14 @@ function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | nu
 const TIMES = ["2/4", "3/4", "4/4", "5/4", "2/2", "3/8", "6/8", "9/8", "12/8"];
 
 function ScoreTools({ score }: { score: Score }) {
-  const { fix, setFrom, restore } = useScoreFix.getState();
+  const { fix, restore } = useScoreFix.getState();
   const from = useScoreFix((s) => s.from);
   const isFixed = useAppStore((s) => !!s.document?.scoreSnapshot);
   const scale = useAppStore((s) => s.document?.keySignature?.scale ?? "major");
   const { time, fifths } = signsAt(score, from);
   const now = `${time.beats}/${time.type}`;
   const movable = useMemo(() => canMoveBars(score), [score]);
+  const scalable = useMemo(() => ({ 0.5: canScale(score, 0.5), 2: canScale(score, 2) }), [score]);
   const pretty = (key: string) => key.replace("b", "♭").replace("#", "♯");
 
   return (
@@ -501,18 +517,23 @@ function ScoreTools({ score }: { score: Score }) {
           </ToolButton>
         ))}
       </Setting>
-      <Setting name="From">
-        <ChoiceMenu
-          up
-          align="right"
-          label="Where it changes"
-          value={from ?? 0}
-          options={(score.parts[0] ?? []).map((_, i) => ({
-            value: i,
-            label: i ? `Bar ${i + 1} on` : "Whole song",
-          }))}
-          onChange={(bar) => setFrom(bar || null)}
-        />
+      <Setting name="Note values">
+        {([0.5, 2] as const).map((by) => (
+          <ToolButton
+            key={by}
+            label={
+              !movable
+                ? "Note values can't change in a score with repeats"
+                : from !== null
+                  ? "Note values change in the whole song only"
+                  : `Write every note ${by < 1 ? "half" : "twice"} as long, to sound the same`
+            }
+            disabled={from !== null || !scalable[by]}
+            onClick={() => fix({ kind: "values", by })}
+          >
+            <span style={{ fontSize: 14, fontWeight: 600 }}>{by < 1 ? "÷2" : "×2"}</span>
+          </ToolButton>
+        ))}
       </Setting>
       <ConfirmButton
         testId="fix-restore"

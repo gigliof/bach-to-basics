@@ -10,7 +10,15 @@
 import type { KeySignature, MusicDocument, NoteEvent, ScoreSnapshot } from "@bach-to-basics/shared";
 import { keyName } from "./keyNames";
 import { fillRest, placeNote, toOtherHand, toggleTie, toggleTriplet, type Spot } from "./scoreAdd";
-import { canMoveBars, moveBars, recount } from "./scoreBars";
+import {
+  canMoveBars,
+  canScale,
+  marksWithMusic,
+  moveBars,
+  recount,
+  scalePlayback,
+  scaleValues,
+} from "./scoreBars";
 import { replay } from "./scoreReplay";
 import { setKey, setTime } from "./scoreSigns";
 import {
@@ -72,7 +80,9 @@ export type ScoreFix =
   | { kind: "time"; from: number | null; beats: number; type: number }
   | { kind: "key"; from: number | null; fifths: number }
   /** The bar lines, a beat later (1) or earlier (-1) */
-  | { kind: "bars"; from: number | null; by: 1 | -1 };
+  | { kind: "bars"; from: number | null; by: 1 | -1 }
+  /** Every note written this many times as long, to sound the same */
+  | { kind: "values"; by: 2 | 0.5 };
 
 export { NOTE_VALUES, writtenValue } from "./scoreWrite";
 
@@ -219,6 +229,10 @@ function writeFix(score: Score, id: number | null, fix: ScoreFix): Written | nul
     if (!canMoveBars(score)) throw new Refused("The bar lines of a score with repeats stay.");
     return { xml: moveBars(score, fix.from, fix.by), id: null };
   }
+  if (fix.kind === "values") {
+    if (!canScale(score, fix.by)) throw new Refused("The notes of this score can't be rewritten.");
+    return { xml: scaleValues(score, fix.by), id: null };
+  }
   if (fix.kind === "place") {
     const midi = midiOf({ ...atHeight(fix.spot.height), alter: 0 });
     if (midi <= LOWEST || midi >= HIGHEST) return null;
@@ -313,14 +327,22 @@ export function fixScore(
   const playback =
     fix.kind === "bars"
       ? { ...doc, timeSignatures: recount(before, after, doc) }
-      : replay(before, after, doc, (b) => retimed.has(b));
+      : fix.kind === "values"
+        ? {
+            ...doc,
+            ...scalePlayback(doc, fix.by),
+            timeSignatures: recount(before, after, doc, fix.by),
+          }
+        : replay(before, after, doc, (b) => retimed.has(b));
   if (!playback) return { why: CANT };
   const at = after.notes.findIndex((n) => n.id === written.id && n.pitch);
+  const musicXml = untagNotes(written.xml);
   return {
     doc: {
       ...doc,
       ...playback,
-      musicXml: untagNotes(written.xml),
+      musicXml,
+      annotations: marksWithMusic(doc, { musicXml, notes: playback.notes }),
       keySignature: keyOf(doc, fix),
       totalDuration: lengthOf(playback.notes, doc.totalDuration),
       scoreSnapshot: doc.scoreSnapshot ?? snapshotScore(doc),
@@ -341,6 +363,7 @@ export function withScore(doc: MusicDocument, score: ScoreSnapshot): MusicDocume
     ...doc,
     musicXml: score.musicXml,
     notes,
+    annotations: marksWithMusic(doc, score),
     totalDuration: score.totalDuration,
     tempoMap: score.tempoMap ?? doc.tempoMap,
     timeSignatures: score.timeSignatures ?? doc.timeSignatures,

@@ -7,8 +7,11 @@
  * In the whole score, what's left over at the start is an upbeat. From a later
  * bar on, the bar before it gains or loses the beat, with a time signature of its
  * own.
+ *
+ * The same for a recording heard at half or twice its speed: every note can be
+ * written twice or half as long, at a tempo that makes it sound the same.
  */
-import type { MusicDocument, TimeSignatureEvent } from "@bach-to-basics/shared";
+import type { InkMark, MusicDocument, TimeSignatureEvent } from "@bach-to-basics/shared";
 import { tied, untied, withNotation, withoutEmpty } from "./scoreAdd";
 import { howPlayed } from "./scoreReplay";
 import {
@@ -32,6 +35,7 @@ import {
   heardNotes,
   nominal,
   playOrder,
+  readScore,
   type Score,
   type ScoreBar,
   type ScoreNote,
@@ -74,7 +78,14 @@ interface Cell {
   partial: boolean;
 }
 
-function layOut(score: Score, from: number | null, by: 1 | -1) {
+/** Where the new bars go, over the old ones; those before `first` stay */
+interface Layout {
+  cells: Cell[];
+  lines: number[];
+  first: number;
+}
+
+function layOut(score: Score, from: number | null, by: 1 | -1): Layout {
   const lines = linesOf(score);
   const count = lines.length - 1;
   const chosen = Math.min(from ?? 0, count - 1);
@@ -443,8 +454,10 @@ interface Piece {
 
 // ── Writing them ─────────────────────────────────────────────────────────────
 
-export function moveBars(score: Score, from: number | null, by: 1 | -1): string {
-  const { cells, lines, first } = layOut(score, from, by);
+export const moveBars = (score: Score, from: number | null, by: 1 | -1): string =>
+  rebar(score, layOut(score, from, by));
+
+function rebar(score: Score, { cells, lines, first }: Layout): string {
   const closing = lines[lines.length - 1];
   const end = cells[cells.length - 1].end;
   const old = lines.slice(first + 1);
@@ -650,14 +663,133 @@ export function moveBars(score: Score, from: number | null, by: 1 | -1): string 
   );
 }
 
-/** The bars of the playback, which is the same: only where they're counted from changes */
+// ── Notes written twice or half as long ──────────────────────────────────────
+
+const TYPES = [
+  ...["256th", "128th", "64th", "32nd", "16th", "eighth", "quarter", "half", "whole"],
+  ...["breve", "long"],
+];
+
+/** Whether every note can be written `by` times as long: still short, or long, enough to read */
+export function canScale(score: Score, by: 2 | 0.5): boolean {
+  const shortest = score.notes.reduce(
+    (min, n) => (n.pitch && n.duration ? Math.min(min, n.duration * ratioOf(n.text)) : min),
+    Infinity
+  );
+  if (shortest === Infinity || !canMoveBars(score)) return false;
+  return by === 2 ? shortest <= TICKS + NEAR : shortest >= TICKS / 8 - NEAR;
+}
+
+/** The notes and the tempo of the text, still in the bars they were in */
+function scaled(xml: string, by: 2 | 0.5): string {
+  const times = (n: string) => String(Math.round(Number(n) * by * 100) / 100);
+  const units =
+    by === 2
+      ? xml.replace(
+          /(<(?:duration|offset)(?:\s[^>]*)?>\s*)(-?[\d.]+)/g,
+          (_, tag: string, n: string) => tag + Number(n) * 2
+        )
+      : xml.replace(
+          /(<divisions>\s*)([\d.]+)/g,
+          (_, tag: string, n: string) => tag + Number(n) * 2
+        );
+  return units
+    .replace(/<note(?=[\s>])[\s\S]*?<\/note>/g, (note) =>
+      has(note, "grace")
+        ? note
+        : note.replace(
+            /(<(type|normal-type)(?:\s[^>]*)?>\s*)([\w-]+)/g,
+            (whole, tag: string, _: string, name: string) => {
+              const to = TYPES[TYPES.indexOf(name) + (by === 2 ? 1 : -1)];
+              return TYPES.includes(name) && to ? tag + to : whole;
+            }
+          )
+    )
+    .replace(/(<sound\b[^>]*\btempo=")([\d.]+)/g, (_, tag: string, n: string) => tag + times(n))
+    .replace(
+      /(<per-minute(?:\s[^>]*)?>[^<\d]*)([\d.]+)/g,
+      (_, tag: string, n: string) => tag + times(n)
+    );
+}
+
+/** The bars start again from each time signature, after the upbeat if there's one */
+export function scaleValues(before: Score, by: 2 | 0.5): string {
+  const score = readScore(scaled(before.xml, by));
+  const lines = linesOf(before).map((l) => l * by);
+  const count = lines.length - 1;
+  const bars = lines.slice(0, count).map((_, i) => before.parts.find((p) => p[i])![i]);
+  const starts: { at: number; time: Time }[] = [];
+  const [{ time: first, partial }] = bars;
+  let from = 0;
+  if (partial) {
+    from = lines[1];
+    const upbeat = from % nominal({ time: first });
+    if (upbeat > NEAR) starts.push({ at: 0, time: first });
+    for (let at = upbeat; at < from - NEAR; at += nominal({ time: first }))
+      starts.push({ at, time: first });
+  }
+  for (let i = partial ? 1 : 0; i < count; i++) {
+    const { time } = bars[i];
+    if (i + 1 < count && sameTime(bars[i + 1].time, time)) continue;
+    for (let at = from; at < lines[i + 1] - NEAR; at += nominal({ time }))
+      starts.push({ at, time });
+    from = lines[i + 1];
+  }
+  let end = Math.max(
+    lines[count],
+    starts[starts.length - 1].at + nominal(starts[starts.length - 1])
+  );
+
+  // Bars at the end with nothing left in them go, unless they were like that
+  const sounds = lastSound(score, lines);
+  if (lines[count - 1] < sounds - NEAR)
+    while (starts.length > 1 && starts[starts.length - 1].at > sounds - NEAR)
+      end = starts.pop()!.at;
+
+  const cells = starts.map(({ at, time }, i): Cell => {
+    const to = starts[i + 1]?.at ?? end;
+    const short = to - at < nominal({ time }) - NEAR;
+    const closes = lines.findIndex((l) => Math.abs(l - to) < NEAR) - 1;
+    return {
+      at,
+      end: to,
+      time: short && i ? timeOf(to - at, time.type) : time,
+      sources: bars.flatMap((_, b) => (lines[b] > at - NEAR && lines[b] < to - NEAR ? [b] : [])),
+      closes: i + 1 === starts.length ? count - 1 : closes >= 0 ? closes : null,
+      partial: short && i === 0,
+    };
+  });
+  return rebar(score, { cells, lines, first: 0 });
+}
+
+/** The playback counted `by` times as fast: every moment stays when it is */
+export function scalePlayback(
+  doc: MusicDocument,
+  by: 2 | 0.5
+): Pick<MusicDocument, "notes" | "tempoMap"> {
+  const tempoMap = doc.tempoMap.length ? doc.tempoMap : [{ tick: 0, bpm: 120 }];
+  return {
+    notes: doc.notes.map((n) => ({
+      ...n,
+      startTick: Math.round(n.startTick * by),
+      durationTick: Math.max(1, Math.round(n.durationTick * by)),
+    })),
+    tempoMap: tempoMap.map((t) => ({ ...t, tick: t.tick * by, bpm: t.bpm * by })),
+  };
+}
+
+/**
+ * The bars of the playback, which sounds the same: only where they're counted from
+ * changes. `scale`: how much longer the notes of `after` are written.
+ */
 export function recount(
   before: Score,
   after: Score,
-  doc: Pick<MusicDocument, "notes" | "ppq">
+  doc: Pick<MusicDocument, "notes" | "ppq">,
+  scale = 1
 ): TimeSignatureEvent[] {
   const was = linesOf(before);
-  const now = linesOf(after);
+  const now = linesOf(after).map((l) => l / scale);
   const starts = doc.notes.length ? howPlayed(before, heardNotes(before), doc).starts : null;
   const toTicks = (t: number) => Math.round((t * doc.ppq) / TICKS);
   const tickAt = (at: number) => {
@@ -673,8 +805,63 @@ export function recount(
     const { beats, type } = bar.time;
     // Said again after an upbeat, so the bars are counted from there
     if (short || last?.numerator !== beats || last.denominator !== type)
-      signatures.push({ tick: i ? tickAt(now[i]) : 0, numerator: beats, denominator: type });
-    short = Math.abs(now[i + 1] - now[i] - nominal(bar)) > 1;
+      signatures.push({
+        tick: i ? tickAt(now[i]) * scale : 0,
+        numerator: beats,
+        denominator: type,
+      });
+    short = Math.abs((now[i + 1] - now[i]) * scale - nominal(bar)) > 1;
   });
   return signatures;
+}
+
+// ── Drawings ─────────────────────────────────────────────────────────────────
+
+/** Where a drawing is across its bar, to tell which bar it's in now */
+function acrossBar(mark: InkMark): number {
+  if (mark.tool === "shape") return mark.x1;
+  return "points" in mark ? (mark.points[0] ?? 0) : mark.x;
+}
+
+function moveMark(mark: InkMark, bar: number, x: (x: number) => number): InkMark {
+  if (mark.tool === "shape") return { ...mark, bar, x1: x(mark.x1), x2: x(mark.x2) };
+  if ("points" in mark)
+    return { ...mark, bar, points: mark.points.map((v, i) => (i % 3 ? v : x(v))) };
+  return { ...mark, bar, x: x(mark.x) };
+}
+
+/**
+ * The drawings of a song by the music they were on, after its bars changed around
+ * the notes. When it's the notes that moved, they stay in the bars they were in.
+ */
+export function marksWithMusic(
+  was: MusicDocument,
+  now: Pick<MusicDocument, "musicXml" | "notes">
+): InkMark[] | undefined {
+  const marks = was.annotations;
+  if (!marks?.length || !was.musicXml || !now.musicXml || was.musicXml === now.musicXml)
+    return marks;
+  const old = new Map(was.notes.map((n) => [n.id, n]));
+  let scale = 0;
+  for (const n of now.notes) {
+    const o = old.get(n.id);
+    if (!o) continue;
+    if (Math.abs(o.startSeconds - n.startSeconds) > 0.001) return marks;
+    if (o.startTick > 0 && !scale) scale = n.startTick / o.startTick;
+  }
+  // Written half or twice as long, once or more; the ticks are rounded
+  scale = scale ? 2 ** Math.round(Math.log2(scale)) : 1;
+  const from = linesOf(readScore(was.musicXml)).map((l) => l * scale);
+  const to = linesOf(readScore(now.musicXml));
+  if (from.length === to.length && from.every((l, i) => Math.abs(l - to[i]) < NEAR)) return marks;
+  return marks.map((mark) => {
+    const start = from[mark.bar];
+    const length = from[mark.bar + 1] - start;
+    if (!(length > 0)) return mark;
+    const at = start + Math.min(Math.max(acrossBar(mark), 0), 1) * length;
+    let bar = to.length - 2;
+    while (bar > 0 && to[bar] > at + NEAR) bar--;
+    const size = to[bar + 1] - to[bar];
+    return size > 0 ? moveMark(mark, bar, (x) => (start + x * length - to[bar]) / size) : mark;
+  });
 }

@@ -1,6 +1,8 @@
+import { Midi } from "@tonejs/midi";
 import { describe, expect, it } from "vitest";
 import { barsAndBeats } from "../utils/easier";
-import { canMoveBars } from "../utils/scoreBars";
+import { midiAsFixed } from "../utils/fixedMidi";
+import { canMoveBars, canScale } from "../utils/scoreBars";
 import { withScore } from "../utils/scoreFix";
 import { barSpan, barStarts, nominal, readScore } from "../utils/scoreXml";
 import {
@@ -173,5 +175,93 @@ describe("moving the bar lines", () => {
       const end = starts[starts.length - 1] + barSpan(score.parts[0][starts.length - 1]) / 2;
       expect(barsAndBeats(doc, end).bars, label).toEqual(starts);
     }
+  });
+});
+
+describe("writing the notes twice or half as long", () => {
+  const scale = (doc: ReturnType<typeof open>, by: 2 | 0.5) =>
+    fixed(doc, null, { kind: "values", by }).doc;
+  const seconds = (doc: ReturnType<typeof open>) =>
+    doc.notes.map((n) => [n.midi, n.startSeconds, n.endSeconds]);
+  const tempo = `<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><sound tempo="60"/></direction>`;
+
+  it("makes two bars of one, and one of two", () => {
+    const doc = open(four);
+    const twice = scale(doc, 2);
+    expect(bars(twice.musicXml!)).toEqual([
+      ["C5 half", "D5 half"],
+      ["E5 half", "F5 half"],
+      ["G5 whole"],
+      ["A5 whole"],
+      ["C5 whole"],
+      ["C5 whole"],
+    ]);
+    expect(bars(scale(twice, 0.5).musicXml!)).toEqual(bars(four));
+    expect(bars(scale(doc, 0.5).musicXml!)).toEqual([
+      ["C5 eighth", "D5 eighth", "E5 eighth", "F5 eighth", "G5 quarter", "A5 quarter"],
+      ["C5 half", "rest half"],
+    ]);
+  });
+
+  it("sounds the same, at a tempo to match", () => {
+    const doc = open(four.replace("</attributes>", `</attributes>${tempo}`));
+    const twice = scale(doc, 2);
+    expect(seconds(twice)).toEqual(seconds(doc));
+    expect(twice.tempoMap).toEqual([{ tick: 0, bpm: 240 }]);
+    expect(twice.musicXml).toMatch(/<per-minute>120<.*<sound tempo="120"/);
+    expect(heard(perform(twice.musicXml!))).toEqual(heard(twice.notes));
+    expect(withScore(twice, twice.scoreSnapshot!).notes).toEqual(doc.notes);
+  });
+
+  it("keeps an upbeat, and the bars where they're counted", () => {
+    const later = move(open(four), 1);
+    const twice = scale(later, 2);
+    expect(bars(twice.musicXml!).slice(0, 2)).toEqual([["C5 half"], ["D5 half", "E5 half"]]);
+    expect(barsAndBeats(twice, 9 * PPQ).bars).toEqual([0, 2 * PPQ, 6 * PPQ]);
+  });
+
+  it("exports the MIDI file at the same speed", () => {
+    const midi = new Midi();
+    midi.header.setTempo(120);
+    const doc = open(four);
+    const track = midi.addTrack();
+    for (const n of doc.notes)
+      track.addNote({ midi: n.midi, ticks: n.startTick, durationTicks: n.durationTick });
+    const twice = scale({ ...doc, midiBuffer: midi.toArray().buffer as ArrayBuffer }, 2);
+    const out = new Midi(midiAsFixed(twice)!);
+    expect(out.header.tempos[0].bpm).toBeCloseTo(240, 0);
+    const times = out.tracks.flatMap((t) => t.notes).map((n) => n.time);
+    doc.notes.forEach((n, i) => expect(times[i]).toBeCloseTo(n.startSeconds, 2));
+  });
+
+  it("keeps the drawings on the music they were on", () => {
+    const stamp = { id: "a", tool: "stamp", stamp: "f", color: "ink", y: 0, size: 0.2 } as const;
+    const line = { id: "b", tool: "shape", shape: "line", color: "red", y1: 0, y2: 0 } as const;
+    const doc = {
+      ...open(four),
+      annotations: [
+        { ...stamp, bar: 1, x: 0.75 },
+        { ...line, bar: 0, x1: 0, x2: 0.5, size: 0.1 },
+      ],
+    };
+    const twice = scale(doc, 2);
+    expect(twice.annotations).toMatchObject([
+      { bar: 3, x: 0.5 },
+      { bar: 0, x1: 0, x2: 1 },
+    ]);
+    expect(withScore(twice, twice.scoreSnapshot!).annotations).toEqual(doc.annotations);
+    // A beat later, the bar's last beat starts the next one
+    expect(move(doc, 1).annotations![0]).toMatchObject({ bar: 2, x: 0.5 });
+    // A change to a note leaves them alone
+    const edited = fixed(doc, 0, { kind: "delete" }).doc;
+    expect(edited.annotations).toEqual(doc.annotations);
+  });
+
+  it("stops where the notes would be hard to read, and at repeats", () => {
+    const short = readScore(song("4/4", note("C5", 1) + note("D5", 1) + note("E5", 2)));
+    expect([canScale(short, 0.5), canScale(short, 2)]).toEqual([true, true]);
+    const long = readScore(song("4/4", note("C5", 16)));
+    expect([canScale(long, 0.5), canScale(long, 2)]).toEqual([true, false]);
+    expect(canScale(readScore(SCORE), 2)).toBe(false);
   });
 });

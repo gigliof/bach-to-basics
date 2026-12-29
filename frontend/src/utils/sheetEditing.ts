@@ -73,8 +73,12 @@ export function findBarAt(bars: SheetBarBox[], x: number, y: number): SheetBarBo
 /** The tempo to name a piece by: its first, or the usual one when it follows a player beat by beat. */
 export function mainTempo(tempoMap: TempoEvent[], ppq: number): number | undefined {
   const last = tempoMap[tempoMap.length - 1];
-  if (!last || tempoMap.length < 8 || last.tick / tempoMap.length > ppq * 1.6)
-    return tempoMap[0]?.bpm;
+  if (!last || tempoMap.length < 8) return tempoMap[0]?.bpm;
+  // In time as well as in beats: its notes may be written twice as long (scoreBars.ts)
+  const often =
+    last.tick / tempoMap.length <= ppq * 1.6 ||
+    docTickToSeconds(last.tick, tempoMap, ppq) / tempoMap.length <= 1.6;
+  if (!often) return tempoMap[0].bpm;
   const sorted = tempoMap.map((t) => t.bpm).sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 }

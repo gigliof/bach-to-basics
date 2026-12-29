@@ -168,5 +168,7 @@ describe("mainTempo", () => {
       bpm,
     }));
     expect(mainTempo(beats, 480)).toBe(100);
+    const twice = beats.map((t) => ({ tick: t.tick * 2, bpm: t.bpm * 2 }));
+    expect(mainTempo(twice, 480)).toBe(200);
   });
 });
