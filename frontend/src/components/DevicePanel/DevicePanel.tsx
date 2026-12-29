@@ -170,28 +170,12 @@ export function DevicePanel() {
   if (midiStatus === "error") {
     return (
       <div className="relative shrink-0">
-        <button
+        <MidiChip
           ref={chipRef}
+          open={open}
           onClick={() => setOpen((v) => !v)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label="MIDI unavailable: show why"
-          title="MIDI unavailable"
-          className="flex items-center gap-1.5 text-xs font-semibold shrink-0"
-          style={{
-            height: 30, // as the buttons beside it
-            padding: "0 10px",
-            borderRadius: 10,
-            fontSize: 12,
-            cursor: "pointer",
-            fontFamily: "inherit",
-            color: "var(--color-warning-text)",
-            background: "var(--color-warning-subtle)",
-            border: "1.5px solid var(--color-line)",
-          }}
-        >
-          ⚠ MIDI
-        </button>
+          title="MIDI unavailable: show why"
+        />
         {open && (
           <div
             ref={popoverRef}
@@ -237,50 +221,13 @@ export function DevicePanel() {
   return (
     <div className="relative shrink-0 flex items-center gap-2">
       {connected && <PedalIndicator />}
-      {/* Chip button */}
-      <button
+      <MidiChip
         ref={chipRef}
+        open={open}
         onClick={() => setOpen((v) => !v)}
+        device={midiDeviceName}
         title={connected ? `Connected: ${midiDeviceName}` : "Select MIDI input device"}
-        className="flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
-        style={{
-          background: connected ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
-          border: "1.5px solid var(--color-line)",
-          color: connected ? "var(--color-success-text)" : "var(--color-warning-text)",
-          cursor: "pointer",
-          maxWidth: 200,
-          borderRadius: 10,
-          fontSize: 12,
-          height: 30, // as the buttons beside it
-          padding: "0 10px",
-        }}
-      >
-        {connected ? (
-          <span
-            className="w-1.5 h-1.5 rounded-full shrink-0"
-            style={{
-              background: "var(--color-success)",
-              boxShadow: "0 0 6px var(--color-success)",
-            }}
-          />
-        ) : (
-          <span style={{ fontSize: 11, lineHeight: 1, flexShrink: 0 }}>⚠</span>
-        )}
-        <span className="truncate" style={{ maxWidth: 130 }}>
-          {connected ? shortDeviceName(midiDeviceName) : "No MIDI device"}
-        </span>
-        {/* (No room for the arrow below 1180 px, with everything else on) */}
-        <svg
-          className="hidden min-[1180px]:block"
-          width="8"
-          height="8"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          style={{ opacity: 0.5, flexShrink: 0 }}
-        >
-          <path d="M7 10l5 5 5-5z" />
-        </svg>
-      </button>
+      />
 
       {/* Popover */}
       {open && (
@@ -376,6 +323,72 @@ const popoverStyle: React.CSSProperties = {
   boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
   zIndex: 100,
 };
+
+/** The header's MIDI button: the piano's name, or that there's none, whatever the reason */
+function MidiChip({
+  ref,
+  device,
+  open,
+  title,
+  onClick,
+}: {
+  ref: React.Ref<HTMLButtonElement>;
+  device?: string | null;
+  open: boolean;
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      ref={ref}
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      title={title}
+      className="flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
+      style={{
+        background: device ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
+        border: "1.5px solid var(--color-line)",
+        color: device ? "var(--color-success-text)" : "var(--color-warning-text)",
+        cursor: "pointer",
+        maxWidth: 200,
+        borderRadius: 10,
+        fontSize: 12,
+        height: 30, // as the buttons beside it
+        padding: "0 10px",
+      }}
+    >
+      {device ? (
+        <span
+          className="w-1.5 h-1.5 rounded-full shrink-0"
+          style={{
+            background: "var(--color-success)",
+            boxShadow: "0 0 6px var(--color-success)",
+          }}
+        />
+      ) : (
+        <span aria-hidden="true" style={{ fontSize: 11, lineHeight: 1, flexShrink: 0 }}>
+          ⚠
+        </span>
+      )}
+      <span className="truncate" style={{ maxWidth: 130 }}>
+        {device ? shortDeviceName(device) : "No MIDI device"}
+      </span>
+      {/* (No room for the arrow below 1180 px, with everything else on) */}
+      <svg
+        className="hidden min-[1180px]:block"
+        width="8"
+        height="8"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+        style={{ opacity: 0.5, flexShrink: 0 }}
+      >
+        <path d="M7 10l5 5 5-5z" />
+      </svg>
+    </button>
+  );
+}
 
 /** Lights up while the player's sustain pedal is down. */
 function PedalIndicator() {
