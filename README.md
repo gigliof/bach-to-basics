@@ -66,6 +66,7 @@ Five colour themes or your own, four key colours, light or dark, and **Colour by
 - **Play from memory**: learn the piece a few bars at a time while the sheet disappears, bar by bar. Hold a covered bar to look at it; one you forget comes back until you play it right.
 - **Original, Medium or Easy**: switch the piece to an easier version and back in the song's menu, at the same bar, even while it plays. Medium gives the left hand one note a beat; Easy keeps a simpler tune and one bass note a bar. Each has its own sheet music, drawings and best scores.
 - **Loop** any passage, with a **speed trainer** that goes a little faster on each pass.
+- **Easier keys**: the song's menu also offers nearby keys, up to 3 semitones away, where far fewer notes fall on black keys. The sound, sheet music, keys and exports all follow.
 - **Tempo** from 25 to 200%, **transpose** up to 6 semitones either way (the sheet music and the exports follow), **count-in**, **volume per hand**, and a **metronome** that follows the piece's time signatures and tempo changes.
 - **Play with a YouTube video** of the piece, next to its sheet music. The sheet, the loop and the speed control follow the video, however freely it's played.
   - _Match automatically_: the app listens to the video once and finds each bar. This works on a computer, at `localhost` or an `https://` address. Chrome and Edge hear the tab itself; Safari and Firefox hear your speakers through the microphone.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { keySignatureToLabel, midiToPitch } from "@bach-to-basics/shared";
+import { midiToPitch } from "@bach-to-basics/shared";
 import bus from "../../engine/EventBus";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { VERSION_LABELS } from "../../utils/easierVersions";
@@ -8,8 +8,9 @@ import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
 import { isFlat } from "../../utils/noteSpelling";
 import { printScore } from "../../utils/printScore";
-import { transposeKeyName } from "../../utils/sheetTranspose";
+import { keyChoiceLabel } from "../../utils/easierKeys";
 import { Menu, MenuHeading, MenuItem, MenuLine } from "./Menu";
+import { KeyPicker } from "./KeyPicker";
 import { VersionPicker } from "./VersionPicker";
 import { mainTempo } from "../../utils/sheetEditing";
 
@@ -63,8 +64,8 @@ export function SongMenu() {
   const key =
     doc?.keySignature &&
     (transposeSemitones
-      ? `${transposeKeyName(doc.keySignature.key, doc.keySignature.scale, transposeSemitones, useFlats)} ${doc.keySignature.scale} (from ${keySignatureToLabel(doc.keySignature)})`
-      : keySignatureToLabel(doc.keySignature));
+      ? `${keyChoiceLabel(doc.keySignature, transposeSemitones, useFlats)} (from ${keyChoiceLabel(doc.keySignature, 0, useFlats)})`
+      : keyChoiceLabel(doc.keySignature, 0, useFlats));
   const about = [key, bpm && `${Math.round(bpm * tempoMultiplier)} BPM`].filter(Boolean);
   const version = doc?.version && VERSION_LABELS[doc.version];
   const waiting = status === "waiting";
@@ -80,10 +81,10 @@ export function SongMenu() {
         data-testid="song-menu"
         title={
           doc
-            ? `${name}: choose an easier version, import another piece, or export this one`
+            ? `${name}: choose an easier version or key, import another piece, or export this one`
             : "Import a piece"
         }
-        aria-label={doc ? `${name}: versions, import and export` : name}
+        aria-label={doc ? `${name}: version, key, import and export` : name}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
       >
@@ -138,6 +139,8 @@ export function SongMenu() {
       {menuPlace && (
         <Menu place={{ ...menuPlace, width: 270 }}>
           <VersionPicker onClose={closeMenu} />
+          <MenuLine />
+          <KeyPicker />
           <MenuLine />
           <MenuHeading>Import</MenuHeading>
           <MenuItem
@@ -282,8 +285,7 @@ function transposedLabel(
   semitones: number,
   useFlats: boolean
 ): string {
-  if (keySignature)
-    return `in ${transposeKeyName(keySignature.key, keySignature.scale, semitones, useFlats)} ${keySignature.scale} (transposed)`;
+  if (keySignature) return `in ${keyChoiceLabel(keySignature, semitones, useFlats)} (transposed)`;
   return `transposed ${semitones > 0 ? "+" : ""}${semitones} semitones`;
 }
 

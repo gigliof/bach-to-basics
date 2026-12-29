@@ -28,6 +28,7 @@ import { bestForSong } from "../../utils/bestScores";
 import { FILE_ACCEPT } from "../../utils/fileKinds";
 import { ImportFileButton } from "../ImportFileButton/ImportFileButton";
 import { EasierDialog } from "../Easier/EasierDialog";
+import { keyLabel } from "../../utils/musicTheory";
 import { originalOf } from "../../utils/versions";
 
 const SORTS: [LibrarySort, string][] = [
@@ -337,7 +338,7 @@ function SongCard({
   };
   const meta = [
     song.level ? `Level ${song.level}` : null,
-    song.keySignature ? keySignatureToLabel(song.keySignature) : null,
+    song.keySignature ? keyLabel(keySignatureToLabel(song.keySignature)) : null,
     formatDuration(song.totalDuration),
     SOURCE_LABELS[song.sourceType] ?? null,
   ].filter(Boolean);
