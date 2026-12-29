@@ -927,7 +927,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
         // Guard: don't overwrite if the user loaded a different document while we waited
         const { document: currentDoc } = get();
-        if (currentDoc?.id === doc.id) {
+        if (currentDoc?.id === doc.id && currentDoc.version === doc.version) {
           // Note: `musicXml` stays as it is - fingerings are a piano-keyboard-only overlay.
           const updatedDoc = {
             ...currentDoc,
@@ -1237,6 +1237,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const edited =
         !!kept &&
         (!!kept.fingerSnapshot ||
+          !!kept.versions ||
           !!kept.annotations?.length ||
           (study && kept.fingeringVersion === "auto"));
       let doc: MusicDocument;
@@ -1640,6 +1641,7 @@ function safeFilename(name: string): string {
 function exportName(doc: MusicDocument, settings: AppSettings): string {
   return safeFilename(
     doc.title +
+      (doc.version ? ` (${doc.version})` : "") +
       transposedFileSuffix(doc.keySignature, settings.transposeSemitones, settings.useFlats)
   );
 }
@@ -1957,7 +1959,8 @@ async function writeSheetFor(doc: MusicDocument, midi: ArrayBuffer): Promise<voi
   }
   if (!musicXml) return fetchMusicXml(midi.slice(0), doc);
   const { document: current } = useAppStore.getState();
-  if (current?.id === doc.id) useAppStore.setState({ document: { ...current, musicXml } });
+  if (current?.id === doc.id && current.version === doc.version)
+    useAppStore.setState({ document: { ...current, musicXml } });
 }
 
 /** Have the server write a song's sheet music from its MIDI, when the app couldn't */
@@ -1983,7 +1986,7 @@ async function fetchMusicXml(buffer: ArrayBuffer, doc: MusicDocument): Promise<v
 
   // Notify sheet view that MusicXML is now available
   const { document: currentDoc } = useAppStore.getState();
-  if (currentDoc?.id === doc.id) {
+  if (currentDoc?.id === doc.id && currentDoc.version === doc.version) {
     useAppStore.setState({ document: { ...doc } });
   }
 }

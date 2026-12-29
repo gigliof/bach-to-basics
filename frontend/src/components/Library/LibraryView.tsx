@@ -28,6 +28,7 @@ import { bestForSong } from "../../utils/bestScores";
 import { FILE_ACCEPT } from "../../utils/fileKinds";
 import { ImportFileButton } from "../ImportFileButton/ImportFileButton";
 import { EasierDialog } from "../Easier/EasierDialog";
+import { originalOf } from "../../utils/versions";
 
 const SORTS: [LibrarySort, string][] = [
   ["recent", "Recent"],
@@ -94,7 +95,8 @@ export function LibraryView({
     let cancelled = false;
     void (async () => {
       for (const id of missingKey.split(",")) {
-        const doc = await loadSong(id);
+        const kept = await loadSong(id);
+        const doc = kept && originalOf(kept);
         if (cancelled) return;
         const entry = useAppStore.getState().library.find((e) => e.id === id);
         if (!doc || !entry) continue;

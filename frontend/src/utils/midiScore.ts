@@ -99,7 +99,7 @@ function keyFor(doc: MusicDocument, notes: HeardNote[]): { fifths: number; key: 
 }
 
 /** The sheet music (MusicXML) of a MIDI file as its own beats and bars have it */
-export function sheetOf(doc: MusicDocument): string | null {
+export function sheetOf(doc: MusicDocument, composer: string | null = null): string | null {
   const page = QUARTER / doc.ppq;
   const hands = assignHands(
     doc.notes.map((n) => ({
@@ -150,6 +150,7 @@ export function sheetOf(doc: MusicDocument): string | null {
   const { fifths, key } = keyFor(doc, notes);
   const abc = toAbc({
     title: doc.title,
+    composer,
     notes: placed.filter((n) => n.tick < bars[bars.length - 1].to),
     grid: { bars, triplets, gate: gateOf(notes) },
     fifths,

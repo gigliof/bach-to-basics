@@ -45,7 +45,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
   const fixingHere = fixing && sheetShown;
   const exercise = !!doc && isExerciseId(doc.id);
   // (Not before its notes are in: they'd come without what was fixed)
-  const canFix = !!doc?.musicXml && doc.notes.length > 0 && !exercise && !testing;
+  const canFix = !!doc?.musicXml && doc.notes.length > 0 && !exercise && !doc.version && !testing;
   const canTest = !!doc?.notes.length && !videoOn;
 
   /** Close the menu and do it; what works on the sheet brings the sheet up */
@@ -105,7 +105,9 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
                     ? "not during a test"
                     : exercise
                       ? "not in exercises"
-                      : "needs sheet music"
+                      : doc?.version
+                        ? "in Original only"
+                        : "needs sheet music"
             }
             on={fixingHere}
             enabled={canFix}
@@ -113,7 +115,9 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
             disabledReason={
               exercise
                 ? "Notes can be fixed in your own songs, not in the app's exercises"
-                : "Notes can't be fixed yet: the score isn't ready to play, or a test is running"
+                : doc?.version
+                  ? "Fix the original: the easier versions follow. Or save this one as a new song"
+                  : "Notes can't be fixed yet: the score isn't ready to play, or a test is running"
             }
             onClick={choose(() => setFixing(!fixingHere), true)}
           />

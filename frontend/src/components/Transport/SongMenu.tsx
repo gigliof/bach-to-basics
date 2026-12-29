@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { keySignatureToLabel, midiToPitch } from "@bach-to-basics/shared";
 import bus from "../../engine/EventBus";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
+import { VERSION_LABELS } from "../../utils/easierVersions";
 import { usePopover } from "../../hooks/usePopover";
 import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
@@ -9,6 +10,7 @@ import { isFlat } from "../../utils/noteSpelling";
 import { printScore } from "../../utils/printScore";
 import { transposeKeyName } from "../../utils/sheetTranspose";
 import { Menu, MenuHeading, MenuItem, MenuLine } from "./Menu";
+import { VersionPicker } from "./VersionPicker";
 import { mainTempo } from "../../utils/sheetEditing";
 
 /** The open song: its name, key and speed, and a menu to import another or export it */
@@ -64,6 +66,7 @@ export function SongMenu() {
       ? `${transposeKeyName(doc.keySignature.key, doc.keySignature.scale, transposeSemitones, useFlats)} ${doc.keySignature.scale} (from ${keySignatureToLabel(doc.keySignature)})`
       : keySignatureToLabel(doc.keySignature));
   const about = [key, bpm && `${Math.round(bpm * tempoMultiplier)} BPM`].filter(Boolean);
+  const version = doc?.version && VERSION_LABELS[doc.version];
   const waiting = status === "waiting";
   const busy =
     isLoadingDocument || isExportingPdf || isExportingMp3 || isExportingWav || isExportingMusicXml;
@@ -75,8 +78,12 @@ export function SongMenu() {
         onClick={toggleMenu}
         className="song-menu touch-hit"
         data-testid="song-menu"
-        title={doc ? `${name}: import another piece, or export this one` : "Import a piece"}
-        aria-label={doc ? `${name}: import or export` : name}
+        title={
+          doc
+            ? `${name}: choose an easier version, import another piece, or export this one`
+            : "Import a piece"
+        }
+        aria-label={doc ? `${name}: versions, import and export` : name}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
       >
@@ -101,7 +108,9 @@ export function SongMenu() {
               <>
                 {waiting && <Accent>Waiting</Accent>}
                 {!waiting && played !== null && <Accent>{played}</Accent>}
-                {(waiting || played !== null) && about.length > 0 && " · "}
+                {(waiting || played !== null) && (version || about.length > 0) && " · "}
+                {version && <Accent>{version}</Accent>}
+                {version && about.length > 0 && " · "}
                 {about.join(" · ")}
               </>
             )}
@@ -127,7 +136,9 @@ export function SongMenu() {
       />
 
       {menuPlace && (
-        <Menu place={menuPlace}>
+        <Menu place={{ ...menuPlace, width: 270 }}>
+          <VersionPicker onClose={closeMenu} />
+          <MenuLine />
           <MenuHeading>Import</MenuHeading>
           <MenuItem
             label="Choose a file"

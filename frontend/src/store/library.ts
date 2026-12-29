@@ -15,6 +15,7 @@
 import type { KeySignature, MusicDocument, SourceType } from "@bach-to-basics/shared";
 import { songFingerprint } from "../utils/bestScores";
 import { isExerciseId } from "../utils/exerciseId";
+import { originalOf } from "../utils/versions";
 import type { SongVideo } from "../utils/videoSync";
 import { DB_NAME, isRestorable } from "./persistence";
 
@@ -102,6 +103,8 @@ export function entryFromDocument(
   now: Date = new Date()
 ): SongEntry {
   const iso = now.toISOString();
+  // The card is of the piece as written, whichever version is open
+  doc = originalOf(doc);
   return {
     id: doc.id,
     fingerprint: songFingerprint(doc.notes),

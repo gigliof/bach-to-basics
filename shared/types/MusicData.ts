@@ -208,7 +208,29 @@ export interface MusicDocument {
   sustainRanges?: SustainRange[];
   /** The photo or PDF the sheet music was read from, to check it against */
   original?: OriginalSource;
+  /** Which version of the piece is open: what's above is its own. Absent: the original */
+  version?: Exclude<SongVersion, "original">;
+  /** The other versions made so far, the original among them, to go back to */
+  versions?: Partial<Record<SongVersion, VersionPart>>;
 }
+
+export type SongVersion = "original" | "medium" | "easy";
+
+/** What each version of a piece has of its own */
+export type VersionPart = Pick<
+  MusicDocument,
+  | "musicXml"
+  | "mxlBuffer"
+  | "midiBuffer"
+  | "notes"
+  | "fingeringVersion"
+  | "fingerSnapshot"
+  | "scoreSnapshot"
+  | "annotations"
+> & {
+  /** What the original was like when this was made from it: once that's fixed, it's made again */
+  madeFrom?: string;
+};
 
 /** A score and its playback, to go back to */
 export interface ScoreSnapshot {

@@ -17,6 +17,7 @@ import {
   type RightHandStyle,
 } from "../../utils/easier";
 import { Buttons, Dialog, DialogButton, Segmented, Switch } from "../Dialog/Dialog";
+import { originalOf } from "../../utils/versions";
 
 // Remembered for the next song
 let lastOptions: EasierOptions = DEFAULT_EASIER;
@@ -37,7 +38,7 @@ export function EasierDialog({ songId, onClose }: { songId: string; onClose: () 
 
   useEffect(() => {
     let alive = true;
-    void loadSong(songId).then((d) => alive && setDoc(d));
+    void loadSong(songId).then((d) => alive && setDoc(d && originalOf(d)));
     return () => {
       alive = false;
     };

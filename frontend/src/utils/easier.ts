@@ -24,6 +24,8 @@ export interface EasierOptions {
   dropOrnaments: boolean;
   /** One right-hand note per beat: runs and broken chords become their first note */
   simpleRhythm: boolean;
+  /** At most two a beat (three in 6/8): only the fastest notes go */
+  halfBeats?: boolean;
 }
 
 export const DEFAULT_EASIER: EasierOptions = {
@@ -51,12 +53,13 @@ const handOf = (n: NoteEvent): "left" | "right" =>
 
 // ── Bars and beats ────────────────────────────────────────────────────────────
 
-/** Bar and beat starts (ticks) up to `endTick`, from the time signatures */
+/** Bar, beat and half-beat (in 6/8, eighth) starts (ticks) up to `endTick`, from the time signatures */
 export function barsAndBeats(doc: Pick<Doc, "ppq" | "timeSignatures">, endTick: number) {
   const sigs = [...(doc.timeSignatures ?? [])].sort((a, b) => a.tick - b.tick);
   if (!sigs.length || sigs[0].tick > 0) sigs.unshift({ tick: 0, numerator: 4, denominator: 4 });
   const bars: number[] = [];
   const beats: number[] = [];
+  const halves: number[] = [];
   for (let i = 0; i < sigs.length; i++) {
     const { tick, numerator, denominator } = sigs[i];
     const until = i + 1 < sigs.length ? sigs[i + 1].tick : endTick;
@@ -65,12 +68,15 @@ export function barsAndBeats(doc: Pick<Doc, "ppq" | "timeSignatures">, endTick: 
     // 6/8, 9/8, 12/8: the beat is a dotted note (three eighths)
     const compound = denominator >= 8 && numerator > 3 && numerator % 3 === 0;
     const beatLen = compound ? unit * 3 : unit;
+    const halfLen = denominator >= 8 ? unit : unit / 2;
     for (let t = tick; t < until; t += barLen) {
       bars.push(t);
-      for (let b = t; b < Math.min(t + barLen, until); b += beatLen) beats.push(b);
+      const end = Math.min(t + barLen, until);
+      for (let b = t; b < end; b += beatLen) beats.push(b);
+      for (let b = t; b < end; b += halfLen) halves.push(b);
     }
   }
-  return { bars, beats };
+  return { bars, beats, halves };
 }
 
 /** The windows [start, end) between consecutive grid points, the last up to endTick */
@@ -115,13 +121,14 @@ function rightHand(
   notes: SimpleNote[],
   o: EasierOptions,
   tolerance: number,
-  beats: { start: number; end: number }[]
+  moments: { start: number; end: number }[]
 ): SimpleNote[] {
   const span = o.smallHands ? 7 : 12;
   let groups = onsetGroups(notes, tolerance);
-  if (o.simpleRhythm) {
-    // One moment per beat: the first thing played in it, held to the beat's end
-    groups = beats.flatMap((w) => {
+  const simple = o.simpleRhythm || o.halfBeats;
+  if (simple) {
+    // One moment per beat (or half): the first thing played in it, held to its end
+    groups = moments.flatMap((w) => {
       const first = groups.find((g) => g[0].tick >= w.start && g[0].tick < w.end);
       if (!first) return [];
       return [
@@ -138,7 +145,7 @@ function rightHand(
     return monophonic(groups.map((g) => g.reduce((a, b) => (b.midi > a.midi ? b : a))));
   }
   const chords = groups.flatMap((g) => (o.smallHands ? withinReach(g, span, "right") : g));
-  return o.simpleRhythm ? monophonicChords(chords) : chords;
+  return simple ? monophonicChords(chords) : chords;
 }
 
 /** Chords that each last until the next one starts, at most */
@@ -227,7 +234,7 @@ export function simplifyNotes(doc: Doc, o: EasierOptions): SimpleNote[] {
     all.filter((n) => n.hand === "right"),
     o,
     tolerance,
-    windows(grid.beats, endTick)
+    windows(o.simpleRhythm ? grid.beats : grid.halves, endTick)
   );
   const left = leftHand(
     all.filter((n) => n.hand === "left"),

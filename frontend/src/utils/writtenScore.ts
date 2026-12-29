@@ -424,6 +424,7 @@ function barText(
 
 export function toAbc({
   title,
+  composer,
   notes,
   grid,
   fifths,
@@ -431,6 +432,7 @@ export function toAbc({
   bpm,
 }: {
   title: string;
+  composer?: string | null;
   notes: Placed[];
   grid: Grid;
   fifths: number;
@@ -446,6 +448,7 @@ export function toAbc({
   const lines = [
     "X:1",
     `T:${title.replace(/[%\\\n]/g, " ")}`,
+    ...(composer ? [`C:${composer.replace(/[%\\\n]/g, " ")}`] : []),
     `M:${bars[0].metre}`,
     "L:1/32",
     `Q:${compound ? 3 : 1}/${((compound ? 3 : 1) * 4 * QUARTER) / beat}=${bpm}`,

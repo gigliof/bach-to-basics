@@ -206,7 +206,9 @@ export const STUDIES: Study[] = COLLECTIONS.flatMap(([file, composer, work, rows
   })
 );
 
-export const studyId = (s: Study) => `${EXERCISE_ID_PREFIX}study:${s.file}`;
+const STUDY_ID_PREFIX = `${EXERCISE_ID_PREFIX}study:`;
+export const studyId = (s: Study) => STUDY_ID_PREFIX + s.file;
+export const isStudyId = (id: string) => id.startsWith(STUDY_ID_PREFIX);
 
 /** "A minor · 2/4 · 33 bars" */
 export const studySummary = (s: Study) =>

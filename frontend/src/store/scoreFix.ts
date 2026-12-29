@@ -89,6 +89,8 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
     setFixing: (on) => {
       const app = useAppStore.getState();
       if (on) {
+        // An easier version is made from the original, with its fixes
+        if (app.document?.version) return;
         // On the sheet, notes are fixed as they're written
         if (app.settings.transposeSemitones !== 0) {
           useAppStore.setState({

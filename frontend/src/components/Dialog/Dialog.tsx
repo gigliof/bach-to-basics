@@ -137,7 +137,7 @@ export function Segmented<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; disabled?: boolean; title?: string }[];
 }) {
   return (
     <div
@@ -160,6 +160,8 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
+            disabled={o.disabled}
+            title={o.title}
             style={{
               flex: 1,
               padding: "4px 10px",
@@ -169,7 +171,8 @@ export function Segmented<T extends string>({
               color: active ? "var(--color-on-accent)" : "var(--color-text-muted)",
               fontSize: 12,
               fontWeight: active ? 600 : 400,
-              cursor: "pointer",
+              cursor: o.disabled ? "not-allowed" : "pointer",
+              opacity: o.disabled ? 0.45 : 1,
               fontFamily: "inherit",
             }}
           >

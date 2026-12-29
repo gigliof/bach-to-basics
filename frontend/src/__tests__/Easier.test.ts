@@ -43,10 +43,12 @@ describe("bars and beats", () => {
     expect(barsAndBeats(doc([]), 8 * Q)).toEqual({
       bars: [0, 4 * Q],
       beats: [0, Q, 2 * Q, 3 * Q, 4 * Q, 5 * Q, 6 * Q, 7 * Q],
+      halves: Array.from({ length: 16 }, (_, i) => (i * Q) / 2),
     });
     const sixEight = barsAndBeats(doc([], [{ tick: 0, numerator: 6, denominator: 8 }]), 6 * Q);
     expect(sixEight.bars).toEqual([0, 3 * Q]);
     expect(sixEight.beats).toEqual([0, 1.5 * Q, 3 * Q, 4.5 * Q]);
+    expect(sixEight.halves).toHaveLength(12); // eighths
   });
 });
 
