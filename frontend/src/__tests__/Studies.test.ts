@@ -100,7 +100,8 @@ describe("assignHands", () => {
       })
     );
     expect(wrong.reduce((sum, w) => sum + w, 0) / wrong.length).toBeLessThan(0.02);
-  });
+    // All 65 studies in one go: some 5 s on GitHub's machines
+  }, 20_000);
 });
 
 describe("a score played without the server", () => {
