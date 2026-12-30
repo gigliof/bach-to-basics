@@ -3,6 +3,7 @@ import "./index.css";
 import App from "./App";
 import { UI_FONT } from "./utils/uiFont";
 import { restoreLastDocument } from "./store/useAppStore";
+import { watchForUpdates } from "./utils/appUpdate";
 
 // The text on the keys and notes is drawn once, on a canvas, so the font has to
 // be there first; without a network the app starts all the same.
@@ -17,3 +18,5 @@ createRoot(document.getElementById("root")!).render(<App />);
 
 // Reopen the song from the previous visit, if any
 restoreLastDocument().catch(console.warn);
+
+watchForUpdates().catch(console.warn);

@@ -16,8 +16,6 @@
 
 A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicXML** or **ABC score**, a **PDF or photo of sheet music**, or an **audio recording**, and practise it with falling notes, the sheet music and a 3D piano with two hands playing it, all in sync. Connect a MIDI keyboard to play along, with loops, Wait mode, a speed trainer and tests that show you what to work on.
 
-**[Try it now in your browser](https://gigliof.github.io/bach-to-basics/)**: free, with nothing to install and no account. To read PDFs and photos too, [run it on your computer](#three-ways-to-use-it).
-
 [![Bach to Basics demo](docs/demo.gif)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/demo.gif)
 
 | Sheet music, colour by pitch                                                                                                                                               | Both views, dark theme                                                                                                                                                     | Hands, fingering and falling notes                                                                                                                                                |

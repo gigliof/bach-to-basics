@@ -14,8 +14,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // Silently install updates - new SW takes over on next page open (no popup, no reload prompt).
-      registerType: "autoUpdate",
+      // A new version is downloaded in the background and waits until the page is
+      // refreshed: the app registers it and says so itself (src/utils/appUpdate.ts).
+      registerType: "prompt",
+      injectRegister: false,
 
       // Off in dev so HMR isn't interfered with by cached responses.
       devOptions: { enabled: false },
@@ -60,6 +62,10 @@ export default defineConfig({
       },
 
       workbox: {
+        // The first visit works offline without a refresh
+        clientsClaim: true,
+        importScripts: ["update-worker.js"],
+
         // Precache built static assets so the shell loads instantly + works offline.
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,musicxml,mxl,glb}", "**/mp3-*.wasm"],
 
@@ -68,6 +74,7 @@ export default defineConfig({
         // matching the "svg" glob above would add 1.8 MB to the offline cache.
         // What listens to recordings is large, and kept once it has been used (below).
         globIgnores: [
+          "update-worker.js",
           "**/soundfont/**",
           "**/font/Bravura.svg",
           "**/basic-pitch/**",

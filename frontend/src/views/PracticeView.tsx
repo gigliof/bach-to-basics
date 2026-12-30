@@ -1,4 +1,5 @@
 import { InstallLink } from "../components/InstallLink";
+import { refreshToUpdate, useAppUpdate } from "../utils/appUpdate";
 import { installingHelps, NO_SERVER } from "../utils/askServer";
 import { appFile, HAS_SERVER } from "../utils/site";
 import { HEADER_HEIGHT } from "../utils/headerHeight";
@@ -20,6 +21,7 @@ import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
 import type { Beside } from "../components/Transport/ToolsMenu";
 import { SettingsPanel } from "../components/Settings/SettingsPanel";
+import { DialogButton } from "../components/Dialog/Dialog";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
 import { PractiseBar } from "../components/Test/PractiseBar";
 import { TestDialogs } from "../components/Test/TestDialogs";
@@ -112,6 +114,7 @@ export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   usePracticeTracker();
   const [focus, setFocus] = useFocusMode();
+  const { ready: updated, dismiss: dismissUpdate } = useAppUpdate();
   const fromMemory = useAppStore((s) => s.fromMemory);
   const practising = usePractiseBars((s) => !!s.session && !s.session.done);
   // The photo / PDF a score was read from, next to it (Sheet view)
@@ -560,6 +563,21 @@ export function PracticeView() {
       {/* ── Error toast / notice ───────────────────────────────────────────── */}
       {loadError && <ErrorToast message={loadError} onDismiss={clearLoadError} />}
       {!loadError && notice && <ErrorToast tone="info" message={notice} onDismiss={clearNotice} />}
+      {/* A new version can wait: not over the music, nor while a file is being read */}
+      {!loadError &&
+        !notice &&
+        status !== "playing" &&
+        status !== "waiting" &&
+        !focus &&
+        !isLoadingDocument &&
+        updated && (
+          <ErrorToast
+            tone="info"
+            message="The app has been updated."
+            action={{ label: "Refresh", onClick: refreshToUpdate }}
+            onDismiss={dismissUpdate}
+          />
+        )}
 
       {/* ── Transport bar ───────────────────────────────────── */}
       {/* Under the other modes they're covered, so they're inert there: out of the
@@ -905,17 +923,21 @@ function ErrorToast({
   message,
   onDismiss,
   tone = "error",
+  action,
 }: {
   message: string;
   onDismiss: () => void;
   /** "info": a message that isn't a failure, in the accent colour */
   tone?: "error" | "info";
+  /** What to do about it. It stays until then, or until dismissed */
+  action?: { label: string; onClick: () => void };
 }) {
+  const stays = !!action;
   useEffect(() => {
-    if (tone !== "info") return;
+    if (tone !== "info" || stays) return;
     const t = setTimeout(onDismiss, 6_000);
     return () => clearTimeout(t);
-  }, [message, onDismiss, tone]);
+  }, [message, onDismiss, tone, stays]);
 
   return (
     <div
@@ -937,7 +959,7 @@ function ErrorToast({
         boxShadow: "0 8px 32px rgba(0,0,0,0.45)",
         padding: "10px 14px",
         display: "flex",
-        alignItems: "flex-start",
+        alignItems: action ? "center" : "flex-start",
         gap: 10,
         fontSize: 12,
         color: "var(--color-text)",
@@ -969,6 +991,7 @@ function ErrorToast({
           </>
         )}
       </span>
+      {action && <DialogButton onClick={action.onClick}>{action.label}</DialogButton>}
       <button
         onClick={onDismiss}
         aria-label={tone === "info" ? "Dismiss" : "Dismiss error"}
