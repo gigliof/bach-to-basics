@@ -32,7 +32,7 @@ except ImportError:
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
-from routers import export_routes, omr, transcribe
+from routers import omr, transcribe
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -236,9 +236,8 @@ async def _rate_limit(request: Request, call_next) -> Response:
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 
-app.include_router(transcribe.router,    prefix="/transcribe", tags=["transcribe"])
-app.include_router(omr.router,           prefix="/omr",        tags=["omr"])
-app.include_router(export_routes.router, prefix="/export",     tags=["export"])
+app.include_router(transcribe.router, prefix="/transcribe", tags=["transcribe"])
+app.include_router(omr.router,        prefix="/omr",        tags=["omr"])
 
 
 @app.get("/health")

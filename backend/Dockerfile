@@ -9,18 +9,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Optional extras, off by default (each adds hundreds of MB). Turn them on
-# with build args, e.g. in .env for docker compose:
-#   WITH_LILYPOND=true    PDF export
+# Optional extra, off by default (it adds hundreds of MB). Turn it on with a
+# build arg, e.g. in .env for docker compose:
 #   WITH_AUDIVERIS=true   PDF and photo import (Audiveris's own Linux package)
-ARG WITH_LILYPOND=false
 ARG WITH_AUDIVERIS=false
 ARG AUDIVERIS_VERSION=5.11.0
-
-RUN if [ "$WITH_LILYPOND" = "true" ]; then \
-        apt-get update && apt-get install -y --no-install-recommends lilypond \
-        && rm -rf /var/lib/apt/lists/*; \
-    fi
 
 # Audiveris's own package (with its Java runtime); apt brings the libraries it
 # needs. Its install script only adds a desktop menu entry, which fails in a

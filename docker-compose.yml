@@ -16,9 +16,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-      # Optional extras (see backend/Dockerfile); set them in .env
+      # Optional extra (see backend/Dockerfile); set it in .env
       args:
-        WITH_LILYPOND: ${WITH_LILYPOND:-false}
         WITH_AUDIVERIS: ${WITH_AUDIVERIS:-false}
     container_name: bach-backend
     restart: unless-stopped

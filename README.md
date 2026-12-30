@@ -100,7 +100,7 @@ From Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, tests
 
 - **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
 - **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr), with the file's **sustain pedal**.
-- **Export** to MIDI, MusicXML, PDF (needs LilyPond), MP3 or WAV. **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog, no LilyPond needed.
+- **Export** to MIDI, MusicXML, PDF, MP3 or WAV. **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog.
 - **Installable** as an app (PWA), and usable offline once loaded: MIDI, MusicXML, ABC and the exercises open without the backend.
 - **Private**: your songs, edits and scores stay on your device, and nothing is collected. Files go only to the app's own backend, to be converted. YouTube is contacted only when you open a video, and what the app hears of it is dropped once its bars are found. **Back up** saves everything to a file, and **Clear all data** erases it.
 
@@ -136,14 +136,13 @@ Open `http://<your-computer's-IP>:5173` on the other device (on macOS, `ipconfig
 
 Safari and Chrome on iPad don't support Web MIDI. For a MIDI keyboard on the iPad, open the app in **MIDIWeb Browser** or **Web MIDI Browser** (App Store) and pair the piano from there.
 
-### Optional extras
+### Optional extra
 
-The app works without these; each one only enables its own feature. Restart the backend after installing.
+The app works without it. Restart the backend after installing.
 
 | Feature              | Needs                                                                   | How                                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | PDF and photo import | [Audiveris](https://github.com/Audiveris/audiveris/releases) + Java 17+ | macOS: install the `.dmg` (found in `/Applications`). Linux: install the `.deb` (`audiveris` on `PATH`). Docker: `WITH_AUDIVERIS=true` in `.env` |
-| PDF export           | [LilyPond](https://lilypond.org/)                                       | macOS `brew install lilypond`, Linux `sudo apt install lilypond`, Docker: `WITH_LILYPOND=true` in `.env`                                         |
 
 ## Browser support
 
@@ -157,7 +156,7 @@ Web MIDI needs **HTTPS** outside `localhost`. Before exposing the backend, set:
 - **`REQUIRE_AUTH=1`**: refuse to start without that key.
 - **`ALLOWED_ORIGINS`**: your exact frontend URL, not `*`.
 
-Otherwise the expensive endpoints (OMR, PDF rendering) are open to anyone.
+Otherwise the expensive endpoints (PDF and photo import) are open to anyone.
 
 All backend settings are environment variables (copy `.env.example` to `.env`):
 
@@ -191,7 +190,7 @@ The first click or tap starts the audio. If it stays silent, look in the browser
 <details>
 <summary><strong>"OMR engine is not available"</strong></summary>
 
-Audiveris isn't installed where the backend looks (`/Applications/Audiveris.app`, `audiveris` on `PATH`, or `backend/bin/audiveris.jar`), or Java 17+ is missing. See [Optional extras](#optional-extras).
+Audiveris isn't installed where the backend looks (`/Applications/Audiveris.app`, `audiveris` on `PATH`, or `backend/bin/audiveris.jar`), or Java 17+ is missing. See [Optional extra](#optional-extra).
 
 </details>
 

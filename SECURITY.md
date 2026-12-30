@@ -12,7 +12,7 @@ Bach to Basics is designed primarily for **personal self-hosting** - running on 
 
 - Input-validation flaws in any file-upload endpoint (MIDI, MusicXML, PDF, images)
 - XXE, XML-bomb, or ZIP-bomb attacks via MusicXML / `.mxl`
-- Command injection in subprocess invocations (LilyPond, Audiveris)
+- Command injection in subprocess invocations (Audiveris)
 - Path-traversal via uploaded filenames or response Content-Disposition
 - API-key authentication bypasses or timing attacks
 - CSP, CORS, or security-header regressions on the frontend
@@ -23,7 +23,7 @@ Bach to Basics is designed primarily for **personal self-hosting** - running on 
 - Multi-tenant user isolation - the app has no concept of users
 - Persistent server-side storage hardening - the backend stores nothing beyond ephemeral request-scoped tempfiles
 - Distributed-denial-of-service protection beyond the simple per-IP rate limit - use a reverse proxy or CDN for serious traffic
-- Vulnerabilities inside third-party optional binaries the user installs themselves (LilyPond, Audiveris JAR) - report those upstream
+- Vulnerabilities inside third-party optional binaries the user installs themselves (Audiveris JAR) - report those upstream
 - Browser-extension or operating-system-level threats (keyloggers, screen capture, etc.)
 
 ## What to report

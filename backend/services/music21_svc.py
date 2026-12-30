@@ -1,5 +1,5 @@
 """
-music21 service: MIDI to MusicXML, MusicXML to PDF
+music21 service: MIDI to MusicXML, MusicXML to MIDI
 
 Note: defusedxml.defuse_stdlib() is called in main.py before this module
 is imported, so xml.etree (used by music21 internally) is already patched.
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 #
 # max_workers=2 caps concurrency so pathologically complex scores can't
 # starve all other endpoints.  Functions must be module-level (picklable),
-# which they already are (_convert, _xml_to_midi, _to_pdf take only
+# which they already are (_convert and _xml_to_midi take only
 # bytes/str arguments and return bytes/str).
 #
 # Initializer: On macOS / Linux with "spawn" start method each worker is a
@@ -442,130 +442,3 @@ def _strip_chord_symbols(score) -> None:
         site = cs.activeSite
         if site is not None:
             site.remove(cs)
-
-
-def transposed_key_fifths(fifths: int, semitones: int, use_flats: bool) -> int:
-    """
-    The key signature (sharps > 0, flats < 0) moved by `semitones`, spelled with
-    the fewest accidentals; F#/Gb major follows `use_flats`. Same rule as the
-    app's sheet view (frontend/src/utils/sheetTranspose.ts).
-    """
-    if semitones % 12 == 0:
-        return fifths
-    k = (fifths + 7 * semitones) % 12  # one semitone up = seven fifths
-    if k > 6:
-        k -= 12
-    if k == 6 and use_flats:
-        k = -6
-    return k
-
-
-def _transpose_score(score, semitones: int, use_flats: bool) -> None:
-    """
-    Transpose a music21 score in place by `semitones`, spelling it in the key
-    the app shows: the interval is taken between the old and new key's tonics,
-    so the key signatures and accidentals come out right.
-    """
-    from music21 import interval, key, pitch
-
-    if semitones == 0:
-        return
-    first_key = next(iter(score.recurse().getElementsByClass(key.KeySignature)), None)
-    if first_key is None:
-        intv = interval.Interval(semitones)  # no key: music21 picks the spelling
-    else:
-        fifths = first_key.sharps
-        old_tonic = key.KeySignature(fifths).asKey("major").tonic
-        new_tonic = key.KeySignature(
-            transposed_key_fifths(fifths, semitones, use_flats)
-        ).asKey("major").tonic
-        start = pitch.Pitch(old_tonic.name, octave=4)
-        end = pitch.Pitch(new_tonic.name, octave=4)
-        # Same pitch classes either way: pick the octave that matches the
-        # direction and size of the transposition
-        while end.ps - start.ps > semitones:
-            end.octave -= 1
-        while end.ps - start.ps < semitones:
-            end.octave += 1
-        intv = interval.Interval(start, end)
-    score.transpose(intv, inPlace=True)
-
-
-async def musicxml_to_pdf(musicxml: str, semitones: int = 0, use_flats: bool = False) -> str:
-    """Render MusicXML to PDF using music21 + LilyPond. Returns path to PDF file."""
-    return await _run_in_music21_pool(_to_pdf, musicxml, semitones, use_flats)
-
-
-def _to_pdf(musicxml: str, semitones: int = 0, use_flats: bool = False) -> str:
-    import music21
-    import shutil
-    import subprocess
-
-    xml_path = None
-    ly_path = None
-    pdf_tmp_name = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            suffix=".xml", delete=False, mode="w", encoding="utf-8"
-        ) as f:
-            f.write(musicxml)
-            xml_path = f.name
-
-        score = music21.converter.parse(xml_path)
-        _transpose_score(score, semitones, use_flats)
-
-        # M2: Generate LilyPond source via music21, then invoke lilypond
-        # manually with a restricted environment.  This prevents a crafted
-        # score from exfiltrating env vars or touching the filesystem via
-        # LilyPond's embedded Scheme interpreter.
-        ly_tmp = tempfile.NamedTemporaryFile(suffix=".ly", delete=False)
-        ly_tmp.close()
-        ly_path = ly_tmp.name
-        score.write("lily", fp=ly_path)
-
-        lilypond_bin = shutil.which("lilypond")
-        if not lilypond_bin:
-            raise RuntimeError(
-                "LilyPond not found in PATH. PDF export requires LilyPond.\n"
-                "  macOS: brew install lilypond\n"
-                "  Linux: apt install lilypond"
-            )
-
-        pdf_tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-        pdf_tmp.close()
-        pdf_tmp_name = pdf_tmp.name
-        # LilyPond appends .pdf to the -o basename, so strip the extension
-        pdf_base = pdf_tmp_name[:-4]
-
-        # Minimal environment: only PATH, HOME, and LilyPond/Guile paths
-        safe_env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/usr/local/bin"),
-            "HOME": os.environ.get("HOME", "/tmp"),
-        }
-        for key in ("GUILE_LOAD_PATH", "GUILE_LOAD_COMPILED_PATH", "LILYPOND_DATADIR"):
-            if key in os.environ:
-                safe_env[key] = os.environ[key]
-
-        result = subprocess.run(
-            [lilypond_bin, "--pdf", "-dno-point-and-click", "-o", pdf_base, ly_path],
-            capture_output=True,
-            timeout=60,
-            env=safe_env,
-        )
-
-        if result.returncode != 0 or not Path(pdf_tmp_name).exists():
-            logger.error("LilyPond failed: %s", result.stderr.decode(errors="replace")[:500])
-            raise RuntimeError("LilyPond PDF rendering failed")
-
-        # Caller (export_routes) owns cleanup via BackgroundTask
-        pdf_tmp_name = None   # transfer ownership, don't clean up in finally
-        return pdf_tmp.name
-
-    finally:
-        if xml_path:
-            Path(xml_path).unlink(missing_ok=True)
-        if ly_path:
-            Path(ly_path).unlink(missing_ok=True)
-        # Clean up PDF temp only if we still own it (i.e. render raised)
-        if pdf_tmp_name:
-            Path(pdf_tmp_name).unlink(missing_ok=True)
