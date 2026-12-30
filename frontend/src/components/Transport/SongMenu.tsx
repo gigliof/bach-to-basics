@@ -28,6 +28,7 @@ export function SongMenu() {
     setPasteOpen,
     isLoadingDocument,
     loadingMessage,
+    loadingProgress,
     exportMidi,
     exportMusicXml,
     exportPdf,
@@ -102,7 +103,7 @@ export function SongMenu() {
             }}
           >
             {isLoadingDocument ? (
-              loadingMessage || "Opening"
+              `${loadingMessage || "Opening"}${loadingProgress ? `, ${Math.round(loadingProgress * 100)}%` : ""}`
             ) : !doc ? (
               "Or drop a file anywhere"
             ) : (

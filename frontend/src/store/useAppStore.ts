@@ -260,6 +260,8 @@ export interface AppState {
   setPasteOpen: (open: boolean) => void;
   /** Non-null during slow imports (e.g. OMR) to show a descriptive message */
   loadingMessage: string | null;
+  /** How far a slow import is, 0 to 1, when that's known */
+  loadingProgress: number | null;
   /** A short message that isn't an error (e.g. "already in your library") */
   notice: string | null;
 
@@ -584,6 +586,7 @@ export const useAppStore = create<AppState>((set, get) => {
     pasteOpen: false,
     setPasteOpen: (pasteOpen) => set({ pasteOpen }),
     loadingMessage: null,
+    loadingProgress: null,
     notice: null,
     library: [],
     appMode: "practice",
@@ -724,6 +727,7 @@ export const useAppStore = create<AppState>((set, get) => {
       // M4 - strip path separators and control chars; cap length
       const rawTitle = file.name.replace(/\.(pdf|png|jpe?g|tiff?|heic|heif)$/i, "");
       const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
+      const openBefore = get().document?.id;
       // A PDF, or a photo / scan of a page (PNG, JPG, TIFF, HEIC)
       const isImage = !/\.pdf$/i.test(file.name);
 
@@ -789,6 +793,7 @@ export const useAppStore = create<AppState>((set, get) => {
               }
             : undefined;
         const finalDoc = { ...doc, midiBuffer: bufferForDoc, original };
+        if (get().document?.id !== openBefore) return await keepForLater(finalDoc);
         set((s) => ({
           document: finalDoc,
           settings: manualFingeringsFound ? { ...s.settings, showFingering: true } : s.settings,
@@ -804,30 +809,30 @@ export const useAppStore = create<AppState>((set, get) => {
 
     loadAudioFile: async (file: File) => {
       const id = newId();
+      const openBefore = get().document?.id;
       const rawTitle = file.name.replace(/\.(mp3|wav|m4a|ogg|flac|aac)$/i, "");
       const title = rawTitle.replace(/[\x00-\x1f\x7f/\\]/g, "").slice(0, 200) || "Untitled";
 
       set({
         isLoadingDocument: true,
-        loadingMessage: "Transcribing audio",
+        loadingMessage: "Getting ready to listen",
+        loadingProgress: 0,
         loadError: null,
       });
 
       try {
-        const form = new FormData();
-        form.append("file", file, file.name);
-
-        // Basic Pitch can take 10-60 s on the backend; no client-side fetch
-        // timeout - the server's subprocess timeout is the effective limit.
-        const res = await askServer("/api/transcribe/mp3", { method: "POST", body: form });
-
-        // Endpoint returns a raw MIDI file (audio/midi) - parse it through the
-        // same Web Worker pipeline as a regular .mid import.
-        const midiBuffer = await res.arrayBuffer();
+        const { recordingToMidi } = await import("../engine/Recording");
+        const midiBuffer = await recordingToMidi(file, (loadingProgress) => {
+          if (loadingProgress > 0)
+            set({ loadingMessage: "Listening to the recording", loadingProgress });
+        });
+        // The notes' MIDI goes the same way as a .mid file
         const bufferForDoc = midiBuffer.slice(0);
         const heard = await parseMidiInWorker(midiBuffer, id, title, "recording");
+        if (!heard.notes.length) throw new Error("No notes were heard in this recording.");
         // With its beats found it's a score already; without, the server writes one
         const doc = heard.musicXml ? heard : { ...heard, midiBuffer: bufferForDoc };
+        if (get().document?.id !== openBefore) return await keepForLater(doc);
 
         set({ document: doc });
         await syncEngine.loadDocument(doc);
@@ -837,7 +842,7 @@ export const useAppStore = create<AppState>((set, get) => {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
       } finally {
-        set({ isLoadingDocument: false, loadingMessage: null });
+        set({ isLoadingDocument: false, loadingMessage: null, loadingProgress: null });
       }
     },
 
@@ -1552,6 +1557,22 @@ async function keepDocumentInLibrary() {
     await setLastSongId(doc.id);
     requestPersistentStorage();
   }
+}
+
+/**
+ * A slow import that's done after another song was opened goes to the library:
+ * it doesn't take the place of what's being played.
+ */
+async function keepForLater(doc: MusicDocument) {
+  const fingerprint = songFingerprint(doc.notes);
+  const { library } = useAppStore.getState();
+  const copy = library.find((e) => e.fingerprint === fingerprint && !isExerciseId(e.id));
+  if (!copy) {
+    const entry = entryFromDocument(doc, null, DEFAULT_PRACTICE);
+    putEntry(entry);
+    await saveSong(entry, doc);
+  }
+  useAppStore.setState({ notice: `"${(copy ?? doc).title}" is ready in your library.` });
 }
 
 /** At startup: read the library and reopen the song from the previous visit. */

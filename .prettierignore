@@ -3,3 +3,4 @@ node_modules/
 backend/
 pnpm-lock.yaml
 *.min.js
+frontend/public/basic-pitch/

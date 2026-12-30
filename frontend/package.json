@@ -23,6 +23,10 @@
   "dependencies": {
     "@bach-to-basics/shared": "workspace:*",
     "@coderline/alphatab": "^1.9.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-backend-webgl": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
     "@tonejs/midi": "^2.0.28",
     "mitt": "^3.0.1",
     "perfect-freehand": "1.2.3",

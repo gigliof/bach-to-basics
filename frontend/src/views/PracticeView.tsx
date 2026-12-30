@@ -641,6 +641,42 @@ const textLink: React.CSSProperties = {
   textUnderlineOffset: 2,
 };
 
+/** How far a slow import is; still empty, it's getting ready */
+function LoadingBar({ progress }: { progress: number }) {
+  return (
+    <>
+      <div
+        role="progressbar"
+        aria-label="Import progress"
+        aria-valuenow={Math.round(progress * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        style={{
+          width: 260,
+          maxWidth: "100%",
+          height: 6,
+          borderRadius: 3,
+          overflow: "hidden",
+          background: "var(--color-surface-3)",
+        }}
+      >
+        <div
+          style={{
+            width: `${progress * 100}%`,
+            height: "100%",
+            borderRadius: 3,
+            background: "var(--color-accent)",
+            transition: "width 200ms linear",
+          }}
+        />
+      </div>
+      <div style={{ fontSize: 13, color: "var(--color-text-muted)", textAlign: "center" }}>
+        {progress > 0 ? "It stays on this device" : "The first time takes a little longer"}
+      </div>
+    </>
+  );
+}
+
 /** How many recent songs the start screen offers */
 const RECENT_COUNT = 3;
 
@@ -651,6 +687,7 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
   const recent = visibleSongs(library, { sort: "recent" }).slice(0, RECENT_COUNT);
   const loading = useAppStore((s) => s.isLoadingDocument);
   const loadingMessage = useAppStore((s) => s.loadingMessage);
+  const loadingProgress = useAppStore((s) => s.loadingProgress);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // In the space above the keyboard, so nothing lands on the keys
   const [keyboardHeight, setKeyboardHeight] = useState(() => keyboardHeightFor(window.innerWidth));
@@ -679,9 +716,14 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
         <Bach mood={loading ? "listening" : "awake"} />
         <Balloon>
           {loading ? (
-            <h2 className="title-hand" style={{ fontSize: 28, textAlign: "center" }}>
-              {loadingMessage || "Opening"}
-            </h2>
+            <div
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}
+            >
+              <h2 className="title-hand" style={{ fontSize: 28, textAlign: "center" }}>
+                {loadingMessage || "Opening"}
+              </h2>
+              {loadingProgress !== null && <LoadingBar progress={loadingProgress} />}
+            </div>
           ) : (
             <div
               style={{

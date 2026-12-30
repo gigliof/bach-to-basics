@@ -41,7 +41,7 @@ The song's name, at the bottom left, opens the menu to import and export. **Tool
 
 - **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). A MIDI file gets its sheet music written in the browser, even when it was played freely. MusicXML and ABC can also be pasted as text, from the song's menu or with `Ctrl/Cmd+V` anywhere. An ABC file with several tunes asks which one to open.
 - **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone and iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Crop a photo to just the piece first; afterwards, the **original** can be shown next to the sheet music to spot what was misread.
-- **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes by [Basic Pitch](https://github.com/spotify/basic-pitch). The app then finds the beat, the metre, the key and the hands, and writes the sheet music; the cursor follows the recording as it speeds up and slows down.
+- **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes in the browser with [Basic Pitch](https://github.com/spotify/basic-pitch)'s model: the recording never leaves your device. The app then finds the beat, the metre, the key and the hands, and writes the sheet music; the cursor follows the recording as it speeds up and slows down.
 - **Library**: every piece you open is kept on your device, with its fingering, annotations and practice settings. Search it, mark favourites, or sort it, by estimated level (1 to 5) too.
 - **Make it easier** writes a simpler copy of a song: the melody in the right hand, a bass note or a simple chord in the left, no wide stretches and no ornaments.
 
@@ -140,11 +140,10 @@ Safari and Chrome on iPad don't support Web MIDI. For a MIDI keyboard on the iPa
 
 The app works without these; each one only enables its own feature. Restart the backend after installing.
 
-| Feature              | Needs                                                                       | How                                                                                                                                                                                     |
-| -------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PDF and photo import | [Audiveris](https://github.com/Audiveris/audiveris/releases) + Java 17+     | macOS: install the `.dmg` (found in `/Applications`). Linux: install the `.deb` (`audiveris` on `PATH`). Docker: `WITH_AUDIVERIS=true` in `.env`                                        |
-| PDF export           | [LilyPond](https://lilypond.org/)                                           | macOS `brew install lilypond`, Linux `sudo apt install lilypond`, Docker: `WITH_LILYPOND=true` in `.env`                                                                                |
-| Audio import         | [Basic Pitch](https://github.com/spotify/basic-pitch) (TensorFlow, ~500 MB) | `pip install -r backend/requirements-transcribe.txt` in the backend venv. On macOS it needs Python **3.11** exactly. Docker: `WITH_TRANSCRIBE=true` and `PYTHON_VERSION=3.11` in `.env` |
+| Feature              | Needs                                                                   | How                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PDF and photo import | [Audiveris](https://github.com/Audiveris/audiveris/releases) + Java 17+ | macOS: install the `.dmg` (found in `/Applications`). Linux: install the `.deb` (`audiveris` on `PATH`). Docker: `WITH_AUDIVERIS=true` in `.env` |
+| PDF export           | [LilyPond](https://lilypond.org/)                                       | macOS `brew install lilypond`, Linux `sudo apt install lilypond`, Docker: `WITH_LILYPOND=true` in `.env`                                         |
 
 ## Browser support
 

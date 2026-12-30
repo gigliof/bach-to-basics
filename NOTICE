@@ -13,6 +13,11 @@ frontend/public/soundfont/sonivox.sf3
     as part of the Android Open Source Project under the Apache License 2.0.
     Used here as the AlphaTab playback soundfont.
 
+frontend/public/basic-pitch/
+    The model of Basic Pitch (https://github.com/spotify/basic-pitch-ts),
+    (c) Spotify AB, Apache License 2.0; license in the same folder. Listens
+    to audio recordings in the browser. Unmodified.
+
 frontend/public/demo.musicxml
     Minuet in G major, BWV Anh. 114 (Notebook for Anna Magdalena Bach, 1725;
     attributed to Christian Petzold). Public domain. Transcribed to MusicXML
@@ -42,6 +47,7 @@ Frontend dependencies (selected - full list in frontend/package.json)
                              frontend/public/hands/LICENSE.md)
   Tone.js                  - MIT                (audio scheduling)
   smplr                    - MIT                (sample-based instruments)
+  TensorFlow.js            - Apache-2.0         (runs Basic Pitch's model)
   WebMidi.js               - Apache-2.0         (MIDI input)
   React                    - MIT
   Zustand                  - MIT

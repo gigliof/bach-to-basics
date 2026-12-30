@@ -67,7 +67,13 @@ export default defineConfig({
         // Don't try to precache the soundfont folder (large; fetched lazily by AlphaTab).
         // Bravura.svg is a legacy font format browsers never load (they use .woff2);
         // matching the "svg" glob above would add 1.8 MB to the offline cache.
-        globIgnores: ["**/soundfont/**", "**/font/Bravura.svg"],
+        // What listens to recordings is large, and kept once it has been used (below).
+        globIgnores: [
+          "**/soundfont/**",
+          "**/font/Bravura.svg",
+          "**/basic-pitch/**",
+          "**/hearNotes.worker-*.js",
+        ],
 
         // Critical: NEVER cache backend API calls - we want fresh data, not a stale
         // cached response (e.g. old fingerings, old transcription results).
@@ -78,6 +84,14 @@ export default defineConfig({
         // Hosts: gleitz (Soundfont), smpldsnds (SplendidGrandPiano + ElectricPiano in 0.20+),
         // danigb (legacy, kept for older smplr versions).
         runtimeCaching: [
+          // Listening to recordings: the model, and what runs it
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin &&
+              /^\/(basic-pitch\/|assets\/(hearNotes\.worker|tfjs-backend-wasm))/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "listening", expiration: { maxEntries: 10 } },
+          },
           {
             urlPattern: /^https:\/\/(smpldsnds|gleitz|danigb)\.github\.io\//,
             handler: "StaleWhileRevalidate",
@@ -112,6 +126,14 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ["@coderline/alphatab"],
-    include: ["pixi.js"],
+    include: [
+      "pixi.js",
+      // Only the worker that listens to recordings asks for these: found late, they'd
+      // reload the page in the middle of it
+      "@tensorflow/tfjs-core",
+      "@tensorflow/tfjs-converter",
+      "@tensorflow/tfjs-backend-webgl",
+      "@tensorflow/tfjs-backend-wasm",
+    ],
   },
 });

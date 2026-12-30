@@ -1,6 +1,6 @@
-/** Shown when there's no server to convert with: MIDI, MusicXML and ABC are read in the browser */
+/** Shown when there's no server to convert with: MIDI, MusicXML, ABC and audio are read in the browser */
 export const UNREACHABLE =
-  "The app's server can't be reached, and it's needed for this. MIDI, MusicXML and ABC files open without it.";
+  "The app's server can't be reached, and it's needed for this. MIDI, MusicXML, ABC and audio files open without it.";
 
 /**
  * Ask the app's server to convert something. A failure throws an error worded
