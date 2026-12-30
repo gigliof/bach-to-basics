@@ -43,7 +43,7 @@ const spanOf = (notes: HandNote[]) =>
 /**
  * The hand of each note. The song's own hands, unless some notes have none or
  * too many chords would be too wide for one hand (tracks that aren't hands);
- * then every chord is split by pitch, with little jumping and no crossing.
+ * then every chord is shared out between two hands that move like a player's.
  */
 export function assignHands(notes: HandNote[]): Side[] {
   if (notes.every((n) => n.hand !== "unknown")) {
@@ -64,61 +64,127 @@ export function assignHands(notes: HandNote[]): Side[] {
   return splitByPitch(notes);
 }
 
-/** Around here (G4) a note could go to either hand */
+// What sharing out costs. Fitted to half of the studies (src/studies), whose
+// hands are known, and checked on the other half: 2 notes in 100 went to the
+// wrong hand there, against 8 with a fixed middle and no sense of speed.
+
+/** Where the hands meet: here (G4), but mostly halfway between what's played around then */
 const MIDDLE = 67;
+const AROUND = 0.84;
+/** Seconds before and after that count as "around then" */
+const AROUND_SECONDS = 3;
+/** For each semitone on the other hand's side */
+const BEYOND = 0.16;
+/** For each semitone a hand moves, and what a jump adds: more, the less time there is */
+const MOVE = 0.04;
+const JUMPED = 0.018;
+/** Two hands on a chord one could play */
+const SHARED = 0.5;
+/** Two or more notes at once in one hand are hard soon after others, more so when wide */
+const DOUBLES = 1.4;
+const DOUBLES_SECONDS = 2.3;
+/** An octave less than its width says: the hand keeps its shape */
+const OCTAVE = 0.5;
+/** A key the other hand has just played */
+const TAKEN = 1.1;
+const TAKEN_SECONDS = 1.6;
+/** Reaching over a key the other hand holds */
+const CROSSED = 2.2;
 
 interface SplitState {
   cost: number;
+  /** For each hand: its middle, and what it played last */
   centre: [number, number];
-  held: { midi: number; end: number; side: 0 | 1; t: number }[];
+  last: [Chord, Chord];
+  /** Played lately, or still held */
+  recent: { midi: number; end: number; side: 0 | 1; t: number }[];
   /** How many of the chord's lowest notes the left hand takes, back to the first chord */
   path: { left: number; before: SplitState["path"] } | null;
 }
 
+/** For each chord, where the hands meet */
+function middles(chords: Chord[]): number[] {
+  let first = 0;
+  let end = 0;
+  return chords.map(({ t }) => {
+    while (chords[first].t < t - AROUND_SECONDS) first++;
+    while (end < chords.length && chords[end].t <= t + AROUND_SECONDS) end++;
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = first; i < end; i++) {
+      const { notes } = chords[i];
+      low = Math.min(low, notes[0].midi);
+      high = Math.max(high, notes[notes.length - 1].midi);
+    }
+    return MIDDLE * (1 - AROUND) + ((low + high) / 2) * AROUND;
+  });
+}
+
+const sameKeys = (a: HandNote[], b: HandNote[]) =>
+  a.length === b.length && a.every((n, i) => n.midi === b[i].midi);
+
+/** How hard these notes are for a hand, coming from what it played last */
+function handCost(mine: HandNote[], t: number, centre: number, last: Chord): number {
+  const span = spanOf(mine);
+  const gap = t - last.t;
+  const moved = Math.abs(middleOf(mine) - centre);
+  let cost = span > 9 ? 60 : span > 7.2 ? 19 : 0;
+  cost += moved * MOVE + (Math.max(0, moved - 7) * JUMPED) / clamp(gap, 0.12, 1);
+  if (mine.length > 1 && gap < DOUBLES_SECONDS && !sameKeys(mine, last.notes)) {
+    const octave = mine.length === 2 && mine[1].midi - mine[0].midi === 12;
+    const width = Math.max(0, span - 1.5) * (octave ? OCTAVE : 1);
+    cost += DOUBLES * (1 - gap / DOUBLES_SECONDS) * width;
+  }
+  return cost;
+}
+
+const middleOf = (notes: HandNote[]) => (notes[0].midi + notes[notes.length - 1].midi) / 2;
+
 function splitByPitch(notes: HandNote[]): Side[] {
   const chords = chordsOf(notes);
-  let states: SplitState[] = [{ cost: 0, centre: [45, 74], held: [], path: null }];
-  for (const { t, notes: chord } of chords) {
+  const middle = middles(chords);
+  const nothing: Chord = { t: -Infinity, notes: [] };
+  let states: SplitState[] = [
+    { cost: 0, centre: [45, 74], last: [nothing, nothing], recent: [], path: null },
+  ];
+  chords.forEach(({ t, notes: chord }, i) => {
     const next = new Map<string, SplitState>();
     for (const s of states) {
-      const held = s.held.filter((h) => h.end > t + 0.05);
+      const recent = s.recent.filter((r) => r.end > t + 0.05 || r.t > t - TAKEN_SECONDS);
       for (let left = 0; left <= chord.length; left++) {
         const parts = [chord.slice(0, left), chord.slice(left)] as const;
         const centre: [number, number] = [...s.centre];
+        const last: [Chord, Chord] = [...s.last];
         let cost = s.cost;
         for (const side of [0, 1] as const) {
           const mine = parts[side];
           if (!mine.length) continue;
-          const span = spanOf(mine);
-          cost += span > 9 ? 60 : span > 7.2 ? 6 : 0;
-          const mid = (mine[0].midi + mine[mine.length - 1].midi) / 2;
-          cost += Math.abs(mid - s.centre[side]) * 0.03;
-          centre[side] = mid;
+          cost += handCost(mine, t, centre[side], last[side]);
+          centre[side] = middleOf(mine);
+          last[side] = { t, notes: mine };
           for (const n of mine) {
-            cost += Math.max(0, side ? MIDDLE - n.midi : n.midi - MIDDLE) * 0.22;
-            for (const h of held) {
-              const crossed = side ? n.midi < h.midi : n.midi > h.midi;
-              if (h.side !== side && t - h.t < 6 && crossed) cost += 5;
+            cost += Math.max(0, side ? middle[i] - n.midi : n.midi - middle[i]) * BEYOND;
+            const others = recent.filter((r) => r.side !== side);
+            if (others.some((r) => r.midi === n.midi && r.t > t - TAKEN_SECONDS)) cost += TAKEN;
+            for (const r of others) {
+              const crossed = side ? n.midi < r.midi : n.midi > r.midi;
+              if (crossed && r.end > t + 0.05 && t - r.t < 6) cost += CROSSED;
             }
           }
         }
-        if (parts[0].length && parts[1].length) {
-          // One hand is enough for a narrow chord; two need some room
-          const gap = keyCentre(parts[1][0].midi) - keyCentre(parts[0][left - 1].midi);
-          if (spanOf(chord) < 6.5) cost += 2.5;
-          else if (gap < 3) cost += 0.8;
-        }
+        if (parts[0].length && parts[1].length && spanOf(chord) < 6.5) cost += SHARED;
         const key = `${Math.round(centre[0])}|${Math.round(centre[1])}`;
         const known = next.get(key);
         if (known && known.cost <= cost) continue;
         const now = parts.flatMap((p, side) =>
           p.map((n) => ({ midi: n.midi, end: n.end, side: side as 0 | 1, t }))
         );
-        next.set(key, { cost, centre, held: [...held, ...now], path: { left, before: s.path } });
+        const path = { left, before: s.path };
+        next.set(key, { cost, centre, last, recent: [...recent, ...now], path });
       }
     }
     states = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, 40);
-  }
+  });
   const sideOf = new Map<HandNote, Side>();
   let step = states[0].path;
   for (let i = chords.length - 1; i >= 0 && step; i--, step = step.before) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MusicDocument } from "@bach-to-basics/shared";
 import { computeMeasureSeconds } from "@bach-to-basics/shared";
+import { assignHands } from "../hands/assign";
 import { isExerciseId } from "../utils/exerciseId";
 import { keyFifths } from "../utils/exercises";
 import { extractXmlFromMxl } from "../utils/mxlExtract";
@@ -79,6 +80,26 @@ describe("the studies", () => {
     expect(doc.tempoMap[0].tick).toBe(0);
     expect(doc.notes.every((n) => n.endSeconds > n.startSeconds)).toBe(true);
     expect(doc.midiBuffer!.byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe("assignHands", () => {
+  it("finds the hands of the studies from their notes alone", async () => {
+    const wrong = await Promise.all(
+      STUDIES.map(async (s) => {
+        const notes = studyFromXml(s, await xmlOf(s)).notes.map((n) => ({
+          midi: n.midi,
+          start: n.startSeconds,
+          end: n.endSeconds,
+          side: n.hand,
+          hand: "unknown" as const,
+          finger: null,
+        }));
+        const sides = assignHands(notes);
+        return notes.filter((n, i) => n.side !== sides[i]).length / notes.length;
+      })
+    );
+    expect(wrong.reduce((sum, w) => sum + w, 0) / wrong.length).toBeLessThan(0.02);
   });
 });
 

@@ -45,6 +45,26 @@ describe("hearRhythm", () => {
     expect(Math.max(...lengths)).toBeLessThan(0.8);
   });
 
+  it("finds the metre from the start, whatever a free ending does", () => {
+    // Four in a bar, with the harmony changing on the first; then a long ending in three
+    const bar = (from: number, beats: number, root: number): [number, number, number][] => [
+      [root, from, beats],
+      ...Array.from({ length: beats * 2 }, (_, i): [number, number, number] => [
+        root + [24, 28, 31, 28][i % 4],
+        from + i / 2,
+        0.5,
+      ]),
+    ];
+    const lengths = [...Array<number>(32).fill(4), ...Array<number>(80).fill(3)];
+    let at = 0;
+    const notes = lengths.flatMap((beats, i) => {
+      const from = at;
+      at += beats;
+      return bar(from, beats, [36, 41, 43, 38][i % 4]);
+    });
+    expect(hearRhythm(steady(notes))).toMatchObject({ perBar: 4, compound: false, pickup: 0 });
+  });
+
   it("gives up on too little to go by", () => {
     expect(hearRhythm([])).toBeNull();
     expect(hearRhythm(recording.slice(0, 4))).toBeNull();

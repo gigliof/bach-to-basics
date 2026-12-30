@@ -69,7 +69,7 @@ describe("assignHands", () => {
       const result = assignHands(all);
       return chord.map((n) => result[all.indexOf(n)]);
     };
-    expect(sides([bass(0), ...chord, ...after])).toEqual(["left", "left", "left", "right"]);
+    expect(sides([bass(0), ...chord, ...after])).toEqual(["left", "left", "right", "right"]);
     // ... but not when it has its own notes just then
     const steady = Array.from({ length: 30 }, (_, i) => note(84, 3 + i, 3.5 + i));
     expect(sides([bass(0.93), bass(1.07), ...chord, ...steady])).toEqual(Array(4).fill("right"));
@@ -85,6 +85,42 @@ describe("assignHands", () => {
     const notes = [0, 1, 2].flatMap((t) => [36, 43, 64, 72].map((m) => note(m, t, t + 0.9)));
     const sides = assignHands(notes);
     expect(sides.slice(0, 4)).toEqual(["left", "left", "right", "right"]);
+  });
+
+  /** The left hand's keys and the right's, both at once, in quick notes */
+  const together = (left: number[], right: number[]) => {
+    const notes = left.flatMap((low, i) =>
+      [low, right[i]].map((m) => note(m, i * 0.15, (i + 1) * 0.15, "unknown"))
+    );
+    return assignHands(notes).filter((side, i) => side !== (i % 2 ? "right" : "left")).length;
+  };
+
+  it("keeps two quick lines close together in a hand each", () => {
+    // Bach, Prelude in C minor (BWV 847): the hands play sixths and sevenths apart
+    const left = [48, 55, 53, 55, 51, 55, 53, 55, 48, 56, 55, 56, 53, 56, 55, 56];
+    const right = [72, 63, 62, 63, 60, 63, 62, 63, 68, 65, 64, 65, 60, 65, 64, 65];
+    expect(together([...left, ...left], [...right, ...right])).toBe(0);
+  });
+
+  it("follows a scale in both hands up and down the keyboard", () => {
+    const up = [0, 1, 2, 3].flatMap((o) => [0, 2, 4, 5, 7, 9, 11].map((d) => 36 + 12 * o + d));
+    const scale = [...up, 84, ...[...up].reverse()];
+    // (the first note may go either way)
+    expect(
+      together(
+        scale,
+        scale.map((m) => m + 12)
+      )
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("leaves quick octaves in one hand", () => {
+    const octaves = [70, 70, 69, 69, 70, 70, 74, 74].flatMap((m, i) =>
+      [m, m + 12].map((k) => note(k, i * 0.125, (i + 1) * 0.125, "unknown"))
+    );
+    const bass = [58, 57, 58, 53].map((m, i) => note(m, i * 0.25, i * 0.25 + 0.12, "unknown"));
+    const all = [...bass, ...octaves].sort((a, b) => a.start - b.start || a.midi - b.midi);
+    expect(assignHands(all)).toEqual(all.map((n) => (n.midi < 60 ? "left" : "right")));
   });
 
   it("gives an exercise on one staff to one hand", () => {

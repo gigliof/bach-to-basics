@@ -329,6 +329,12 @@ const BARS = {
   ending: 0.5,
 };
 
+/**
+ * Beats from the start that tell the metre. A free ending, or a new speed, can
+ * put the beats after it one off, and then the bars there say nothing.
+ */
+const OPENING = 128;
+
 function barsOf(
   notes: HeardNote[],
   onsets: Onset[],
@@ -336,6 +342,7 @@ function barsOf(
   compound: boolean
 ): { perBar: number; pickup: number } {
   const count = beats.length - 1;
+  const steady = Math.min(count, OPENING);
   const grouped = perBeat(onsets, beats).slice(0, count);
   const onBeat = grouped.map((g, i) => (g[0] && g[0].t - beats[i] < 0.08 ? g[0] : null));
   const harmony = harmonies(notes, beats);
@@ -361,7 +368,7 @@ function barsOf(
   const w = BARS;
   const weights = [w.bass, w.long, w.lowLong, w.change, w.loud, w.size];
   const accent = beats
-    .slice(0, -1)
+    .slice(0, steady)
     .map((_, i) => parts.reduce((sum, p, k) => sum + p[i] * weights[k], 0));
 
   // What each beat's rhythm and shape is, to find what comes back
@@ -376,7 +383,7 @@ function barsOf(
   });
   const again = (lag: number) => {
     const list: number[] = [];
-    for (let i = 0; i + lag < count; i++) list.push(alike(shape[i], shape[i + lag]));
+    for (let i = 0; i + lag < steady; i++) list.push(alike(shape[i], shape[i + lag]));
     return mean(list);
   };
   const returns = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((lag) => (lag ? again(lag) : 1));

@@ -23,44 +23,76 @@ import {
   type Placed,
 } from "./writtenScore";
 
-/** An octave, a twelfth and two octaves up: the loudest overtones of a key */
-const OVERTONES = [12, 19, 24];
+/** An octave, a twelfth, two octaves and so on up: the overtones of a key */
+const OVERTONES = [12, 19, 24, 28, 31, 36];
 
 /**
- * Without the notes nobody played. A key's overtones are often taken for soft
- * notes that start with it. And a key still sounding seems to be struck again
- * when one of its overtones is played as a note: it only goes on.
+ * How much each thing says that a note heard wasn't played. Fitted to half of 25
+ * studies turned into sound and heard again, plain and as in a room, and checked
+ * on the other half: 9 in 100 of the notes kept there weren't played, instead of
+ * 15, with as many of the others found.
+ */
+const DOUBT = {
+  any: 0.61,
+  /** For each 32 of its velocity (1-127), and of what it has over the notes around */
+  velocity: -1.65,
+  louder: -2.5,
+  /** The key was still sounding: it may only go on */
+  again: -1.28,
+  /** For each 32 it's louder than before, and each doubling of how long it had sounded */
+  againLouder: -1.65,
+  againAfter: -1.41,
+  /** One of its overtones is struck with it, which stirs its string */
+  stirred: 1.24,
+  againStirred: 1.35,
+};
+/** With more doubt than this it's left out: a note missed is worse than one too many */
+const TOO_MUCH = 0.5;
+/** Seconds: still sounding, struck together, and around it */
+const STILL = 0.06;
+const TOGETHER = 0.035;
+const AROUND = 1;
+
+/**
+ * Without the notes nobody played. A key still sounding often seems to be struck
+ * again when another is: it only goes on. The others are mostly soft overtones.
  */
 export function withoutGhosts(notes: HeardNote[]): HeardNote[] {
-  const sorted = [...notes].sort((a, b) => a.start - b.start).map((n) => ({ ...n }));
-  const near = (i: number, before: number, after: number) => {
-    const out: HeardNote[] = [];
-    for (let j = i - 1; j >= 0 && sorted[i].start - sorted[j].start < before; j--)
-      out.push(sorted[j]);
-    for (let j = i + 1; j < sorted.length && sorted[j].start - sorted[i].start < after; j++)
-      out.push(sorted[j]);
-    return out;
-  };
+  const sorted = [...notes].sort((a, b) => a.start - b.start);
   const kept: HeardNote[] = [];
+  /** Each key's last note, with what only seemed to be struck again */
   const lastOf = new Map<number, HeardNote>();
+  let first = 0;
   sorted.forEach((n, i) => {
-    const under = (m: HeardNote) => OVERTONES.includes(n.midi - m.midi);
-    if (near(i, 0.12, 0.03).some((m) => under(m) && n.velocity < m.velocity * 0.6)) return;
-    const last = lastOf.get(n.midi);
-    if (last && n.start - last.end < 0.06) {
-      // Struck with the same higher key the time before too: an octave that's played
-      const again = (m: HeardNote) =>
-        sorted.some((o) => o.midi === m.midi && Math.abs(o.start - last.start) < 0.05);
-      const stirred = near(i, 0.035, 0.035).some(
-        (m) => OVERTONES.includes(m.midi - n.midi) && n.velocity < m.velocity && !again(m)
-      );
-      if (stirred) {
-        last.end = Math.max(last.end, n.end);
-        return;
-      }
+    while (n.start - sorted[first].start >= AROUND) first++;
+    let sum = 0;
+    let count = 0;
+    let stirred = false;
+    for (let j = first; j < sorted.length && sorted[j].start - n.start < AROUND; j++) {
+      const m = sorted[j];
+      if (j === i) continue;
+      sum += m.velocity;
+      count++;
+      if (Math.abs(m.start - n.start) < TOGETHER && OVERTONES.includes(m.midi - n.midi))
+        stirred = true;
     }
-    lastOf.set(n.midi, n);
-    kept.push(n);
+    const last = lastOf.get(n.midi);
+    let doubt = DOUBT.any + (n.velocity / 32) * DOUBT.velocity;
+    if (count) doubt += ((n.velocity - sum / count) / 32) * DOUBT.louder;
+    if (stirred) doubt += DOUBT.stirred;
+    const again = last && n.start - last.end < STILL;
+    if (again) {
+      doubt += DOUBT.again + ((n.velocity - last.velocity) / 32) * DOUBT.againLouder;
+      doubt += Math.log2(Math.max(0.05, last.end - last.start)) * DOUBT.againAfter;
+      if (stirred) doubt += DOUBT.againStirred;
+    }
+    if (doubt > TOO_MUCH) {
+      if (again) last.end = Math.max(last.end, n.end);
+      return;
+    }
+    const own = { ...n };
+    lastOf.set(n.midi, own);
+    kept.push(own);
   });
   return kept;
 }
