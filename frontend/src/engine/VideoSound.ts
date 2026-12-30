@@ -6,6 +6,7 @@
  * https:// or localhost. The sound stays in memory until it has been compared
  * with the score.
  */
+import { soundIsFor } from "../utils/soundSession";
 import { appFile } from "../utils/site";
 
 /** Enough for the pitches of a piano, at half the size */
@@ -59,9 +60,11 @@ async function tabStream(): Promise<MediaStream> {
 }
 
 async function microphoneStream(): Promise<MediaStream> {
+  soundIsFor("auto");
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: AS_IT_IS });
   } catch (e) {
+    soundIsFor("playback");
     const none = e instanceof DOMException && e.name === "NotFoundError";
     throw new CantHear(
       none
@@ -137,6 +140,7 @@ export class VideoSound {
   stop() {
     for (const track of this.stream.getTracks()) track.stop();
     void this.context.close().catch(() => {});
+    soundIsFor("playback");
   }
 
   get seconds(): number {

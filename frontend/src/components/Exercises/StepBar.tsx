@@ -43,7 +43,13 @@ export function StepBar({
       style={{ height: ROUTINE_BAR_HEIGHT, background: "var(--color-surface)" }}
     >
       <div
-        style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 10px" }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          height: 44,
+          padding: "0 max(10px, var(--safe-right)) 0 max(10px, var(--safe-left))",
+        }}
       >
         <span style={{ fontSize: 11, color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>
           {count}

@@ -7,7 +7,6 @@
  * full screen under the header; the practice views stay mounted underneath,
  * so going back to Practice is instant (Escape works too).
  */
-import { HEADER_HEIGHT } from "../../utils/headerHeight";
 import { AsleepNote } from "../Bach/AsleepNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keySignatureToLabel } from "@bach-to-basics/shared";
@@ -122,12 +121,14 @@ export function LibraryView({
       data-testid="library"
       style={{
         position: "fixed",
-        top: HEADER_HEIGHT,
+        top: "var(--header-height)",
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
         overflowY: "auto",
+        paddingLeft: "var(--safe-left)",
+        paddingRight: "var(--safe-right)",
         background: "var(--color-notes-bg)",
       }}
     >

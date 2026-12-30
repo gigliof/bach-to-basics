@@ -2,7 +2,6 @@ import { InstallLink } from "../components/InstallLink";
 import { refreshToUpdate, useAppUpdate } from "../utils/appUpdate";
 import { installingHelps, NO_SERVER } from "../utils/askServer";
 import { appFile, HAS_SERVER } from "../utils/site";
-import { HEADER_HEIGHT } from "../utils/headerHeight";
 import { Bach } from "../components/Bach/Bach";
 import { Balloon } from "../components/Bach/Balloon";
 import {
@@ -45,6 +44,7 @@ import { scoreFromText } from "../utils/pasteScore";
 import { OriginalPanel } from "../components/Original/OriginalPanel";
 import { VideoPanel } from "../components/Video/VideoPanel";
 import { FocusControls } from "../components/Focus/FocusMode";
+import { useLowWindow, useSmallWindow, useVeryLowWindow } from "../hooks/usePhone";
 import { useFocusMode } from "../hooks/useFocusMode";
 import { importedSongs, relativeDay, visibleSongs } from "../store/library";
 
@@ -114,6 +114,9 @@ export function PracticeView() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   usePracticeTracker();
   const [focus, setFocus] = useFocusMode();
+  const low = useLowWindow();
+  const small = useSmallWindow();
+  const veryLow = useVeryLowWindow();
   const { ready: updated, dismiss: dismissUpdate } = useAppUpdate();
   const fromMemory = useAppStore((s) => s.fromMemory);
   const practising = usePractiseBars((s) => !!s.session && !s.session.done);
@@ -156,22 +159,21 @@ export function PracticeView() {
     return () => document.removeEventListener("pointermove", preWarm);
   }, []);
 
-  // Wake both audio contexts (Tone.js + smplr) on the FIRST real user gesture.
+  // Wake both audio contexts (Tone.js + smplr) on the first real user gesture:
+  // on a touch screen that's the finger lifting, not touching, so until it works.
   // The pre-warm above creates contexts before any gesture, so browser autoplay
   // policy keeps them suspended. Without this, no sound ever plays.
   useEffect(() => {
-    let woken = false;
+    const gestures = ["pointerdown", "pointerup", "keydown"] as const;
+    const stop = () => {
+      for (const type of gestures) window.removeEventListener(type, wake);
+    };
     const wake = () => {
-      if (woken) return;
-      woken = true;
-      syncEngine.wakeAudio();
+      if (syncEngine.audio.awake) stop();
+      else void syncEngine.wakeAudio();
     };
-    window.addEventListener("pointerdown", wake);
-    window.addEventListener("keydown", wake);
-    return () => {
-      window.removeEventListener("pointerdown", wake);
-      window.removeEventListener("keydown", wake);
-    };
+    for (const type of gestures) window.addEventListener(type, wake);
+    return stop;
   }, []);
 
   // Leaving the app (screen lock, switching app or tab): pause where we are and
@@ -297,6 +299,12 @@ export function PracticeView() {
   };
   const beside: Beside =
     layoutMode !== "sheet" ? null : videoShown ? "video" : original ? "original" : null;
+  // A phone leaves the keyboard out where the music wouldn't fit with it: on its
+  // side for the sheet, and for both when the browser's bars take the height
+  const noKeyboard = !doc
+    ? small
+    : (low && layoutMode === "sheet") || (veryLow && layoutMode === "all");
+
   const showBeside = (next: Beside) => {
     if (next && layoutMode !== "sheet") setLayout("sheet");
     else if (!next && videoShown) setLayout(video.from);
@@ -306,7 +314,9 @@ export function PracticeView() {
 
   return (
     <div
-      className="flex flex-col h-screen"
+      className="flex flex-col"
+      // (not vh: on a phone the browser's own bar would cover the bottom)
+      style={{ height: "100dvh" }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
     >
@@ -317,18 +327,19 @@ export function PracticeView() {
           - Right group: marginLeft:auto, pushes to far right
           This pattern is immune to left/right asymmetry that breaks grid-based centering. */}
       {/* gap: logo-to-tabs spacing (a global reset in index.css zeroes margin
-          utilities, so spacing here comes from gap, which it doesn't touch) */}
+          utilities, so spacing here comes from gap, which it doesn't touch).
+          On an upright phone the view tabs get a row of their own, and a phone
+          on its side has a slimmer header: .app-header in index.css */}
       <header
-        className="flex-shrink-0 flex items-center gap-1.5 min-[900px]:gap-3"
+        className={`app-header ${appMode === "practice" ? "with-views" : ""} flex-shrink-0 flex items-center gap-1.5 min-[900px]:gap-3`}
         style={{
           // Hidden, not removed, in focus mode: everything keeps its state
           display: focus ? "none" : undefined,
           position: "relative",
-          height: HEADER_HEIGHT,
           background: "var(--color-surface)",
           borderBottom: "1.5px solid var(--color-line)",
-          paddingLeft: 10,
-          paddingRight: 10,
+          paddingLeft: "max(10px, var(--safe-left))",
+          paddingRight: "max(10px, var(--safe-right))",
         }}
       >
         {/* Left: the whole logo, name included → links to GitHub repo */}
@@ -343,7 +354,8 @@ export function PracticeView() {
             src={appFile(settings.theme === "dark" ? "logo-header-dark.png" : "logo-header.png")}
             alt=""
             draggable={false}
-            style={{ height: 50, width: "auto", display: "block" }}
+            className="header-logo"
+            style={{ width: "auto", display: "block" }}
           />
         </a>
 
@@ -355,7 +367,7 @@ export function PracticeView() {
         <div
           role="tablist"
           aria-label="Mode"
-          className="flex items-center shrink-0"
+          className="header-modes flex items-center shrink-0"
           style={{
             gap: 2,
           }}
@@ -399,7 +411,7 @@ export function PracticeView() {
             groups don't read as one; centring there would collide with the
             right-hand group once it grows (device name, live score). */}
         {appMode === "practice" && (
-          <div className="flex flex-none items-center min-[1180px]:absolute min-[1180px]:left-1/2 min-[1180px]:-translate-x-1/2">
+          <div className="header-views flex flex-none items-center min-[1180px]:absolute min-[1180px]:left-1/2 min-[1180px]:-translate-x-1/2">
             {/* Extra space from the mode switcher, only while they sit side by side */}
             <span aria-hidden="true" className="min-[1180px]:hidden" style={{ width: 8 }} />
             <div
@@ -443,7 +455,7 @@ export function PracticeView() {
         )}
 
         {/* Right: live score + MIDI device chip + theme toggle + settings gear */}
-        <div className="flex items-center gap-1.5 shrink-0" style={{ marginLeft: "auto" }}>
+        <div className="header-right flex items-center gap-1.5 shrink-0">
           <ScorePill />
           <DevicePanel />
           <button
@@ -497,8 +509,13 @@ export function PracticeView() {
         <div
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
           style={{
-            // "all": behind the sheet and the notes alike, which leave it to this
-            background: layoutMode === "all" ? "var(--color-notes-bg)" : undefined,
+            // Behind the sheet and the notes alike, up to the screen's edges
+            background: "var(--color-notes-bg)",
+            // (a phone's camera would cover the sheet; the keys go to the edges)
+            ...(layoutMode === "sheet" && {
+              paddingLeft: "var(--safe-left)",
+              paddingRight: "var(--safe-right)",
+            }),
           }}
         >
           {/* Dedicated Sheet mode: full-height vertical page */}
@@ -523,7 +540,12 @@ export function PracticeView() {
             <div
               key="sheet-band"
               className="flex flex-col min-h-0 overflow-hidden"
-              style={{ flex: "0 0 32%", minHeight: 130 }}
+              style={{
+                flex: veryLow ? "0 0 50%" : "0 0 32%",
+                minHeight: low ? 90 : 130,
+                paddingLeft: "var(--safe-left)",
+                paddingRight: "var(--safe-right)",
+              }}
             >
               <SheetMusicView />
             </div>
@@ -535,8 +557,10 @@ export function PracticeView() {
 
           {/* Piano keyboard: always the bottom singleton (keyed). The 3D one
               also stands in for the flat one while the hands are on. A video
-              takes its place: the sheet gets the room. */}
-          {videoShown ? null : (settings.keyboardStyle === "3d" || settings.showHands) && !no3D ? (
+              takes its place. */}
+          {videoShown || noKeyboard ? null : (settings.keyboardStyle === "3d" ||
+              settings.showHands) &&
+            !no3D ? (
             <Suspense key="kbd-3d" fallback={<KeyboardPlace />}>
               <Keyboard3DView onFail={() => setNo3D(true)} />
             </Suspense>
@@ -718,6 +742,7 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+  const small = useSmallWindow(); // no keyboard there
   return (
     <div
       className="halftone"
@@ -726,12 +751,13 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
         top: 0,
         left: 0,
         right: 0,
-        bottom: keyboardHeight,
+        bottom: small ? 0 : keyboardHeight,
         zIndex: 10,
         overflow: "auto",
-        padding: "0 32px",
+        padding: small ? "0 max(22px, var(--safe-right)) 0 max(22px, var(--safe-left))" : "0 32px",
         // A file can be dropped on it, and the notes behind it aren't needed
-        pointerEvents: "none",
+        // (on a small phone a finger may have to scroll it)
+        pointerEvents: small ? "auto" : "none",
       }}
     >
       <div className="start-scene">
@@ -747,20 +773,15 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
               {loadingProgress !== null && <LoadingBar progress={loadingProgress} />}
             </div>
           ) : (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 16,
-                textAlign: "center",
-              }}
-            >
+            <div className="start-words">
               <div>
-                <h2 className="title-hand" style={{ fontSize: 32, marginBottom: 4 }}>
+                <h2 className="title-hand start-title">
                   {recent.length > 0 ? "Pick up where you left off" : "Open a piece to practise"}
                 </h2>
-                <div style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}>
+                <div
+                  className="start-hint"
+                  style={{ fontSize: 13, color: "var(--color-text-muted)", lineHeight: 1.6 }}
+                >
                   {recent.length > 0
                     ? "One of your recent songs, or a new file"
                     : "Sheet music, a MIDI file or a recording"}
@@ -784,13 +805,13 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
                       key={song.id}
                       onClick={() => void useAppStore.getState().openSong(song.id)}
                       title={`Open ${song.title}`}
+                      className="recent-song"
                       style={{
                         pointerEvents: "all",
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "flex-start",
                         gap: 1,
-                        width: 176,
                         padding: "7px 12px",
                         borderRadius: 10,
                         border: "1.5px solid var(--color-line)",
@@ -840,8 +861,8 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
                 <>
                   {/* What the app opens */}
                   <div
+                    className="start-formats"
                     style={{
-                      display: "flex",
                       flexWrap: "wrap",
                       justifyContent: "center",
                       gap: 6,
@@ -872,29 +893,31 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
                 </>
               )}
 
-              {/* Primary CTA */}
-              <ImportFileButton onClick={() => fileInputRef.current?.click()} />
+              <div className="start-do">
+                {/* Primary CTA */}
+                <ImportFileButton onClick={() => fileInputRef.current?.click()} />
 
-              <span style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -4 }}>
-                or drag &amp; drop anywhere,{" "}
-                <button
-                  data-testid="paste-music"
-                  onClick={() => useAppStore.getState().setPasteOpen(true)}
-                  title="Paste music written as text: ABC notation or MusicXML"
-                  style={textLink}
-                >
-                  paste ABC or MusicXML
-                </button>
-                , or{" "}
-                <button
-                  data-testid="try-demo"
-                  onClick={onDemo}
-                  title="Open the demo piece: Minuet in G major, BWV Anh. 114 (J. S. Bach, attr. C. Petzold)"
-                  style={textLink}
-                >
-                  try a demo piece
-                </button>
-              </span>
+                <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
+                  or <span className="start-drop">drag &amp; drop anywhere, </span>
+                  <button
+                    data-testid="paste-music"
+                    onClick={() => useAppStore.getState().setPasteOpen(true)}
+                    title="Paste music written as text: ABC notation or MusicXML"
+                    style={textLink}
+                  >
+                    paste ABC or MusicXML
+                  </button>
+                  <span className="start-drop">,</span> or{" "}
+                  <button
+                    data-testid="try-demo"
+                    onClick={onDemo}
+                    title="Open the demo piece: Minuet in G major, BWV Anh. 114 (J. S. Bach, attr. C. Petzold)"
+                    style={textLink}
+                  >
+                    try a demo piece
+                  </button>
+                </span>
+              </div>
             </div>
           )}
         </Balloon>

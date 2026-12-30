@@ -6,7 +6,6 @@
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice. What counts as practice is in store/practiceLog.ts.
  */
-import { HEADER_HEIGHT } from "../../utils/headerHeight";
 import { useEffect, useMemo } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import {
@@ -78,12 +77,14 @@ export function StatsView() {
       data-testid="stats"
       style={{
         position: "fixed",
-        top: HEADER_HEIGHT,
+        top: "var(--header-height)",
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
         overflowY: "auto",
+        paddingLeft: "var(--safe-left)",
+        paddingRight: "var(--safe-right)",
         background: "var(--color-notes-bg)",
       }}
     >

@@ -112,13 +112,14 @@ export function TransportControls(tools: ToolsMenuProps) {
 
   return (
     <div
-      className="flex flex-col gap-1.5 flex-shrink-0 select-none"
+      className="transport flex flex-col flex-shrink-0 select-none"
       style={{
         borderTop: "1.5px solid var(--color-line)",
         background: "var(--color-surface)",
         // So the play button doesn't touch the edge of the window (here: a global
         // reset in index.css zeroes padding utilities)
-        padding: "0 12px 6px",
+        padding:
+          "0 max(12px, var(--safe-right)) var(--transport-bottom) max(12px, var(--safe-left))",
       }}
     >
       {/* ── Progress bar ──────────────────────────────────────────────────── */}
@@ -207,7 +208,7 @@ export function TransportControls(tools: ToolsMenuProps) {
           gap: 12,
           overflowX: "auto",
           scrollbarWidth: "none",
-          padding: "4px 0 8px",
+          padding: "4px 0 var(--transport-row-bottom)",
           // To the left, so the song's name lines up with the time above it
           margin: "-4px 0 -8px -8px",
         }}

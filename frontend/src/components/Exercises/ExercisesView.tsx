@@ -10,7 +10,6 @@
  * A mode like Library: full screen under the header, Escape goes back to
  * Practice.
  */
-import { HEADER_HEIGHT } from "../../utils/headerHeight";
 import { useEffect, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { relativeDay, type SongEntry } from "../../store/library";
@@ -231,12 +230,16 @@ export function ExercisesView() {
       data-testid="exercises"
       style={{
         position: "fixed",
-        top: routineEar ? HEADER_HEIGHT + ROUTINE_BAR_HEIGHT : HEADER_HEIGHT,
+        top: routineEar
+          ? `calc(var(--header-height) + ${ROUTINE_BAR_HEIGHT}px)`
+          : "var(--header-height)",
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: 50,
         overflowY: "auto",
+        paddingLeft: "var(--safe-left)",
+        paddingRight: "var(--safe-right)",
         background: "var(--color-notes-bg)",
       }}
     >

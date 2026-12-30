@@ -284,6 +284,13 @@ describe("the keys in view", () => {
     expect(handsKeyboardHeightFor(1180, 820, "all")).toBeLessThan(820 * 0.37);
     expect(handsKeyboardHeightFor(400, 900, "falling")).toBe(160);
   });
+
+  it("leave the music most of a phone on its side", () => {
+    for (const layout of ["falling", "all"] as const) {
+      expect(handsKeyboardHeightFor(844, 390, layout)).toBe(98);
+      expect(handsKeyboardHeightFor(667, 375, layout)).toBe(94);
+    }
+  });
 });
 
 describe("the thumb", () => {

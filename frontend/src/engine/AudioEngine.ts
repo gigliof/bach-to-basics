@@ -159,9 +159,15 @@ export class AudioEngine {
     }
   }
 
+  /** Whether it can be heard: a browser waits for a press on the screen first */
+  get awake() {
+    return this.ctx?.state === "running";
+  }
+
   async wake() {
     if (!this.ctx) this.ctx = new AudioContext();
-    if (this.ctx.state === "suspended") {
+    // ("interrupted" on an iPhone or iPad, after a call or the lock screen)
+    if (this.ctx.state !== "running") {
       try {
         await this.ctx.resume();
       } catch {

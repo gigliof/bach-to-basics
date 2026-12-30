@@ -44,9 +44,13 @@ export function FallingNotesView() {
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || 400;
 
+    const leftInset = () =>
+      parseFloat(getComputedStyle(container).getPropertyValue("--safe-left")) || 0;
+
     const renderer = new FallingNotesRenderer({
       width,
       height,
+      leftInset: leftInset(),
       viewportSeconds: settings.viewportSeconds,
       fallingNotesLabelMode: settings.fallingNotesLabelMode,
       showFingering: settings.showFingering && settings.showFingeringOnNotes,
@@ -130,7 +134,7 @@ export function FallingNotesView() {
       const w = container.clientWidth;
       const h = container.clientHeight;
       if (w > 0 && h > 0 && rendererRef.current) {
-        rendererRef.current.resize(w, h);
+        rendererRef.current.resize(w, h, leftInset());
         showStillRef.current?.();
       }
     });
@@ -244,7 +248,7 @@ export function FallingNotesView() {
       className="w-full flex-1 relative"
       onWheel={handleWheel}
       style={{
-        minHeight: 200,
+        minHeight: 0,
         // In "all" the parent column carries it, for the sheet and the notes
         background: settings.layoutMode === "all" ? "transparent" : "var(--color-notes-bg)",
         borderTop: settings.layoutMode === "all" ? "none" : "1px solid var(--color-notes-border)",
@@ -257,7 +261,7 @@ export function FallingNotesView() {
           style={{
             position: "absolute",
             inset: "0 0 auto",
-            height: 44,
+            height: "min(44px, 25%)",
             zIndex: 1,
             pointerEvents: "none",
             background:

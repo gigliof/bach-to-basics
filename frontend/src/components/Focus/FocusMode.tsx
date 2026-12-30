@@ -19,7 +19,7 @@ export function FocusControls({ onExit }: { onExit: () => void }) {
       style={{
         position: "fixed",
         top: 10,
-        right: 10,
+        right: "max(10px, var(--safe-right))",
         zIndex: 60,
         display: "flex",
         gap: 4,

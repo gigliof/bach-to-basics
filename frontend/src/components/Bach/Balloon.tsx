@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import { balloonPaths, type Tail } from "./balloonPath";
 
 /** The width up to which Bach stands above the balloon (see .start-scene) */
-const NARROW = "(max-width: 700px)";
+const NARROW = "(max-width: 700px) and (orientation: portrait)";
 
 /** What Bach says: a hand-drawn balloon around its contents, whatever their size */
 export function Balloon({ children }: { children: ReactNode }) {

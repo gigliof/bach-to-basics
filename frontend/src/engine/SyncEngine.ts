@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import bus from "./EventBus";
+import { soundIsFor } from "../utils/soundSession";
 import { MidiClock } from "./MidiClock";
 import { AudioEngine } from "./AudioEngine";
 import type { InstrumentId, PhraseNote } from "./AudioEngine";
@@ -208,6 +209,7 @@ class SyncEngine {
    * this they never produce sound. Call from a click/keydown handler.
    */
   async wakeAudio() {
+    soundIsFor("playback");
     try {
       // Start both resumes synchronously: iOS only lets an AudioContext resume
       // inside the user gesture's call stack, not after an await.

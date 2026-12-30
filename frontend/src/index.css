@@ -216,22 +216,95 @@ svg,
   margin: auto 0 clamp(20px, 12vh, 130px);
   padding: 26px 30px;
 }
-/* Too narrow for both side by side (a phone, a small window): Bach above */
-@media (max-width: 700px) {
+.start-words,
+.start-do {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.start-do {
+  gap: 12px;
+}
+.start-title {
+  font-size: 32px;
+  margin-bottom: 4px;
+}
+.start-formats {
+  display: flex;
+}
+.recent-song {
+  width: 176px;
+}
+/* Too narrow for both side by side (a phone, a small window): Bach above, as
+   large as the balloon leaves room for */
+@media (max-width: 700px) and (orientation: portrait) {
   .start-scene {
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 34px;
+    justify-content: safe center;
+    gap: 30px;
+    padding: 10px 0 14px;
   }
   .start-scene > .bach {
-    width: 110px;
+    flex: 0 1 150px !important; /* (the drawing sets its own, to never shrink) */
+    width: 150px;
+    min-height: 64px;
+  }
+  .start-words {
+    gap: 12px;
+  }
+  .start-title {
+    font-size: 28px;
+  }
+  .recent-song {
+    width: 136px;
+  }
+  /* (nothing to drag on a phone) */
+  .start-drop {
+    display: none;
   }
   .start-balloon {
     flex: 0 0 auto;
     width: min(100%, 380px);
     margin: 0;
     padding: 14px 16px;
+  }
+}
+
+/* A phone on its side: only what's needed */
+@media (max-height: 500px) and (orientation: landscape) {
+  .start-scene {
+    gap: 56px;
+  }
+  .start-scene > .bach {
+    width: 24vw;
+  }
+  .recent-song {
+    width: 130px;
+  }
+  .start-balloon {
+    flex-basis: 580px;
+    margin: auto 0;
+    padding: 12px 22px;
+  }
+  .start-words {
+    gap: 9px;
+  }
+  .start-title {
+    font-size: 24px;
+    margin-bottom: 0;
+  }
+  .start-hint {
+    display: none;
+  }
+  .start-do {
+    flex-direction: row;
+    white-space: nowrap;
+  }
+  .start-drop {
+    display: none;
   }
 }
 
@@ -342,7 +415,7 @@ svg,
     animation: new-best 0.42s 0.18s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 700px) and (orientation: portrait) {
   .balloon-paper {
     transform-origin: 50% 0%;
   }
@@ -1019,4 +1092,102 @@ input[type="range"]:focus-visible::-moz-range-thumb {
      natural accent colors - no pre-inversion math needed. */
 [data-theme="dark"] .sheet-dark-invert svg {
   filter: invert(1);
+}
+
+/* ── The header ────────────────────────────────────────────────────────────── */
+:root {
+  --header-height: 60px; /* enough for the name in the logo to be read */
+  /* What a phone's camera, round corners and home bar take of the screen */
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --transport-bottom: calc(6px + max(0px, env(safe-area-inset-bottom, 0px) - 10px));
+  --transport-row-bottom: 8px;
+}
+.transport {
+  gap: 6px;
+}
+.app-header {
+  height: var(--header-height);
+}
+.header-logo {
+  height: 50px;
+}
+.header-right {
+  margin-left: auto;
+}
+/* A phone on its side: little height */
+@media (max-height: 500px) {
+  :root {
+    --header-height: 44px;
+    --transport-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 6px);
+  }
+  .transport {
+    gap: 0;
+  }
+  .header-logo {
+    height: 38px;
+  }
+}
+/* No room for the MIDI device's name: its light, or the warning */
+@media (max-width: 819px) {
+  .midi-chip {
+    width: 30px;
+    justify-content: center;
+  }
+  .midi-chip-name,
+  .pedal-light {
+    display: none;
+  }
+}
+/* An upright phone: the view tabs, and the live score, on a row of their own */
+@media (max-width: 639px) {
+  .app-header.with-views {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 4px 0;
+  }
+  .app-header.with-views::before {
+    content: "";
+    order: 1;
+    flex: 0 0 calc(100% + 20px);
+    height: 1.5px;
+    margin: 0 -10px;
+    background: var(--color-line);
+  }
+  .header-right {
+    display: contents;
+  }
+  .header-modes {
+    margin-right: auto;
+  }
+  .header-modes > button {
+    padding-inline: 9px !important;
+  }
+  .header-views {
+    order: 2;
+    flex: 1 1 0;
+  }
+  .header-views > span {
+    display: none;
+  }
+  .header-views > div,
+  .header-views button {
+    flex: 1;
+  }
+  .score-pill {
+    order: 3;
+  }
+  .app-header:not(.with-views) .score-pill {
+    display: none;
+  }
+}
+/* The narrowest phones */
+@media (max-width: 359px) {
+  .header-logo {
+    height: 38px;
+  }
+  .header-modes > button {
+    padding-inline: 6px !important;
+  }
 }

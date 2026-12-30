@@ -345,7 +345,8 @@ function MidiChip({
       aria-haspopup="dialog"
       aria-expanded={open}
       title={title}
-      className="flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
+      aria-label={title}
+      className="midi-chip flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
       style={{
         background: device ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
         border: "1.5px solid var(--color-line)",
@@ -371,7 +372,7 @@ function MidiChip({
           ⚠
         </span>
       )}
-      <span className="truncate" style={{ maxWidth: 130 }}>
+      <span className="midi-chip-name truncate" style={{ maxWidth: 130 }}>
         {device ? shortDeviceName(device) : "No MIDI device"}
       </span>
       {/* (No room for the arrow below 1180 px, with everything else on) */}
@@ -403,7 +404,7 @@ function PedalIndicator() {
       role="status"
       aria-label={down ? "Sustain pedal down" : "Sustain pedal up"}
       title="Sustain pedal on your MIDI keyboard"
-      className="text-xs font-semibold shrink-0 transition-colors"
+      className="pedal-light text-xs font-semibold shrink-0 transition-colors"
       style={{
         padding: "4px 9px",
         borderRadius: 10,

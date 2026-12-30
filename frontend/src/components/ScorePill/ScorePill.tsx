@@ -62,7 +62,7 @@ export function ScorePill() {
           ? "Your score so far in this test"
           : "How accurately you're playing along (MIDI keyboard)"
       }
-      className="flex items-center gap-1 text-xs font-semibold shrink-0"
+      className="score-pill flex items-center gap-1 text-xs font-semibold shrink-0"
       style={{
         padding: "4px 10px",
         borderRadius: 10,

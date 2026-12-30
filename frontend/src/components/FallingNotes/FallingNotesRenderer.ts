@@ -309,6 +309,8 @@ export interface FallingNotesOptions {
   showGrid?: boolean;
   showMeasureNums?: boolean;
   measureStarts?: number[];
+  /** What a phone's camera takes of the left side, in pixels */
+  leftInset?: number;
   /** Which visual effect plays when a note reaches the hit line */
   impactStyle?: ImpactStyle;
   /** Minimum pixel height for note bars - prevents staccato slivers */
@@ -472,6 +474,7 @@ export class FallingNotesRenderer {
       this.hitLine,
       this.ghostBar
     );
+    this.placeLabels();
     this._initialized = true;
     // Redraw only while something changes (see renderOnDemand)
     this.wake = renderOnDemand(this.app);
@@ -1005,12 +1008,21 @@ export class FallingNotesRenderer {
     }
   }
 
-  resize(width: number, height: number) {
+  /** The bar and pedal labels, out from under a phone's camera */
+  private placeLabels() {
+    const x = Math.max(0, (this.opts.leftInset ?? 0) - 10); // (theirs is 10 already)
+    this.measureLayer.x = x;
+    this.sustainTextLayer.x = x;
+  }
+
+  resize(width: number, height: number, leftInset = 0) {
+    this.opts.leftInset = leftInset;
     this.wake();
     if (!this._initialized) return;
     this.opts.width = width;
     this.opts.height = height;
     this.app.renderer.resize(width, height);
+    this.placeLabels();
     this.computeLayout();
     this.drawGrid(this.gridLayer);
     this.reset();
