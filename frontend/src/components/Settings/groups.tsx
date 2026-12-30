@@ -13,6 +13,7 @@ import {
 } from "../../store/useAppStore";
 import { countFingerEdits } from "../../utils/fingerEdits";
 import { pitchColor, type PitchColorMode } from "../../utils/pitchColors";
+import type { SheetTurn } from "../../utils/sheetPages";
 import { ChoiceMenu } from "../Exercises/ChoiceMenu";
 import { KEY_LOOKS, type PianoTheme } from "../PianoKeyboard/keyLooks";
 import {
@@ -658,9 +659,44 @@ export function FallingNotes() {
 
 // ── Sheet music ───────────────────────────────────────────────────────────────
 
+const SHEET_TURNS: Option<SheetTurn>[] = [
+  { value: "scroll", label: "Scroll", title: "The sheet moves up at every line" },
+  { value: "page", label: "Turn page", title: "The whole page turns at the end of its last bar" },
+  {
+    value: "next",
+    label: "Next line on top",
+    title: "The next page's first line waits above the last one, then the page turns",
+  },
+];
+
+function SheetTurning() {
+  const turn = useSetting("sheetTurn");
+  return (
+    <>
+      <Row wide label="While the music plays" title="How the Sheet view follows the music">
+        <Choice
+          wide
+          label="While the music plays"
+          options={SHEET_TURNS}
+          value={turn}
+          onChange={(sheetTurn) => update({ sheetTurn })}
+        />
+      </Row>
+      <SwitchRow
+        setting="pedalTurnsPage"
+        label="Left pedal turns the page"
+        hint="with a MIDI piano, while the app isn't playing"
+        title="Press the piano's left pedal for the next page"
+        disabled={turn === "scroll"}
+      />
+    </>
+  );
+}
+
 export const SheetMusic = () => (
   <>
     <SheetNoteNames label="Note names" />
+    <SheetTurning />
     <SwitchRow
       setting="sheetChordNames"
       label="Chord names"

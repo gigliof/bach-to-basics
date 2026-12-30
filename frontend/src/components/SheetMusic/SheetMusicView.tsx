@@ -1,5 +1,5 @@
 import { appFile } from "../../utils/site";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
@@ -9,6 +9,7 @@ import { SheetHoverPreview } from "./SheetHoverPreview";
 import { SheetPencilTools } from "./SheetPencilTools";
 import { SheetFix } from "./SheetFix";
 import { SheetMemory } from "./SheetMemory";
+import { SheetPages } from "./SheetPages";
 import { SheetReview } from "./SheetReview";
 import { collectStaves, type StaffBox } from "../../utils/sheetStaves";
 import { SheetMissing } from "./SheetMissing";
@@ -21,6 +22,8 @@ import {
   type ChordLayout,
   type SheetNoteBox,
 } from "../../utils/sheetNoteLabels";
+import { collectLines, type SheetLine } from "../../utils/sheetPages";
+import { useScoreFix } from "../../store/scoreFix";
 import type * as AlphaTab from "@coderline/alphatab";
 import { pitchColorsOnSheet, type SheetSurface } from "../../utils/pitchColors";
 import { applySheetPitchColors } from "../../utils/sheetPitchColors";
@@ -44,12 +47,13 @@ function sheetSurfaceFor(s: AppSettings): SheetSurface | null {
 const PAGE_SCALE = 0.9;
 /**
  * Both view (horizontal strip): the base scale, and the range the score may be
- * fitted into so it fills its band without being cut off. It only grows past
- * the base in portrait (tall screens, e.g. an upright iPad).
+ * fitted into so it fills its band without being cut off, and the share of the
+ * band's height it takes.
  */
 const STRIP_SCALE = 0.62;
 const STRIP_SCALE_MIN = 0.4;
 const STRIP_SCALE_MAX = 1.4;
+const STRIP_SHARE = 0.94;
 const PAGE_SCALE_WITH_LABELS = 1.2;
 function pageScale(s: { sheetNoteLabelMode: string }): number {
   return s.sheetNoteLabelMode !== "none" ? PAGE_SCALE_WITH_LABELS : PAGE_SCALE;
@@ -96,6 +100,15 @@ export function SheetMusicView() {
   const [staves, setStaves] = useState<StaffBox[]>([]);
   const [chordLayout, setChordLayout] = useState<ChordLayout | null>(null);
   const [barBoxes, setBarBoxes] = useState<SheetBarBox[]>([]);
+  const [lines, setLines] = useState<SheetLine[]>([]);
+  // A page at a time (SheetPages), which does its own following
+  const pagedRef = useRef(false);
+  const [paged, setPaged] = useState(false);
+  const onPaged = useCallback((on: boolean) => {
+    pagedRef.current = on;
+    lastScrollTop.current = -1000;
+    setPaged(on);
+  }, []);
   // While the Pencil's finger picker is open, the hover bubble would cover it
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -175,25 +188,23 @@ export function SheetMusicView() {
 
       apiRef.current = api;
 
-      // ── Both view: fit the score strip to its band. A tall score (8va lines,
-      //    ledger lines, big chords) is shrunk so it's never cut off; in
-      //    portrait (e.g. iPad upright) a short one is also enlarged to fill
-      //    the band. Landscape never grows past the base scale. Re-checked on
-      //    resize and after every render; a 5% dead band avoids a render loop.
+      // ── Both view: fit the score strip to its band, in the middle of it. A tall
+      //    score (8va lines, ledger lines, big chords) is shrunk so it's never
+      //    cut off, a short one enlarged. Re-checked on resize and after every
+      //    render; a 5% dead band avoids a render loop.
       const fitStripToBand = () => {
         if (!horizontal || apiRef.current !== api) return;
         const band = scrollRef.current;
-        const host = containerRef.current;
+        const surface = surfaceRef.current;
         const current = Number(api.settings?.display?.scale ?? STRIP_SCALE);
-        const contentH = host?.getBoundingClientRect().height ?? 0;
-        if (!band || contentH <= 0) return;
-        const portrait = window.innerHeight > window.innerWidth;
+        // The line of music itself: alphaTab leaves room around it
+        const line = api.boundsLookup?.staffSystems?.[0]?.realBounds;
+        if (!band || !surface || !(line && line.h > 0)) return;
         const available = band.clientHeight - 16; // wrapper's vertical padding
-        const fill = (available * 0.92 * current) / contentH;
-        const target = Math.max(
-          STRIP_SCALE_MIN,
-          Math.min(portrait ? STRIP_SCALE_MAX : STRIP_SCALE, fill)
-        );
+        // (`top`, as a transform would take the docked toolbars along)
+        surface.style.top = `${Math.round(available / 2 - line.y - line.h / 2)}px`;
+        const fill = (available * STRIP_SHARE * current) / line.h;
+        const target = Math.max(STRIP_SCALE_MIN, Math.min(STRIP_SCALE_MAX, fill));
         if (Math.abs(target - current) / current < 0.05) return;
         api.settings.display.scale = target;
         api.updateSettings();
@@ -255,6 +266,7 @@ export function SheetMusicView() {
           setStaves(collectStaves(api.boundsLookup));
           setChordLayout(collectChordLayout(api.boundsLookup));
           setBarBoxes(collectBarBoxes(api.boundsLookup, api.tickCache));
+          setLines(collectLines(api.boundsLookup));
           requestAnimationFrame(fitStripToBand);
         });
       } catch {
@@ -346,7 +358,7 @@ export function SheetMusicView() {
             const cursorLeft = cRect.left - sRect.left + scrollEl.scrollLeft;
             scrollTargetRef.current = Math.max(0, cursorLeft - scrollEl.clientWidth * 0.4);
             ensureScrollLoop();
-          } else {
+          } else if (!pagedRef.current) {
             // Page mode: throttled (~4 fps) jump, keep cursor at ~30% from top.
             const now = performance.now();
             if (now - lastScrollMs.current < 250) return;
@@ -469,6 +481,8 @@ export function SheetMusicView() {
   const { document: doc, settings } = useAppStore();
   const inkMode = useAppStore((s) => s.inkMode);
   const fromMemory = useAppStore((s) => s.fromMemory);
+  const fixing = useScoreFix((s) => s.fixing);
+  const reviewing = useAppStore((s) => s.reviewOpen && s.testReview?.docId === s.document?.id);
   // Re-render at the page scale that fits the note-name setting
   const wantedScale = pageScale(settings);
   useEffect(() => {
@@ -579,7 +593,7 @@ export function SheetMusicView() {
         borderTop: "1px solid var(--color-notes-border)",
         // Horizontal strip scrolls left<->right; page mode scrolls up/down.
         overflowX: horizontalSheet ? "auto" : "hidden",
-        overflowY: horizontalSheet ? "hidden" : "auto",
+        overflowY: horizontalSheet || paged ? "hidden" : "auto",
       }}
     >
       {doc && !hasSheet && <SheetMissing band={horizontalSheet} />}
@@ -673,6 +687,26 @@ export function SheetMusicView() {
           paper={keepWhite ? "#ffffff" : "var(--color-notes-bg)"}
           dockBelow={horizontalSheet}
         />
+        {/* What's done to the whole sheet (drawing, fixing, reviewing) scrolls it */}
+        {settings.sheetTurn !== "scroll" &&
+          !horizontalSheet &&
+          hasSheet &&
+          !inkMode &&
+          !fixing &&
+          !reviewing && (
+            <SheetPages
+              turn={settings.sheetTurn}
+              lines={lines}
+              bars={barBoxes}
+              drawn={noteBoxes}
+              surfaceRef={surfaceRef}
+              hostRef={containerRef}
+              areaRef={scrollRef}
+              offsetY={8}
+              paper={keepWhite ? "#ffffff" : "var(--color-notes-bg)"}
+              onPaged={onPaged}
+            />
+          )}
       </div>
     </div>
   );

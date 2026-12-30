@@ -1,3 +1,4 @@
+import type { SheetTurn } from "../utils/sheetPages";
 import type { PianoTheme } from "../components/PianoKeyboard/keyLooks";
 import { create } from "zustand";
 import { syncEngine } from "../engine/SyncEngine";
@@ -161,6 +162,10 @@ export interface AppSettings {
   pitchColors: PitchColorMode;
   /** Chord names above the staff, detected where 3+ notes are struck together */
   sheetChordNames: boolean;
+  /** How the sheet follows the music (utils/sheetPages.ts) */
+  sheetTurn: SheetTurn;
+  /** The piano's left pedal turns the page, while the app isn't playing */
+  pedalTurnsPage: boolean;
   pianoTheme: PianoTheme;
   /** Flat or 3D keyboard; the hands always play on the 3D one */
   keyboardStyle: "2d" | "3d";
@@ -467,6 +472,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sheetNoteLabelMode: "none",
   pitchColors: "off",
   sheetChordNames: false,
+  sheetTurn: "scroll",
+  pedalTurnsPage: false,
   pianoTheme: "white",
   keyboardStyle: "3d",
   keySplash: false,

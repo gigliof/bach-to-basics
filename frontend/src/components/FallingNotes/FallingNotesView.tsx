@@ -250,6 +250,21 @@ export function FallingNotesView() {
         borderTop: settings.layoutMode === "all" ? "none" : "1px solid var(--color-notes-border)",
       }}
     >
+      {/* Under the sheet there's no edge for the notes to come from: they fade in */}
+      {settings.layoutMode === "all" && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: "0 0 auto",
+            height: 44,
+            zIndex: 1,
+            pointerEvents: "none",
+            background:
+              "linear-gradient(var(--color-notes-bg), color-mix(in srgb, var(--color-notes-bg) 0%, transparent))",
+          }}
+        />
+      )}
       {fixing && (
         <FallingFix
           containerRef={containerRef}

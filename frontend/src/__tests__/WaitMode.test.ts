@@ -439,6 +439,16 @@ describe("test mode", () => {
     expect(events).toEqual([true, false]);
   });
 
+  it("announces the left pedal once for each press", () => {
+    syncEngine.resetLiveInput();
+    const events: boolean[] = [];
+    const onSoft = ({ down }: { down: boolean }) => events.push(down);
+    bus.on("input:soft", onSoft);
+    for (const value of [0, 70, 127, 90, 10, 0]) syncEngine.onControlChange(67, value);
+    bus.off("input:soft", onSoft);
+    expect(events).toEqual([true, false]);
+  });
+
   it("stopping ends the test", async () => {
     await setup([note("r", 72, 0, "right")], false);
     syncEngine.beginTest(new Set(["right"]), 10);

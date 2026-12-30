@@ -4,14 +4,17 @@ import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject
 import { iconProps } from "./sheetToolbarStyle";
 
 /** Docks a bar to the sheet's visible area (the button that opens it is in the
- * transport bar): along its bottom edge, or below it when it's a short strip */
+ * transport bar): along its bottom edge, or below it when it's a short strip.
+ * `corner`: at the right of that edge */
 export function SheetDock({
   areaRef,
   below,
+  corner = false,
   children,
 }: {
   areaRef: RefObject<HTMLElement | null>;
   below: boolean;
+  corner?: boolean;
   children: (style: CSSProperties) => ReactNode;
 }) {
   const [area, setArea] = useState<DOMRect | null>(null);
@@ -31,6 +34,14 @@ export function SheetDock({
   }, [areaRef, below]);
 
   if (!area || area.width === 0) return null;
+  if (corner)
+    return children({
+      position: "fixed",
+      left: area.right - 12,
+      top: area.bottom - 12,
+      transform: "translate(-100%, -100%)",
+      zIndex: 40,
+    });
   return children({
     position: "fixed",
     left: area.left + area.width / 2,

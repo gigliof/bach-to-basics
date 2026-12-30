@@ -143,6 +143,7 @@ class SyncEngine {
   // Live input: keys physically down, and the player's sustain pedal (CC64).
   private heldKeys = new Set<number>();
   private sustainDown = false;
+  private softDown = false;
   // "Require held notes": target notes already reached that are still sounding
   // in the score, keyed by note id. Checked at every later wait point.
   private pendingHolds = new Map<string, { note: NoteEvent; midi: number }>();
@@ -811,6 +812,11 @@ class SyncEngine {
   onControlChange(controller: number, value: number) {
     // Sustain (damper) pedal is CC64; per the MIDI spec >= 64 means down
     if (controller === 64) this.onSustainInput(value >= 64);
+    // Left (soft) pedal: only turns the pages of the sheet
+    if (controller === 67 && value >= 64 !== this.softDown) {
+      this.softDown = value >= 64;
+      bus.emit("input:soft", { down: this.softDown });
+    }
   }
 
   /** Player's sustain pedal (MIDI CC64). A sustained note counts as held. */
@@ -822,6 +828,7 @@ class SyncEngine {
 
   /** Forget live key/pedal state (device switched or unplugged mid-note). */
   resetLiveInput() {
+    this.softDown = false;
     this.heldKeys.clear();
     this.onSustainInput(false);
   }

@@ -99,6 +99,9 @@ export interface SyncEventMap {
   /** The player's sustain pedal (CC64) went down or up. */
   "input:sustain": { down: boolean };
 
+  /** The player's left (soft) pedal (CC67) went down or up. */
+  "input:soft": { down: boolean };
+
   /** Test Mode: playback reached the end of the tested section. */
   "test:finished": Record<string, never>;
 }
