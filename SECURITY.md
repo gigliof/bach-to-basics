@@ -6,7 +6,7 @@ Bach to Basics handles no user accounts, no personal data, and no financial info
 
 ## Threat model
 
-Bach to Basics is designed primarily for **personal self-hosting** - running on `localhost` or your home network for solo practice. Anything beyond that is a "you opted in" scenario that requires extra configuration (see the README's "Public deployments" section).
+Bach to Basics is designed primarily for **personal self-hosting** - running on `localhost` or your home network for solo practice. Anything beyond that is a "you opted in" scenario that requires extra configuration (see the README's "Hosting your own copy publicly" section).
 
 **In scope** for hardening and reports:
 

@@ -16,6 +16,8 @@
 
 A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicXML** or **ABC score**, a **PDF or photo of sheet music**, or an **audio recording**, and practise it with falling notes, the sheet music and a 3D piano with two hands playing it, all in sync. Connect a MIDI keyboard to play along, with loops, Wait mode, a speed trainer and tests that show you what to work on.
 
+**[Try it now in your browser](https://gigliof.github.io/bach-to-basics/)**: free, with nothing to install and no account. To read PDFs and photos too, [run it on your computer](#three-ways-to-use-it).
+
 [![Bach to Basics demo](docs/demo.gif)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/demo.gif)
 
 | Sheet music, colour by pitch                                                                                                                                               | Both views, dark theme                                                                                                                                                     | Hands, fingering and falling notes                                                                                                                                                |
@@ -26,129 +28,115 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 | **Transposed, with annotations**                                                                                                                                           | **Crop a photo before reading it**                                                                                                                                         | **65 studies in five levels**                                                                                                                                                     |
 | [![Transposed sheet music with annotations](docs/screenshot-annotate.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-annotate.jpg)     | [![Cropping a photo of sheet music](docs/screenshot-crop.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-crop.jpg)                     | [![The studies, by level](docs/screenshot-studies.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-studies.jpg)                                |
 
+## Three ways to use it
+
+It's the same app each time: the same views, practice tools, exercises and exports. What changes is what you install, and whether it can read a PDF or a photo.
+
+|                                | [Online](https://gigliof.github.io/bach-to-basics/) | [Docker](#docker)                             | [From the code](#from-the-code)                       |
+| ------------------------------ | --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
+| **Best for**                   | Starting now, on a computer or iPad                 | Reading PDFs and photos, on your own computer | Changing the app, or reading PDFs and photos on a Mac |
+| **To install**                 | Nothing                                             | Docker                                        | Node.js, pnpm and Python                              |
+| **MIDI, MusicXML, ABC, audio** | Yes                                                 | Yes                                           | Yes                                                   |
+| **PDF and photos**             | No                                                  | Yes, with [Audiveris](#pdf-and-photo-import)  | Yes, with [Audiveris](#pdf-and-photo-import)          |
+| **Unusual MIDI or MusicXML**   | A few open only in part                             | The app's server helps with them              | The app's server helps with them                      |
+| **Updates**                    | Always the latest version                           | When you download the new version             | When you download the new version                     |
+
+Your songs stay in the browser you use, whichever way you choose, so each address has its own library. To take yours from one to another, use **Back up** and **Restore** in Settings.
+
 ## What it does
-
-- [Opens almost anything](#open-almost-anything): scores, photos of scores, MIDI, recordings
-- [Shows the music three ways](#three-views), with hands on the keyboard
-- [Helps you practise](#practice): loops, Wait mode, tests, YouTube videos
-- [Has its own exercises](#exercises): a daily session, scales, studies, sight-reading, ear training
-- [Works on the sheet music](#on-the-sheet-music): fingering, corrections, drawings
-- [Plays with your piano, and exports](#sound-midi-and-export)
-
-The song's name, at the bottom left, opens the menu to import and export. **Tools**, at the bottom right, has the rest: draw, fix notes, take a test, play with a video, show the original and Focus. **Settings** opens on the options used most, with the rest in eight groups, and the button beside it switches between light and dark.
 
 ### Open almost anything
 
-- **MIDI** (`.mid`), **MusicXML** (`.musicxml`, `.xml`, `.mxl`) and **ABC** (`.abc`). A MIDI file gets its sheet music written in the browser, even when it was played freely. MusicXML and ABC can also be pasted as text, from the song's menu or with `Ctrl/Cmd+V` anywhere. An ABC file with several tunes asks which one to open.
-- **PDF, photo or screenshot of sheet music** (`.pdf`, `.png`, `.jpg`, `.tiff`, iPhone and iPad `.heic`), read by [Audiveris](https://github.com/Audiveris/audiveris). Crop a photo to just the piece first; afterwards, the **original** can be shown next to the sheet music to spot what was misread.
-- **Audio recordings** (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`), turned into notes in the browser with [Basic Pitch](https://github.com/spotify/basic-pitch)'s model: the recording never leaves your device. The app then finds the beat, the metre, the key and the hands, and writes the sheet music; the cursor follows the recording as it speeds up and slows down.
-- **Library**: every piece you open is kept on your device, with its fingering, annotations and practice settings. Search it, mark favourites, or sort it, by estimated level (1 to 5) too.
-- **Make it easier** writes a simpler copy of a song: the melody in the right hand, a bass note or a simple chord in the left, no wide stretches and no ornaments.
+- **MIDI**, **MusicXML** and **ABC** files, or MusicXML and ABC pasted as text. A MIDI file gets its sheet music written for it, even when it was played freely.
+- **PDFs, photos and screenshots of sheet music**, read by [Audiveris](https://github.com/Audiveris/audiveris) (not online, see above). Crop a photo first, and compare the result with the original.
+- **Audio recordings** (MP3, WAV, M4A, OGG, FLAC, AAC), turned into notes on your device with [Basic Pitch](https://github.com/spotify/basic-pitch)'s model. The app finds the beat, the key and the hands, and writes the sheet music.
+- **Library**: every piece you open is kept, with its fingering, drawings and practice settings.
 
-> **Conversions aren't perfect.** Reading printed music, rebuilding notation from MIDI and detecting notes in audio all lose detail. Photos work best flat, sharp, well lit and in black and white; audio works best with solo piano. A **MusicXML** file gives the cleanest sheet music.
+> **Conversions aren't perfect.** Photos work best flat, sharp and well lit; audio works best with solo piano. A **MusicXML** file gives the cleanest sheet music.
 
 ### Three views
 
-- **Notes**: falling notes in the colour of each hand, drawn with a pen or plain, with bar numbers, beat lines and, if you like, pedal bands and an effect as they land.
-- **Sheet**: sheet music with a cursor that follows playback, and optional **note names** and **chord names**.
-- **Both**: the sheet music above the falling notes.
-
-Below them, an **88-key piano** lights up what's playing and what you play; tap or drag across it to play. It's in 3D, or flat if you prefer.
-
-**Two animated hands** play the piece on it, each finger pressing its key, following the song's fingering when it has one. The app works out their movement, so take it as a guide: the odd fast leap or hand crossing can look unnatural. They can be turned off in Settings.
-
-Five colour themes or your own, four key colours, light or dark, and **Colour by pitch** (each note name its own colour) on the sheet alone or on the falling notes and keys too. **Focus** (F) leaves only the music, full screen.
+- **Notes** (falling notes), **Sheet** (sheet music with a cursor, and optional note and chord names) or **Both**.
+- An **88-key piano**, in 3D or flat, lights up what's playing and what you play. **Two animated hands** play the piece on it: a guide, as the odd fast leap can look unnatural.
+- Light or dark, five colour themes or your own, and **Colour by pitch**. **Focus** (F) leaves only the music, full screen.
 
 ### Practice
 
-- **Wait mode** stops until you play the right notes, for either hand or both. It can also ask you to hold them.
-- **Tests**: play the piece, or a loop, once and get a score per hand, with your best kept for each song. **Show mistakes** marks the missed, wrong, early and late notes on the sheet. **Practise bars** takes the ones that went worst step by step: the notes with no clock, slowly, faster, then at full speed with the bars around them. **Live accuracy** keeps a running score as you play along.
-- **Play from memory**: learn the piece a few bars at a time while the sheet disappears, bar by bar. Hold a covered bar to look at it; one you forget comes back until you play it right.
-- **Original, Medium or Easy**: switch the piece to an easier version and back in the song's menu, at the same bar, even while it plays. Medium gives the left hand one note a beat; Easy keeps a simpler tune and one bass note a bar. Each has its own sheet music, drawings and best scores.
-- **Loop** any passage, with a **speed trainer** that goes a little faster on each pass.
-- **Easier keys**: the song's menu also offers nearby keys, up to 3 semitones away, where far fewer notes fall on black keys. The sound, sheet music, keys and exports all follow.
-- **Tempo** from 25 to 200%, **transpose** up to 6 semitones either way (the sheet music and the exports follow), **count-in**, **volume per hand**, and a **metronome** that follows the piece's time signatures and tempo changes.
-- **Play with a YouTube video** of the piece, next to its sheet music. The sheet, the loop and the speed control follow the video, however freely it's played.
-  - _Match automatically_: the app listens to the video once and finds each bar. This works on a computer, at `localhost` or an `https://` address. Chrome and Edge hear the tab itself; Safari and Firefox hear your speakers through the microphone.
-  - _Tap the bars_: anywhere else, the iPad included, tap at the start of each bar as it plays.
-- **Trills, mordents and turns** in a MusicXML or ABC score are played. Wait mode and tests ask only for the written note. Trills can start from above, as in Bach.
-- **Stats**: days in a row, minutes per day, a practice calendar and your most practised songs.
+- **Wait mode** stops until you play the right notes, for either hand or both.
+- **Tests** score each hand, mark your mistakes on the sheet, and take the hardest bars step by step, from slow to full speed.
+- **Play from memory**: the sheet disappears bar by bar as you learn it.
+- **Easier versions** (Medium and Easy) and **easier keys**, with fewer black keys, for any piece.
+- **Loop** with a **speed trainer**, tempo from 25 to 200%, transpose, count-in, volume per hand and a metronome.
+- **Play with a YouTube video** of the piece: the sheet follows it. On a computer the app can listen and match the bars by itself; anywhere else, the iPad included, tap the start of each bar.
+- **Stats**: days in a row, minutes per day and your most practised songs.
 
 ### Exercises
 
-From Pre-Grade to Grade 5. Those that open as a piece work with Wait mode, tests, the speed control and the hands.
+From Pre-Grade to Grade 5:
 
-| Tab               | What's in it                                                                                                                                                                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Today**         | A session of 10, 20 or 30 minutes planned from what you've been playing: a warm-up, a piece to read at sight and your current song, plus a study and ear training from 20 minutes, and a song you haven't played for a while in 30. Swap any step, or stop and carry on later the same day |
-| **Scales**        | Major, the three minors, chromatic and arpeggios in every key, with the usual fingering, up to three octaves, in contrary motion too                                                                                                                                                       |
-| **Chords**        | Major and minor through their inversions, solid and broken, and dominant sevenths from Grade 3                                                                                                                                                                                             |
-| **Patterns**      | Twelve finger patterns in the style of Hanon, in every major and minor key                                                                                                                                                                                                                 |
-| **Studies**       | 65 by Bach, Beyer, Burgmüller, Czerny, Duvernoy, Gurlitt, Heller and Lemoine, in five levels                                                                                                                                                                                               |
-| **Sight-reading** | Short pieces written for each grade, as many as you like, without fingering                                                                                                                                                                                                                |
-| **Note reading**  | Find a note of the treble or bass staff on the piano, in rounds of 20                                                                                                                                                                                                                      |
-| **Ear**           | Intervals, chords, melodies and rhythms to play back by ear, in rounds of 10                                                                                                                                                                                                               |
+- **Today**: a session of 10, 20 or 30 minutes, planned from what you've been playing.
+- **Scales**, arpeggios, **chords** and Hanon-style **patterns**, in every key, with fingering.
+- **65 studies** by Bach, Beyer, Burgmüller, Czerny, Duvernoy, Gurlitt, Heller and Lemoine, in five levels.
+- **Sight-reading** pieces, as many as you like, **note reading** and **ear** training.
 
 ### On the sheet music
 
-- **Fingering** is worked out in the browser when the score has none, and its gaps are filled in when it has. Change any finger by tapping a note with the Pencil or right-clicking it.
-- **Fix notes** when a photo or PDF was misread: change a note's pitch, accidental or length, tie it, make a triplet, move it to the other hand, delete it or add a missing one. The time and key signature can be changed too, the bar lines moved a beat earlier or later, from any bar on, and every note written half or twice as long, for a recording heard at the wrong speed. The sound, the falling notes and the exports follow, and the score can always go back to how it was imported.
-- **Draw on the score** with a pen, a highlighter, music stamps (dynamics, hairpins, accents, fermata, pedal, fingers), text and shapes. Drawings follow their bar in every view and are saved with the song.
-- **Apple Pencil**: hover over a note to see its name and light up its key, or tap two bars to loop them. Drawing and fixing work with the mouse too.
+- **Fingering** is worked out when the score has none. Tap a note with the Pencil, or right-click it, to change a finger.
+- **Fix notes** that were misread: pitch, length, ties, triplets, hand, time and key signature, bar lines. The sound and the exports follow, and you can always go back to the original.
+- **Draw on the score** with a pen, a highlighter, music stamps, text and shapes, with the mouse or the Apple Pencil.
 
 ### Sound, MIDI and export
 
-- **MIDI keyboards** over USB or Bluetooth, with a pedal light and automatic reconnection.
-- **Five instruments** (grand piano, bright piano, electric piano, harpsichord, honky-tonk), sampled via [smplr](https://github.com/danigb/smplr), with the file's **sustain pedal**.
-- **Export** to MIDI, MusicXML, PDF, MP3 or WAV. **Print** the sheet music as it is on screen, with your annotations, or save it as a PDF from the print dialog.
-- **Installable** as an app (PWA), and usable offline once loaded: MIDI, MusicXML, ABC and the exercises open without the backend.
-- **Private**: your songs, edits and scores stay on your device, and nothing is collected. Files go only to the app's own backend, to be converted. YouTube is contacted only when you open a video, and what the app hears of it is dropped once its bars are found. **Back up** saves everything to a file, and **Clear all data** erases it.
+- **MIDI keyboards** over USB or Bluetooth, and five sampled instruments, with the sustain pedal.
+- **Export** to MIDI, MusicXML, PDF, MP3 or WAV, or **print** the sheet with your drawings.
+- **Installable** as an app, and usable offline once loaded.
+- **Private**: your songs and scores stay on your device, and nothing is collected. Files leave the browser only to be converted by your own copy of the app's server; online there isn't one. YouTube is contacted only when you open a video. **Clear all data** erases everything.
 
 ## Getting started
 
-### Docker (easiest)
+### Online
+
+Open **[gigliof.github.io/bach-to-basics](https://gigliof.github.io/bach-to-basics/)**. To keep it as an app, install it from the browser's menu, or with **Share > Add to Home Screen** on the iPad.
+
+### Docker
 
 ```bash
+git clone https://github.com/gigliof/bach-to-basics.git
+cd bach-to-basics
 docker compose up
-open http://localhost:5173
 ```
 
-Stop with `Ctrl+C`. To require an API key, copy `.env.example` to `.env` and set `BACKEND_API_KEY`.
+Then open http://localhost:5173. Stop with `Ctrl+C`.
 
-### Native (for development)
+### From the code
 
 Needs **Node.js 22+** with **pnpm**, and **Python 3.11 or 3.12**.
 
 ```bash
+git clone https://github.com/gigliof/bach-to-basics.git
+cd bach-to-basics
 pnpm install
 pnpm backend:setup      # creates backend/.venv with the core dependencies
-pnpm dev                # frontend on :5173, backend on :8000, with hot reload
+pnpm dev                # app on :5173, server on :8000, with hot reload
 ```
 
-### iPad or another device on your network
+To open your copy on an iPad or another device on your network, run `pnpm preview:lan` (or `pnpm dev:lan`, with hot reload) and go to `http://<your-computer's-IP>:5173` there. On macOS, `ipconfig getifaddr en0` prints the IP.
 
-```bash
-pnpm preview:lan        # production build, lighter; best for practising
-pnpm dev:lan            # the dev server instead, with hot reload
-```
+### PDF and photo import
 
-Open `http://<your-computer's-IP>:5173` on the other device (on macOS, `ipconfig getifaddr en0` prints the IP). The backend stays private to your computer.
+Needs [Audiveris](https://github.com/Audiveris/audiveris/releases), which isn't included. Restart the server after installing it.
 
-Safari and Chrome on iPad don't support Web MIDI. For a MIDI keyboard on the iPad, open the app in **MIDIWeb Browser** or **Web MIDI Browser** (App Store) and pair the piano from there.
+- **Docker**: put `WITH_AUDIVERIS=true` in `.env` and run `docker compose up --build`. For Intel and AMD processors; on a Mac with Apple silicon, run the app from the code instead.
+- **macOS**: install the `.dmg` (found in `/Applications`).
+- **Linux**: install the `.deb` (`audiveris` on `PATH`).
 
-### Optional extra
-
-The app works without it. Restart the backend after installing.
-
-| Feature              | Needs                                                                   | How                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PDF and photo import | [Audiveris](https://github.com/Audiveris/audiveris/releases) + Java 17+ | macOS: install the `.dmg` (found in `/Applications`). Linux: install the `.deb` (`audiveris` on `PATH`). Docker: `WITH_AUDIVERIS=true` in `.env` |
+The older `audiveris.jar`, placed in `backend/bin/`, works too, with Java 17+.
 
 ## Browser support
 
-Any modern browser runs the app. A **MIDI keyboard** needs Web MIDI: Chrome, Edge, Brave or Arc on a computer, or MIDIWeb / Web MIDI Browser on the iPad. Safari and Firefox don't support it; the on-screen piano still works there.
+Any modern browser runs the app. A **MIDI keyboard** needs Web MIDI: Chrome, Edge, Brave or Arc on a computer. Safari and Firefox don't support it, nor does any usual browser on the iPad: there, open the app in **MIDIWeb Browser** or **Web MIDI Browser** (App Store) and pair the piano from it.
 
-## Hosting it publicly
+## Hosting your own copy publicly
 
 Web MIDI needs **HTTPS** outside `localhost`. Before exposing the backend, set:
 
@@ -176,7 +164,7 @@ All backend settings are environment variables (copy `.env.example` to `.env`):
 <details>
 <summary><strong>No sheet music after opening a MIDI file</strong></summary>
 
-The sheet is written in the browser. Only a file too unusual for that goes to the backend: check that it's running (`curl http://localhost:8000/health`), press **Try again**, and look at its terminal for `music21` errors. Very dense scores can need a higher `MUSIC21_TIMEOUT_S`.
+The sheet is written in the browser. Only a file too unusual for that needs the backend. Online there isn't one: run the app on your computer. There, check that it's running (`curl http://localhost:8000/health`), press **Try again**, and look at its terminal for `music21` errors. Very dense scores can need a higher `MUSIC21_TIMEOUT_S`.
 
 </details>
 
@@ -190,7 +178,7 @@ The first click or tap starts the audio. If it stays silent, look in the browser
 <details>
 <summary><strong>"OMR engine is not available"</strong></summary>
 
-Audiveris isn't installed where the backend looks (`/Applications/Audiveris.app`, `audiveris` on `PATH`, or `backend/bin/audiveris.jar`), or Java 17+ is missing. See [Optional extra](#optional-extra).
+Audiveris isn't installed where the backend looks (`/Applications/Audiveris.app`, `audiveris` on `PATH`, or `backend/bin/audiveris.jar`), or Java 17+ is missing. See [PDF and photo import](#pdf-and-photo-import).
 
 </details>
 
@@ -214,7 +202,7 @@ The frontend image builds from the repository root so it can read `pnpm-workspac
 frontend/src/   components (FallingNotes, PianoKeyboard, SheetMusic, Transport),
                 engine (sync, audio), hands (planning the hands' movement), store,
                 utils, views, workers
-backend/        routers (omr, transcribe, export) and services
+backend/        routers (omr, transcribe) and services
 shared/         TypeScript types used by both
 ```
 
