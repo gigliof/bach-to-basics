@@ -5,6 +5,7 @@ import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { VERSION_LABELS } from "../../utils/easierVersions";
 import { usePopover } from "../../hooks/usePopover";
 import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
+import { HAS_SERVER } from "../../utils/site";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
 import { isFlat } from "../../utils/noteSpelling";
 import { printScore } from "../../utils/printScore";
@@ -196,13 +197,17 @@ export function SongMenu() {
           <MenuItem
             label="PDF sheet music"
             sublabel={isExportingPdf ? "rendering" : ".pdf"}
-            enabled={!!doc?.musicXml && !isExportingPdf}
+            enabled={HAS_SERVER && !!doc?.musicXml && !isExportingPdf}
             onClick={() => {
               void exportPdf();
               closeMenu();
             }}
             disabledReason={
-              !doc?.musicXml ? "No MusicXML data in this document" : "Already rendering a PDF"
+              !HAS_SERVER
+                ? "Needs the app's server, which this page doesn't have. Print can save it as a PDF"
+                : !doc?.musicXml
+                  ? "No MusicXML data in this document"
+                  : "Already rendering a PDF"
             }
           />
           <MenuItem

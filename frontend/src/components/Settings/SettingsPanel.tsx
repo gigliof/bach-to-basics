@@ -1,3 +1,4 @@
+import { appFile } from "../../utils/site";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { SubHead } from "./controls";
@@ -266,7 +267,7 @@ function FirstPage({ onEnter }: { onEnter: (g: Group) => void }) {
           style={{ lineHeight: 0 }}
         >
           <img
-            src={dark ? "/logo-header-dark.png" : "/logo-header.png"}
+            src={appFile(dark ? "logo-header-dark.png" : "logo-header.png")}
             alt="Bach to Basics on GitHub"
             draggable={false}
             style={{ height: 50, width: "auto", display: "block" }}

@@ -1,3 +1,5 @@
+import { NO_SERVER } from "../utils/askServer";
+import { appFile, HAS_SERVER } from "../utils/site";
 import { HEADER_HEIGHT } from "../utils/headerHeight";
 import { Bach } from "../components/Bach/Bach";
 import { Balloon } from "../components/Bach/Balloon";
@@ -334,7 +336,7 @@ export function PracticeView() {
           aria-label="Bach to Basics on GitHub"
         >
           <img
-            src={settings.theme === "dark" ? "/logo-header-dark.png" : "/logo-header.png"}
+            src={appFile(settings.theme === "dark" ? "logo-header-dark.png" : "logo-header.png")}
             alt=""
             draggable={false}
             style={{ height: 50, width: "auto", display: "block" }}
@@ -583,23 +585,24 @@ export function PracticeView() {
 
 /** The file types the app opens, shown on the empty screen: [label, tooltip] */
 /** What the app opens: a name, and on hover what it is and what's done with it */
-const FORMAT_CHIPS: [string, string][] = [
+const FORMAT_CHIPS: [label: string, title: string, scan?: boolean][] = [
   ["MIDI", "MIDI file (.mid, .midi): played as it is, with its sheet music made from it"],
   [
     "MusicXML",
     "MusicXML (.musicxml, .xml, .mxl), or MusicXML text pasted: the cleanest sheet music",
   ],
   ["ABC", "ABC notation (.abc), or ABC text pasted: made into sheet music"],
-  ["PDF", "PDF of printed sheet music (.pdf): made into sheet music you can play"],
+  ["PDF", "PDF of printed sheet music (.pdf): made into sheet music you can play", true],
   [
     "Photo",
     "Photo or screenshot of sheet music (PNG, JPG, TIFF, HEIC): made into sheet music you can play",
+    true,
   ],
   ["Audio", "Recording (MP3, WAV, M4A, OGG, FLAC, AAC): turned into notes"],
 ];
 
 /** The demo piece bundled with the app (public domain; see NOTICE) */
-const DEMO_URL = "/demo.musicxml";
+const DEMO_URL = appFile("demo.musicxml");
 const DEMO_NAME = "Minuet in G major, BWV Anh. 114.musicxml";
 
 /** Open the bundled demo piece through the normal import */
@@ -826,11 +829,12 @@ function EmptyState({ onImport }: { onImport: (file: File) => void }) {
                       maxWidth: 340,
                     }}
                   >
-                    {FORMAT_CHIPS.map(([label, title]) => (
+                    {FORMAT_CHIPS.map(([label, title, scan]) => (
                       <span
                         key={label}
-                        title={title}
+                        title={scan && !HAS_SERVER ? NO_SERVER : title}
                         style={{
+                          opacity: scan && !HAS_SERVER ? 0.45 : undefined,
                           pointerEvents: "all",
                           cursor: "default",
                           padding: "3px 9px",

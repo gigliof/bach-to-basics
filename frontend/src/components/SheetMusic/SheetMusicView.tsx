@@ -1,3 +1,4 @@
+import { appFile } from "../../utils/site";
 import { useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { useAppStore } from "../../store/useAppStore";
@@ -142,7 +143,7 @@ export function SheetMusicView() {
           engine: "svg",
           enableLazyLoading: false,
           logLevel: 0,
-          fontDirectory: "/font/",
+          fontDirectory: appFile("font/"),
           includeNoteBounds: true,
         },
         display: {

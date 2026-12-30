@@ -2,6 +2,7 @@
  * A drawn hand: the skinned model with flat, two-tone shading, a thin ink
  * outline, and nails and knuckle creases painted by the shader.
  */
+import { appFile } from "../../utils/site";
 import {
   BackSide,
   Bone,
@@ -88,7 +89,7 @@ export class HandMesh {
   private readonly source: SkinnedMesh;
 
   static async load(side: Side): Promise<HandMesh> {
-    const gltf = await new GLTFLoader().loadAsync(`/hands/${side}.glb`);
+    const gltf = await new GLTFLoader().loadAsync(appFile(`hands/${side}.glb`));
     let mesh: SkinnedMesh | null = null;
     gltf.scene.traverse((o: Object3D) => {
       if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;

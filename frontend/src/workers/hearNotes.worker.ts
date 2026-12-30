@@ -19,6 +19,7 @@ import {
   WINDOW,
 } from "../utils/heardNotes";
 import type { HeardNote } from "../utils/heardRhythm";
+import { appFile } from "../utils/site";
 
 export type Chip = "webgl" | "wasm";
 
@@ -32,7 +33,7 @@ export type HearAnswer =
   /** 0 to 1; 0 once it's ready to listen */
   { progress: number } | { notes: HeardNote[] } | { error: string };
 
-const MODEL = "/basic-pitch/model.json";
+const MODEL = appFile("basic-pitch/model.json");
 /** How surely each key sounds, and how surely it was struck */
 const OUTPUTS = ["Identity_1", "Identity_2"];
 /** Windows heard at once */

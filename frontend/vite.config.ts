@@ -30,30 +30,29 @@ export default defineConfig({
         background_color: "#0a0a0a",
         display: "standalone",
         orientation: "landscape-primary",
-        start_url: "/",
-        scope: "/",
+        // (it starts, and stays, in the folder the app is built for)
         icons: [
           // Reuses existing public/ assets - logo.png is the high-res one,
           // apple-touch-icon and favicon are smaller fallbacks.
           {
-            src: "/logo.png",
+            src: "logo.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "/logo.png",
+            src: "logo.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
           },
           {
-            src: "/apple-touch-icon.png",
+            src: "apple-touch-icon.png",
             sizes: "180x180",
             type: "image/png",
           },
           {
-            src: "/favicon.png",
+            src: "favicon.png",
             sizes: "32x32",
             type: "image/png",
           },
@@ -88,7 +87,7 @@ export default defineConfig({
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin &&
-              /^\/(basic-pitch\/|assets\/(hearNotes\.worker|tfjs-backend-wasm))/.test(url.pathname),
+              /\/(basic-pitch\/|assets\/(hearNotes\.worker|tfjs-backend-wasm))/.test(url.pathname),
             handler: "CacheFirst",
             options: { cacheName: "listening", expiration: { maxEntries: 10 } },
           },

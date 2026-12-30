@@ -6,6 +6,7 @@
  * https:// or localhost. The sound stays in memory until it has been compared
  * with the score.
  */
+import { appFile } from "../utils/site";
 
 /** Enough for the pitches of a piano, at half the size */
 export const SOUND_RATE = 22050;
@@ -109,7 +110,7 @@ export class VideoSound {
       );
     }
     try {
-      await context.audioWorklet.addModule("/video-sound.js");
+      await context.audioWorklet.addModule(appFile("video-sound.js"));
       await context.resume();
     } catch (e) {
       heard.stop();

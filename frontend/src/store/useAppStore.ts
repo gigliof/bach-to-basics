@@ -17,7 +17,8 @@ import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks
 import { transposeMusicXml } from "../utils/transposeXml";
 import type { Mp3Answer, Mp3Request } from "../workers/mp3.worker";
 import type { RenderResult } from "smplr";
-import { askServer } from "../utils/askServer";
+import { askServer, NO_SERVER } from "../utils/askServer";
+import { HAS_SERVER } from "../utils/site";
 import { isRestorable, loadSettings, saveSettings } from "./persistence";
 import {
   DEFAULT_PRACTICE,
@@ -713,6 +714,10 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     openScanFile: (file: File) => {
+      if (!HAS_SERVER) {
+        set({ loadError: NO_SERVER });
+        return;
+      }
       if (/\.pdf$/i.test(file.name)) void get().loadScanFile(file);
       else set({ pendingScan: file, loadError: null });
     },
@@ -1901,6 +1906,7 @@ async function fetchMidiFromXml(
 
   let midiBuffer: ArrayBuffer;
   try {
+    if (!HAS_SERVER) throw new Error("There's no server");
     const res = await fetch("/api/transcribe/musicxml2midi", { method: "POST", body: form });
     if (!res.ok) throw new Error(`The server answered ${res.status}`);
     midiBuffer = await res.arrayBuffer();
