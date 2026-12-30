@@ -42,7 +42,6 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
   const sheetShown = hasSheet && settings.layoutMode !== "falling";
   const testing = testState?.phase === "running";
   const drawing = inkMode && sheetShown;
-  const fixingHere = fixing && sheetShown;
   const exercise = !!doc && isExerciseId(doc.id);
   // (Not before its notes are in: they'd come without what was fixed)
   const canFix = !!doc?.musicXml && doc.notes.length > 0 && !exercise && !doc.version && !testing;
@@ -61,7 +60,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
     ? { icon: <TestIcon />, label: "Testing" }
     : drawing
       ? { icon: <PenIcon />, label: "Draw" }
-      : fixingHere
+      : fixing
         ? { icon: <FixIcon />, label: "Fix" }
         : beside === "video"
           ? { icon: null, label: "Video" }
@@ -97,7 +96,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
           <MenuItem
             label="Fix notes"
             sublabel={
-              fixingHere
+              fixing
                 ? "on"
                 : canFix
                   ? ""
@@ -109,9 +108,13 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
                         ? "in Original only"
                         : "needs sheet music"
             }
-            on={fixingHere}
+            on={fixing}
             enabled={canFix}
-            title="Fix a note on the score that was read or written wrong"
+            title={
+              sheetShown
+                ? "Fix notes on the score that were read or written wrong"
+                : "Change which hand plays a note. Sheet and Both can fix the rest of it"
+            }
             disabledReason={
               exercise
                 ? "Notes can be fixed in your own songs, not in the app's exercises"
@@ -119,7 +122,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
                   ? "Fix the original: the easier versions follow. Or save this one as a new song"
                   : "Notes can't be fixed yet: the score isn't ready to play, or a test is running"
             }
-            onClick={choose(() => setFixing(!fixingHere), true)}
+            onClick={choose(() => setFixing(!fixing))}
           />
           {/* A test is played straight through: Wait is switched off for the run
               and restored afterwards */}

@@ -82,7 +82,7 @@ From Pre-Grade to Grade 5:
 ### On the sheet music
 
 - **Fingering** is worked out when the score has none. Tap a note with the Pencil, or right-click it, to change a finger.
-- **Fix notes** that were misread: pitch, length, ties, triplets, hand, time and key signature, bar lines. The sound and the exports follow, and you can always go back to the original.
+- **Fix notes** that were misread, one or several at once: pitch, length, ties, triplets, hand, time and key signature, bar lines. On the falling notes, choose which hand plays them. The sound and the exports follow, and you can always go back to the original.
 - **Draw on the score** with a pen, a highlighter, music stamps, text and shapes, with the mouse or the Apple Pencil.
 
 ### Sound, MIDI and export

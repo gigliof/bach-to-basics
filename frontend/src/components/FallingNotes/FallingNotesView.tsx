@@ -1,6 +1,8 @@
 import { useEffect, useRef, useMemo } from "react";
 import bus from "../../engine/EventBus";
+import { FallingFix } from "./FallingFix";
 import { FallingNotesRenderer } from "./FallingNotesRenderer";
+import { useScoreFix } from "../../store/scoreFix";
 import { useAppStore } from "../../store/useAppStore";
 import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
@@ -19,6 +21,7 @@ export function FallingNotesView() {
   const showStillRef = useRef<(() => void) | null>(null);
   const { settings, document: doc, seek } = useAppStore();
   const flats = useFlatPitches();
+  const fixing = useScoreFix((s) => s.fixing);
 
   const measureStarts = useMemo(
     () =>
@@ -246,6 +249,14 @@ export function FallingNotesView() {
         background: settings.layoutMode === "all" ? "transparent" : "var(--color-notes-bg)",
         borderTop: settings.layoutMode === "all" ? "none" : "1px solid var(--color-notes-border)",
       }}
-    />
+    >
+      {fixing && (
+        <FallingFix
+          containerRef={containerRef}
+          rendererRef={rendererRef}
+          alone={settings.layoutMode === "falling"}
+        />
+      )}
+    </div>
   );
 }

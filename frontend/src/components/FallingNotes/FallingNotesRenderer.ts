@@ -253,6 +253,12 @@ class NoteBar {
     this.label.scale.x = 1 / scale;
   }
 
+  /** Where it is on the stage */
+  get box() {
+    const { x, y, scale } = this.container;
+    return { x, y, w: this.barWidth * scale.x, h: this.barHeight };
+  }
+
   /** Keep label clamped within the visible portion of the bar (for very tall notes). */
   updateLabelY(containerY: number, barHeight: number, viewportHeight: number) {
     if (!this.labelWanted) {
@@ -333,6 +339,10 @@ export class FallingNotesRenderer {
   private opts: FallingNotesOptions;
   private pool: NoteBar[] = [];
   private active = new Map<string, NoteBar>();
+  /** Rings around the notes chosen to be fixed */
+  private chosenLayer!: PIXI.Graphics;
+  private chosen: ReadonlySet<string> = new Set();
+  private chosenColor = "#8360cc";
   private hitLine: PIXI.Graphics;
   private ghostBar: PIXI.Graphics;
 
@@ -424,6 +434,7 @@ export class FallingNotesRenderer {
 
     this.beatLayer = new PIXI.Graphics();
     this.sustainedNoteLayer = new PIXI.Graphics();
+    this.chosenLayer = new PIXI.Graphics();
 
     this.effects = new ImpactEffects((midi) => {
       const width = this.barWidth(midi);
@@ -454,6 +465,7 @@ export class FallingNotesRenderer {
       this.beatLayer,
       this.effects.behind,
       noteLayer,
+      this.chosenLayer,
       this.sustainedNoteLayer,
       this.measureLayer,
       this.effects.front,
@@ -664,6 +676,52 @@ export class FallingNotesRenderer {
     this.effects.releaseAll(performance.now());
   }
 
+  /** The notes to put a ring around, by id */
+  setChosen(ids: ReadonlySet<string>, color: string) {
+    this.chosen = ids;
+    this.chosenColor = color;
+    this.wake();
+    if (this._initialized) this.drawChosen();
+  }
+
+  private drawChosen() {
+    const g = this.chosenLayer;
+    g.clear();
+    if (!this.chosen.size) return;
+    const radius = (this.opts.noteCornerRadius ?? 4) * PEN_ROUNDER + 4;
+    for (const [id, bar] of this.active) {
+      if (!this.chosen.has(id)) continue;
+      const { x, y, w, h } = bar.box;
+      g.roundRect(x - 4.5, y - 4.5, w + 9, h + 9, radius);
+      g.stroke({ color: this.chosenColor, alpha: 0.25, width: 5 });
+      g.roundRect(x - 3, y - 3, w + 6, h + 6, radius);
+      g.stroke({ color: this.chosenColor, width: 2 });
+    }
+  }
+
+  /** The note under a point, the nearest if it's just off one */
+  noteAt(x: number, y: number): string | null {
+    let best: string | null = null;
+    let bestD = 8;
+    for (const [id, bar] of this.active) {
+      const b = bar.box;
+      const dx = Math.max(b.x - x, 0, x - b.x - b.w);
+      const dy = Math.max(b.y - y, 0, y - b.y - b.h);
+      const d = Math.hypot(dx, dy);
+      if (d >= bestD) continue;
+      best = id;
+      bestD = d;
+    }
+    return best;
+  }
+
+  /** The notes a box touches */
+  notesIn(box: { x: number; y: number; w: number; h: number }): string[] {
+    return [...this.active].flatMap(([id, { box: b }]) =>
+      b.x < box.x + box.w && b.x + b.w > box.x && b.y < box.y + box.h && b.y + b.h > box.y ? id : []
+    );
+  }
+
   /** How many notes are on the stage. */
   get noteCount() {
     return this.active.size;
@@ -719,6 +777,8 @@ export class FallingNotesRenderer {
         this.active.delete(id);
       }
     }
+
+    this.drawChosen();
 
     // ── Sustained-note ghost indicators ──────────────────────────────────────
     this.sustainedNoteLayer.clear();
@@ -867,6 +927,7 @@ export class FallingNotesRenderer {
     this.effects?.releaseAll(performance.now());
     this.sustainedNotes.clear();
     this.sustainedNoteLayer?.clear();
+    this.chosenLayer?.clear();
     this.ghostBar.visible = false;
   }
 

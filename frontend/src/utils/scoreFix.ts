@@ -49,6 +49,7 @@ import {
   type Edits,
 } from "./scoreWrite";
 import {
+  NOTE_ID,
   TICKS,
   has,
   midiOf,
@@ -104,6 +105,27 @@ export function longest(score: Score, n: ScoreNote): number {
     room += i.duration;
   }
   return room;
+}
+
+/** Whether making a note that long would write over another of the notes chosen with it */
+function writesOver(score: Score, n: ScoreNote, ticks: number, chosen: Set<number>): boolean {
+  const { items, slack } = following(score, n);
+  let need = ticks - n.duration - slack;
+  for (const i of items) {
+    if (need < 0.5) return false;
+    if (i.note && chosen.has(i.note.id)) return true;
+    need -= i.duration;
+  }
+  return false;
+}
+
+const canLast = (score: Score, n: ScoreNote, ticks: number, chosen: Set<number>) =>
+  ticks <= longest(score, n) + 0.5 && !writesOver(score, n, ticks, chosen);
+
+/** Whether any of the notes chosen can be made that long */
+export function anyCanLast(score: Score, notes: ScoreNote[], ticks: number): boolean {
+  const chosen = new Set(notes.map((n) => n.id));
+  return notes.some((n) => Math.abs(n.duration - ticks) > 0.5 && canLast(score, n, ticks, chosen));
 }
 
 function setPitch(score: Score, note: ScoreNote, to: Pitch): string {
@@ -298,22 +320,15 @@ function keyOf(doc: MusicDocument, fix: ScoreFix): KeySignature | null {
   return { key: keyName(fix.fifths, scale), scale };
 }
 
-/**
- * The document with its score fixed: note number `id` of it, unless the fix isn't
- * about one. With it, that note's number now (null once it's gone), or else why
- * the fix can't be made.
- */
-export function fixScore(
+/** The document with its score written anew, notes still numbered; null if it can't be played */
+function finish(
   doc: MusicDocument,
-  id: number | null,
+  tagged: string,
+  xml: string,
   fix: ScoreFix
-): { doc: MusicDocument; id: number | null } | { why: string } {
-  if (!doc.musicXml) return { why: CANT };
-  const tagged = tagNotes(doc.musicXml);
-  const written = fixXml(tagged, id, fix);
-  if ("why" in written) return written;
+): { doc: MusicDocument; after: Score } | null {
   const before = readScore(tagged);
-  const after = readScore(written.xml);
+  const after = readScore(xml);
   const retimed = new Set(
     fix.kind === "time"
       ? after.parts.flatMap((bars, p) =>
@@ -334,10 +349,10 @@ export function fixScore(
             timeSignatures: recount(before, after, doc, fix.by),
           }
         : replay(before, after, doc, (b) => retimed.has(b));
-  if (!playback) return { why: CANT };
-  const at = after.notes.findIndex((n) => n.id === written.id && n.pitch);
-  const musicXml = untagNotes(written.xml);
+  if (!playback) return null;
+  const musicXml = untagNotes(xml);
   return {
+    after,
     doc: {
       ...doc,
       ...playback,
@@ -347,8 +362,93 @@ export function fixScore(
       totalDuration: lengthOf(playback.notes, doc.totalDuration),
       scoreSnapshot: doc.scoreSnapshot ?? snapshotScore(doc),
     },
-    id: at < 0 ? null : at,
   };
+}
+
+/** The number of a note once the numbers are gone, or null: it isn't there any more */
+const numberNow = (after: Score, id: number | null) => {
+  const at = after.notes.findIndex((n) => n.id === id && n.pitch);
+  return at < 0 ? null : at;
+};
+
+/**
+ * The document with its score fixed: note number `id` of it, unless the fix isn't
+ * about one. With it, that note's number now (null once it's gone), or else why
+ * the fix can't be made.
+ */
+export function fixScore(
+  doc: MusicDocument,
+  id: number | null,
+  fix: ScoreFix
+): { doc: MusicDocument; id: number | null } | { why: string } {
+  if (!doc.musicXml) return { why: CANT };
+  const tagged = tagNotes(doc.musicXml);
+  const written = fixXml(tagged, id, fix);
+  if ("why" in written) return written;
+  const done = finish(doc, tagged, written.xml, fix);
+  return done ? { doc: done.doc, id: numberNow(done.after, written.id) } : { why: CANT };
+}
+
+/** Numbers the notes a fix wrote without one, so the next fix can tell them apart */
+function numberNew(xml: string): string {
+  let next = Math.max(-1, ...[...xml.matchAll(NUMBERED)].map((m) => Number(m[1]))) + 1;
+  return xml.replace(UNNUMBERED, () => `<note ${NOTE_ID}="${next++}"`);
+}
+const NUMBERED = new RegExp(`<note\\b[^>]* ${NOTE_ID}="(\\d+)"`, "g");
+const UNNUMBERED = new RegExp(`<note(?=[\\s>])(?![^>]*${NOTE_ID})`, "g");
+
+/** Already as the fix would leave it */
+const isSo = (n: ScoreNote, fix: NoteFix) =>
+  (fix.kind === "length" && Math.abs(fix.ticks - n.duration) < 0.5) ||
+  (fix.kind === "alter" && fix.alter === n.pitch?.alter);
+
+/**
+ * The document with several notes fixed the same way, one after the other: those
+ * numbered `only`, of the ones chosen. With it, the numbers the chosen ones have
+ * now, and how many couldn't be changed; or else why none could.
+ */
+export function fixNotes(
+  doc: MusicDocument,
+  chosen: number[],
+  fix: NoteFix,
+  only = chosen
+): { doc: MusicDocument; ids: number[]; left: number } | { why: string } {
+  if (!doc.musicXml) return { why: CANT };
+  const tagged = tagNotes(doc.musicXml);
+  const all = new Set(chosen);
+  const wanted = new Set(only);
+  let score = readScore(tagged);
+  // A tie is one note: whichever of its notes are chosen, it changes once
+  const alone = fix.kind === "length" || fix.kind === "tie" || fix.kind === "triplet";
+  const seen = new Set<number>();
+  const todo = score.notes.filter((n) => {
+    if (!wanted.has(n.id) || seen.has(n.id)) return false;
+    if (!alone && n.pitch) tieOf(score, n).forEach((t) => seen.add(t.id));
+    return true;
+  });
+  let why = CANT;
+  let left = 0;
+  let changed = 0;
+  for (const { id } of todo) {
+    const note = score.byId.get(id);
+    if (!note || isSo(note, fix)) continue;
+    const written =
+      fix.kind === "length" && !canLast(score, note, fix.ticks, all)
+        ? { why: CANT }
+        : fixXml(score.xml, id, fix);
+    if ("why" in written) {
+      why = written.why;
+      left++;
+      continue;
+    }
+    changed++;
+    score = readScore(numberNew(written.xml));
+  }
+  if (!changed) return { why: todo.length > 1 ? "These notes can't be changed like that." : why };
+  const done = finish(doc, tagged, score.xml, fix);
+  if (!done) return { why: CANT };
+  const ids = chosen.flatMap((id) => numberNow(done.after, id) ?? []);
+  return { doc: done.doc, ids, left };
 }
 
 /** Put the score back as it was at some point, with the fingers the notes have now */

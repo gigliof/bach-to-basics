@@ -1,17 +1,19 @@
 /**
- * Fixing the score on the sheet. Notes: tap one (finger, Pencil or mouse) and
- * change it or delete it, or add one that's missing. Score: its time, key and bar
+ * Fixing the score on the sheet. Notes: tap one (finger, Pencil or mouse), or
+ * choose several, and change or delete them, or add one that's missing. Score: its time, key and bar
  * lines, all of it or from the bar tapped on, and its note values. The Fix button
  * that starts it is in the transport bar; the bar of tools docks where the drawing
  * one does.
  */
-import { useEffect, useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { usePickNotes } from "../../hooks/usePickNotes";
 import { useScoreFix } from "../../store/scoreFix";
 import { useAppStore } from "../../store/useAppStore";
 import { keyName } from "../../utils/keyNames";
 import { otherStaff, tieEnd, tripletOf } from "../../utils/scoreAdd";
 import {
   NOTE_VALUES,
+  anyCanLast,
   fixedPitch,
   longest,
   notesOnSheet,
@@ -32,6 +34,8 @@ import {
 } from "../../utils/sheetStaves";
 import { Segmented } from "../Dialog/Dialog";
 import { ChoiceMenu } from "../Exercises/ChoiceMenu";
+import { DraggedBox, SeveralButton } from "./FixParts";
+import { CANT_FIX, chosenNotes, dottedLength, lengthOf, useFixKeys } from "./fixTools";
 import {
   ConfirmButton,
   Divider,
@@ -118,86 +122,59 @@ export function SheetFix({
     return { ids: ids.slice(0, boxes.length), rests, restIds: ids.slice(boxes.length) };
   }, [score, boxes, staves, boxesXml, xml]);
 
-  useEffect(() => {
-    const surface = surfaceRef.current;
-    if (!surface || !drawn) return;
-    const tap = (x: number, y: number) => {
+  const box = usePickNotes(
+    surfaceRef,
+    hostRef,
+    !!drawn,
+    (x, y, more) => {
       const s = useScoreFix.getState();
+      if (!drawn) return;
       if (s.page === "score") return s.setFrom(barAt(staves, x, y) || null);
       if (s.adding) {
         const spot = spotAt(staves, x, y);
         if (spot) s.fix({ kind: "place", spot, ticks: s.length });
         return;
       }
-      const box = findHoveredNote(boxes, x, y);
-      if (box) {
-        const id = drawn.ids[boxes.indexOf(box)];
-        s.choose(id);
-        if (id === null)
-          useAppStore.setState({
-            notice: "This note can't be fixed here (a grace note, for example).",
-          });
-        return;
+      const head = findHoveredNote(boxes, x, y);
+      if (head) {
+        const id = drawn.ids[boxes.indexOf(head)];
+        if (id === null) useAppStore.setState({ notice: CANT_FIX });
+        if (!more) return s.choose(id);
+        if (id === null) return;
+        // A rest chosen before isn't one of several notes
+        if (s.chosen.some((c) => !score?.byId.get(c)?.pitch)) s.choose(null);
+        return s.toggle(id);
       }
-      const rest = restAt(drawn.rests, x, y);
+      const rest = more ? null : restAt(drawn.rests, x, y);
       s.choose(rest && drawn.restIds[drawn.rests.indexOf(rest)]);
-    };
-    // A tap acts on release, and only if it stayed put: a drag scrolls the score
-    let press: { id: number; x: number; y: number } | null = null;
-    const onDown = (e: PointerEvent) => {
-      const control = (e.target as Element | null)?.closest?.("[data-sheet-control]");
-      press = control || e.button !== 0 ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
-    };
-    const onUp = (e: PointerEvent) => {
-      const start = press;
-      press = null;
-      const host = hostRef.current?.getBoundingClientRect();
-      if (!start || start.id !== e.pointerId || !host) return;
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
-      tap(e.clientX - host.left, e.clientY - host.top);
-    };
-    const onCancel = () => {
-      press = null;
-    };
-    surface.addEventListener("pointerdown", onDown);
-    surface.addEventListener("pointerup", onUp);
-    surface.addEventListener("pointercancel", onCancel);
-    return () => {
-      surface.removeEventListener("pointerdown", onDown);
-      surface.removeEventListener("pointerup", onUp);
-      surface.removeEventListener("pointercancel", onCancel);
-    };
-  }, [boxes, staves, drawn, surfaceRef, hostRef]);
-
-  useEffect(() => {
-    if (!fixing) return;
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-      const s = useScoreFix.getState();
-      if (e.key === "Escape") return s.adding ? s.setAdding(false) : s.setFixing(false);
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        return e.shiftKey ? s.redo() : s.undo();
-      }
-      if (s.chosen === null || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "ArrowUp") s.fix({ kind: "step", by: 1 });
-      else if (e.key === "ArrowDown") s.fix({ kind: "step", by: -1 });
-      else if (e.key === "Delete" || e.key === "Backspace") s.fix({ kind: "delete" });
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [fixing]);
+    },
+    (around) => {
+      const within = (b: SheetNoteBox) => {
+        const x = b.x + b.w / 2 - around.x;
+        const y = b.y + b.h / 2 - around.y;
+        return x >= 0 && y >= 0 && x <= around.w && y <= around.h;
+      };
+      const { add } = useScoreFix.getState();
+      add(boxes.flatMap((b, i) => (within(b) ? (drawn?.ids[i] ?? []) : [])));
+    }
+  );
+  useFixKeys(fixing);
 
   if (!fixing || !score) return null;
-  const note = chosen === null ? null : (score.byId.get(chosen) ?? null);
-  const box = drawn && chosen !== null ? boxes[drawn.ids.indexOf(chosen)] : undefined;
-  const rest = drawn && chosen !== null ? drawn.rests[drawn.restIds.indexOf(chosen)] : undefined;
-  const ring = box
-    ? { x: box.x + box.w / 2, y: box.y + box.h / 2, size: Math.max(box.w, box.h) + 12 }
-    : rest && { x: rest.x, y: rest.y, size: 34 };
+  const notes = chosenNotes(score, chosen);
+  const picked = new Set(chosen);
+  const rings = drawn
+    ? [
+        ...boxes.flatMap((b, i) =>
+          picked.has(drawn.ids[i] ?? -1)
+            ? { x: b.x + b.w / 2, y: b.y + b.h / 2, size: Math.max(b.w, b.h) + 12 }
+            : []
+        ),
+        ...drawn.rests.flatMap((r, i) =>
+          picked.has(drawn.restIds[i] ?? -1) ? { x: r.x, y: r.y, size: 34 } : []
+        ),
+      ]
+    : [];
   const bar = drawn && from !== null ? barAround(staves, from) : null;
 
   return (
@@ -219,8 +196,9 @@ export function SheetFix({
           }}
         />
       )}
-      {ring && (
+      {rings.map((ring, i) => (
         <div
+          key={i}
           data-testid="fix-chosen"
           style={{
             position: "absolute",
@@ -236,9 +214,10 @@ export function SheetFix({
             zIndex: 6,
           }}
         />
-      )}
+      ))}
+      {box && <DraggedBox box={box} x={offsetX} y={offsetY} />}
       <SheetDock areaRef={areaRef} below={dockBelow}>
-        {(style) => <FixToolbar score={score} note={note} style={style} />}
+        {(style) => <FixToolbar score={score} notes={notes} style={style} />}
       </SheetDock>
     </>
   );
@@ -248,11 +227,11 @@ const ROW: CSSProperties = { display: "flex", alignItems: "center", gap: 4 };
 
 function FixToolbar({
   score,
-  note,
+  notes,
   style,
 }: {
   score: Score;
-  note: ScoreNote | null;
+  notes: ScoreNote[];
   style: CSSProperties;
 }) {
   const { undo, redo, setFixing, setPage, setFrom } = useScoreFix.getState();
@@ -262,8 +241,10 @@ function FixToolbar({
   const canUndo = useScoreFix((s) => s.past.length > 0);
   const canRedo = useScoreFix((s) => s.future.length > 0);
 
+  const note = notes[0];
   let what = "Tap a note or a rest";
-  if (note?.pitch) what = pitchLabel(note.pitch);
+  if (notes.length > 1) what = `${notes.length} notes`;
+  else if (note?.pitch) what = pitchLabel(note.pitch);
   else if (note) what = "Rest";
   else if (adding) what = "Tap where it goes";
 
@@ -280,7 +261,7 @@ function FixToolbar({
         alignItems: "stretch",
         // As wide on both pages, so Done stays where it is
         width: "max-content",
-        minWidth: "min(642px, calc(100vw - 16px))",
+        minWidth: "min(680px, calc(100vw - 16px))",
         boxSizing: "border-box",
         overflowX: "visible", // the menus open over it; the notes' tools scroll instead
       }}
@@ -340,27 +321,31 @@ function FixToolbar({
           onClick={() => setFixing(false)}
         />
       </div>
-      {page === "notes" ? <NoteTools score={score} note={note} /> : <ScoreTools score={score} />}
+      {page === "notes" ? <NoteTools score={score} notes={notes} /> : <ScoreTools score={score} />}
     </div>
   );
 }
 
-function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | null }) {
+function NoteTools({ score, notes: chosen }: { score: Score; notes: ScoreNote[] }) {
   const { fix, setAdding, setLength } = useScoreFix.getState();
   const adding = useScoreFix((s) => s.adding);
   const length = useScoreFix((s) => s.length);
 
-  const note = chosen?.pitch ? chosen : null;
-  const isRest = !!chosen && !note;
+  const notes = chosen.filter((n) => n.pitch);
+  const note = notes.length === 1 ? notes[0] : null;
+  const isRest = chosen.length === 1 && !note;
   // While adding, the lengths are of the notes to come
-  const room = adding ? Infinity : note ? longest(score, note) : 0;
-  const ticks = adding
-    ? length
-    : (chosen?.duration ?? 0) * (chosen?.tuplet ? 1.5 : 1); /* as it's written */
+  const ticks = adding ? length : lengthOf(chosen);
   const value = writtenValue(ticks);
-  const dotted = value && (value.dot ? value.ticks : value.ticks * 1.5);
+  const dotted = dottedLength(ticks);
+  const canLast = (to: number) =>
+    adding ||
+    (note
+      ? to <= longest(score, note) /* also the length it has: it takes the dot off */
+      : value?.ticks === to || anyCanLast(score, notes, to));
   const toLength = (to: number) => (adding ? setLength(to) : fix({ kind: "length", ticks: to }));
-  const can = (by: 1 | -1) => !!note && fixedPitch(score, note, { kind: "step", by }) !== null;
+  const can = (by: 1 | -1) =>
+    notes.some((n) => fixedPitch(score, n, { kind: "step", by }) !== null);
   const triplet = note && tripletOf(score, note);
 
   return (
@@ -372,6 +357,7 @@ function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | nu
       >
         <Icon d="M12 5v14M5 12h14" />
       </ToolButton>
+      <SeveralButton />
       <Divider />
       <ToolButton
         label="Higher (up arrow)"
@@ -389,13 +375,13 @@ function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | nu
       </ToolButton>
       {([-1, 0, 1] as const).map((alter) => {
         const name = ({ [-1]: "flat", 0: "natural", 1: "sharp" } as const)[alter];
-        const on = note?.pitch?.alter === alter;
+        const on = notes.length > 0 && notes.every((n) => n.pitch?.alter === alter);
         return (
           <ToolButton
             key={name}
             label={name[0].toUpperCase() + name.slice(1)}
             active={on}
-            disabled={!note || (!on && !fixedPitch(score, note, { kind: "alter", alter }))}
+            disabled={!on && !notes.some((n) => fixedPitch(score, n, { kind: "alter", alter }))}
             onClick={() => !on && fix({ kind: "alter", alter })}
           >
             <Glyph name={name} />
@@ -403,14 +389,14 @@ function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | nu
         );
       })}
       <Divider />
-      {NOTE_VALUES.map((v) => {
+      {NOTE_VALUES.map((v, i) => {
         const on = value?.name === v.name;
         return (
           <ToolButton
             key={v.name}
-            label={`${v.name[0].toUpperCase()}${v.name.slice(1)} note`}
+            label={`${v.name[0].toUpperCase()}${v.name.slice(1)} note (${i + 1})`}
             active={on}
-            disabled={!room || v.ticks > room}
+            disabled={!canLast(v.ticks)}
             onClick={() => (!on || value.dot) && toLength(v.ticks)}
           >
             <Glyph name={v.name} />
@@ -418,9 +404,9 @@ function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | nu
         );
       })}
       <ToolButton
-        label="Dotted"
+        label="Dotted (.)"
         active={!!value?.dot}
-        disabled={!room || !dotted || dotted > room}
+        disabled={!dotted || !canLast(dotted)}
         onClick={() => dotted && toLength(dotted)}
       >
         <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
@@ -445,15 +431,15 @@ function NoteTools({ score, note: chosen }: { score: Score; note: ScoreNote | nu
       </ToolButton>
       <Divider />
       <ToolButton
-        label="Move to the other hand"
-        disabled={!note || !otherStaff(score, note)}
+        label="Move to the other hand (H)"
+        disabled={!notes.some((n) => otherStaff(score, n))}
         onClick={() => fix({ kind: "hand" })}
       >
         <Icon d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />
       </ToolButton>
       <ToolButton
-        label="Delete this note (Delete)"
-        disabled={!note}
+        label={`Delete ${notes.length > 1 ? "these notes" : "this note"} (Delete)`}
+        disabled={!notes.length}
         onClick={() => fix({ kind: "delete" })}
       >
         <Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
