@@ -39,7 +39,9 @@ export function usePickNotes(
     const before = surface.style.touchAction;
     surface.style.touchAction = "none";
     const keep = (e: Event) => {
-      if (!(e.target as Element | null)?.closest?.("[data-sheet-control]")) e.stopPropagation();
+      if ((e.target as Element | null)?.closest?.("[data-sheet-control]")) return;
+      e.stopPropagation();
+      if (e.type === "mousedown") e.preventDefault(); // nor the browser, as text to select
     };
     const starts = ["mousedown", "touchstart"] as const;
     for (const type of starts) surface.addEventListener(type, keep, true);

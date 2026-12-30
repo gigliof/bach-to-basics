@@ -678,6 +678,7 @@ export class FallingNotesRenderer {
 
   /** The notes to put a ring around, by id */
   setChosen(ids: ReadonlySet<string>, color: string) {
+    if (this.destroyed) return; // the view closes before what's in it clears up
     this.chosen = ids;
     this.chosenColor = color;
     this.wake();
@@ -1011,6 +1012,7 @@ export class FallingNotesRenderer {
     this.opts.height = height;
     this.app.renderer.resize(width, height);
     this.computeLayout();
+    this.drawGrid(this.gridLayer);
     this.reset();
     this.effects.clear();
     this.drawHitLine();
