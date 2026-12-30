@@ -157,20 +157,20 @@ Web MIDI needs **HTTPS** outside `localhost`. Before exposing the backend, set:
 - **`REQUIRE_AUTH=1`**: refuse to start without that key.
 - **`ALLOWED_ORIGINS`**: your exact frontend URL, not `*`.
 
-Otherwise the expensive endpoints (OMR, audio transcription, PDF rendering) are open to anyone.
+Otherwise the expensive endpoints (OMR, PDF rendering) are open to anyone.
 
 All backend settings are environment variables (copy `.env.example` to `.env`):
 
-| Variable                   | Default                 | What it does                                              |
-| -------------------------- | ----------------------- | --------------------------------------------------------- |
-| `ALLOWED_ORIGINS`          | `http://localhost:5173` | Allowed CORS origins, comma-separated                     |
-| `BACKEND_API_KEY`          | _(unset = open)_        | Require `X-API-Key: <value>` on every request             |
-| `REQUIRE_AUTH`             | _(unset)_               | `1` refuses to start without `BACKEND_API_KEY`            |
-| `RATE_LIMIT_PER_MIN`       | `60`                    | Requests per IP per minute (`0` disables)                 |
-| `HEAVY_RATE_LIMIT_PER_MIN` | `10`                    | Same, for the expensive `/omr/` and `/youtube/` endpoints |
-| `TRUSTED_PROXY_IPS`        | _(unset)_               | Reverse proxies whose `X-Forwarded-For` is trusted        |
-| `MUSIC21_TIMEOUT_S`        | `60`                    | Time limit for MIDI ⇄ MusicXML conversion                 |
-| `AUDIVERIS_TIMEOUT_S`      | `120`                   | Time limit for reading a PDF or photo                     |
+| Variable                   | Default                 | What it does                                       |
+| -------------------------- | ----------------------- | -------------------------------------------------- |
+| `ALLOWED_ORIGINS`          | `http://localhost:5173` | Allowed CORS origins, comma-separated              |
+| `BACKEND_API_KEY`          | _(unset = open)_        | Require `X-API-Key: <value>` on every request      |
+| `REQUIRE_AUTH`             | _(unset)_               | `1` refuses to start without `BACKEND_API_KEY`     |
+| `RATE_LIMIT_PER_MIN`       | `60`                    | Requests per IP per minute (`0` disables)          |
+| `HEAVY_RATE_LIMIT_PER_MIN` | `10`                    | Same, for the expensive `/omr/` endpoints          |
+| `TRUSTED_PROXY_IPS`        | _(unset)_               | Reverse proxies whose `X-Forwarded-For` is trusted |
+| `MUSIC21_TIMEOUT_S`        | `60`                    | Time limit for MIDI ⇄ MusicXML conversion          |
+| `AUDIVERIS_TIMEOUT_S`      | `120`                   | Time limit for reading a PDF or photo              |
 
 ## Troubleshooting
 
@@ -215,7 +215,7 @@ The frontend image builds from the repository root so it can read `pnpm-workspac
 frontend/src/   components (FallingNotes, PianoKeyboard, SheetMusic, Transport),
                 engine (sync, audio), hands (planning the hands' movement), store,
                 utils, views, workers
-backend/        routers (omr, transcribe, export, youtube) and services
+backend/        routers (omr, transcribe, export) and services
 shared/         TypeScript types used by both
 ```
 

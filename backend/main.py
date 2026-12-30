@@ -33,7 +33,7 @@ except ImportError:
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
-from routers import export_routes, omr, transcribe, youtube
+from routers import export_routes, omr, transcribe
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -80,7 +80,6 @@ def _startup_checks() -> None:
 
     checks = [
         ("ffmpeg",   "needed for /export/mp3"),
-        ("yt-dlp",   "needed for /youtube/extract"),
     ]
     for binary, purpose in checks:
         if not shutil.which(binary):
@@ -150,9 +149,9 @@ async def _add_security_headers(request: Request, call_next) -> Response:
 _rate_window: dict[str, list[float]] = defaultdict(list)
 _RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MIN", "60"))
 
-# L4: stricter limit for expensive endpoints (OMR, YouTube)
+# L4: stricter limit for expensive endpoints (OMR)
 _HEAVY_RATE_LIMIT = int(os.environ.get("HEAVY_RATE_LIMIT_PER_MIN", "10"))
-_HEAVY_PREFIXES = ("/omr/", "/youtube/")
+_HEAVY_PREFIXES = ("/omr/",)
 
 # M3: periodic sweep of stale entries to prevent unbounded memory growth
 _last_sweep = 0.0
@@ -247,7 +246,6 @@ async def _rate_limit(request: Request, call_next) -> Response:
 
 app.include_router(transcribe.router,    prefix="/transcribe", tags=["transcribe"])
 app.include_router(omr.router,           prefix="/omr",        tags=["omr"])
-app.include_router(youtube.router,       prefix="/youtube",    tags=["youtube"])
 app.include_router(export_routes.router, prefix="/export",     tags=["export"])
 
 

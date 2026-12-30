@@ -66,10 +66,7 @@ Backend dependencies (selected - full list in backend/requirements.txt)
   music21                  - LGPL-3.0           (music theory + MusicXML)
   FastAPI                  - MIT
   defusedxml               - PSF-2.0
-  pianoplayer              - MIT                (Parncutt fingering algorithm)
-  yt-dlp                   - Unlicense          (YouTube audio extraction)
   pdf2image                - MIT
-  Basic Pitch (optional)   - Apache-2.0         (audio → MIDI transcription)
 
 LGPL note (music21): used as a pure Python library import, unmodified.
 

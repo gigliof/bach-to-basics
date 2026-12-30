@@ -1,8 +1,5 @@
 # Bach to Basics: backend image
-# Python 3.12 by default. Audio import (WITH_TRANSCRIBE) needs 3.11: Basic
-# Pitch wants a TensorFlow older than 2.15.1, which has no 3.12 builds.
-ARG PYTHON_VERSION=3.12
-FROM python:${PYTHON_VERSION}-slim
+FROM python:3.12-slim
 
 # System packages: Java for Audiveris (PDF-to-MusicXML), ffmpeg for audio export,
 # poppler-utils for pdf2image. Keep the layer slim; remove apt cache.
@@ -17,11 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # with build args, e.g. in .env for docker compose:
 #   WITH_LILYPOND=true    PDF export
 #   WITH_AUDIVERIS=true   PDF and photo import (Audiveris's own Linux package)
-#   WITH_TRANSCRIBE=true  audio import (Basic Pitch, TensorFlow)
 ARG WITH_LILYPOND=false
 ARG WITH_AUDIVERIS=false
 ARG AUDIVERIS_VERSION=5.11.0
-ARG WITH_TRANSCRIBE=false
 
 RUN if [ "$WITH_LILYPOND" = "true" ]; then \
         apt-get update && apt-get install -y --no-install-recommends lilypond \
@@ -49,12 +44,9 @@ RUN if [ "$WITH_AUDIVERIS" = "true" ]; then \
 WORKDIR /app
 
 # Install Python deps first so they cache independently of source changes
-COPY requirements.txt requirements-transcribe.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt \
-    && if [ "$WITH_TRANSCRIBE" = "true" ]; then \
-        pip install --no-cache-dir -r requirements-transcribe.txt; \
-    fi
+    && pip install --no-cache-dir -r requirements.txt
 
 # Source last, small, changes often
 COPY . .

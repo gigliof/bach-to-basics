@@ -10,9 +10,6 @@ defusedxml>=0.7
 # Music processing
 music21>=9.1
 
-# YouTube download
-yt-dlp>=2026.7.4
-
 # PDF processing (for Audiveris input prep)
 pdf2image>=1.17
 

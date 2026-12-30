@@ -18,7 +18,7 @@ pnpm dev                 # starts frontend (5173) + backend (8000) concurrently
   - `src/store/`: Zustand state
   - `src/views/`: top-level layouts (`PracticeView`)
 - `backend/`: FastAPI app
-  - `routers/`: endpoint groups (`transcribe`, `omr`, `youtube`, `export_routes`, `fingering`)
+  - `routers/`: endpoint groups (`transcribe`, `omr`, `export_routes`)
   - `services/`: long-running blocking work, run in dedicated executors with timeouts
 - `shared/`: TypeScript types used by the frontend (the backend has its own duplicates intentionally, keeps backend deployable independently)
 

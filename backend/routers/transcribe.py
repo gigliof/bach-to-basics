@@ -1,7 +1,6 @@
 """
 /transcribe/midi2musicxml  - MIDI to MusicXML via music21
 /transcribe/musicxml2midi  - MusicXML to MIDI via music21
-/transcribe/mp3            - MP3 to MIDI via Basic Pitch (Spotify)
 """
 import logging
 import os
@@ -21,7 +20,6 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024   # 50 MB
 # H4 - extension allowlists
 _MIDI_EXTS  = {".mid", ".midi"}
 _XML_EXTS   = {".xml", ".musicxml", ".mxl"}
-_AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac"}
 
 # M5 - MIDI magic bytes: "MThd"
 _MIDI_MAGIC = b"MThd"
@@ -130,55 +128,3 @@ async def musicxml_to_midi(file: UploadFile, background_tasks: BackgroundTasks):
     except Exception:
         logger.exception("musicxml_to_midi failed")
         raise HTTPException(status_code=500, detail="Conversion failed. Please try again.")
-
-
-@router.post("/mp3")
-async def transcribe_mp3(file: UploadFile, background_tasks: BackgroundTasks):
-    """Transcribe an MP3/audio file to MIDI using Basic Pitch."""
-    try:
-        _check_ext(file.filename or "audio.mp3", _AUDIO_EXTS)
-        data = await _read_with_limit(file)
-
-        from services.basic_pitch import transcribe_audio_to_midi
-        midi_bytes = await transcribe_audio_to_midi(data, file.filename or "audio.mp3")
-
-        tmp = tempfile.NamedTemporaryFile(suffix=".mid", delete=False)
-        tmp.write(midi_bytes)
-        tmp.close()
-        background_tasks.add_task(_rm, tmp.name)   # H5
-
-        return FileResponse(
-            tmp.name,
-            media_type="audio/midi",
-            filename="transcribed.mid",
-            headers={
-                "Cache-Control": "no-store",
-                "Content-Disposition": 'attachment; filename="transcribed.mid"',
-            },
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        # Surface actionable runtime errors (e.g. missing basic-pitch) to the
-        # client so the user knows what to install. Match by message substring
-        # since exceptions may be wrapped on the way back.
-        logger.exception("transcribe_mp3 failed")
-        msg = str(e)
-        # Only match the specific "not installed" sentinel - any other error
-        # that happens to mention basic-pitch (e.g. file paths inside the
-        # package, model-load failures) should NOT be wrongly reported as
-        # "needs install".
-        if "basic-pitch is not installed" in msg.lower():
-            raise HTTPException(
-                status_code=503,
-                detail=(
-                    "Audio-to-MIDI transcription needs Basic Pitch on the backend "
-                    "(not bundled by default).\n\n"
-                    "Quick install: with a Python 3.11 venv active on macOS (or 3.11/3.12 "
-                    "on Linux), run pip install -r backend/requirements-transcribe.txt. "
-                    "For Docker, see the README section 'Optional: Audio-to-MIDI via Basic Pitch'."
-                ),
-            )
-        raise HTTPException(
-            status_code=500, detail=f"Transcription failed: {msg or 'Unknown error'}"
-        )
