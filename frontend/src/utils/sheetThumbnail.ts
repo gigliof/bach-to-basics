@@ -13,7 +13,7 @@ import type { MusicDocument } from "@bach-to-basics/shared";
 const RENDER_WIDTH = 520;
 const TIMEOUT_MS = 10_000;
 
-function sanitizeMusicXml(xml: string): string {
+export function sanitizeMusicXml(xml: string): string {
   return xml.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\bon\w+\s*=/gi, "data-removed=");
 }
 

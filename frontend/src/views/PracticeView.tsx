@@ -1,4 +1,5 @@
-import { NO_SERVER } from "../utils/askServer";
+import { InstallLink } from "../components/InstallLink";
+import { installingHelps, NO_SERVER } from "../utils/askServer";
 import { appFile, HAS_SERVER } from "../utils/site";
 import { HEADER_HEIGHT } from "../utils/headerHeight";
 import { Bach } from "../components/Bach/Bach";
@@ -961,6 +962,12 @@ function ErrorToast({
             {i < message.split("\n").length - 1 && <br />}
           </span>
         ))}
+        {installingHelps(message) && (
+          <>
+            {" "}
+            <InstallLink />
+          </>
+        )}
       </span>
       <button
         onClick={onDismiss}

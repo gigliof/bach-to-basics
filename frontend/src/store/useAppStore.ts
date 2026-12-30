@@ -17,7 +17,7 @@ import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks
 import { transposeMusicXml } from "../utils/transposeXml";
 import type { Mp3Answer, Mp3Request } from "../workers/mp3.worker";
 import type { RenderResult } from "smplr";
-import { askServer, NO_SERVER } from "../utils/askServer";
+import { askServer, NO_SERVER, UNUSUAL_SCORE } from "../utils/askServer";
 import { HAS_SERVER } from "../utils/site";
 import { isRestorable, loadSettings, saveSettings } from "./persistence";
 import {
@@ -251,7 +251,7 @@ export interface AppState {
   sheetProblem: string | null;
   /** True while finger numbers are being worked out */
   isGeneratingFingering: boolean;
-  /** True while /export/pdf is in flight (server-side LilyPond render) */
+  /** True while the PDF is being made */
   isExportingPdf: boolean;
   /** True while MP3 export is in flight */
   isExportingMp3: boolean;
@@ -964,7 +964,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     // ── Export ──────────────────────────────────────────────────────────────
-    // All made here, but the PDF, which needs the backend (music21 + LilyPond).
+    // All made here, without the server.
     // MP3 and WAV render the song offline with smplr (renderSong).
     // With Transpose on, every export is in the key the song is played in.
 
@@ -998,23 +998,14 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({ isExportingPdf: true, loadError: null });
       try {
-        const res = await askServer("/api/export/pdf", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            musicxml: doc.musicXml,
-            transpose_semitones: settings.transposeSemitones,
-            use_flats: settings.useFlats,
-          }),
-        });
-        const blob = await res.blob();
+        const { scoreToPdf } = await import("../utils/scorePdf");
+        const { transposeSemitones, useFlats } = settings;
+        const xml = transposeMusicXml(doc.musicXml, transposeSemitones, useFlats);
+        const blob = await scoreToPdf(xml, doc.title);
         triggerDownload(blob, `${exportName(doc, settings)}.pdf`);
       } catch (err) {
-        // Use the backend's detail verbatim - it's already worded for the user.
-        // Don't prefix with "PDF export failed:" because the toast's warning icon
-        // already conveys the failure state and the backend message is descriptive.
-        const msg = err instanceof Error ? err.message : String(err);
-        set({ loadError: msg });
+        console.warn(err);
+        set({ loadError: "Couldn't make the PDF. Print can save the sheet music as one." });
       } finally {
         set({ isExportingPdf: false });
       }
@@ -1882,7 +1873,7 @@ async function playWithoutServer(doc: MusicDocument): Promise<void> {
   if (useAppStore.getState().document?.id !== doc.id) return;
   if (!played?.notes.length) {
     useAppStore.setState({
-      loadError: "Couldn't work out the notes of this score: it can be read, but not played.",
+      loadError: UNUSUAL_SCORE,
     });
     return;
   }

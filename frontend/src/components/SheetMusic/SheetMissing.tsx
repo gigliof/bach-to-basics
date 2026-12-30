@@ -1,7 +1,9 @@
 import { useAppStore } from "../../store/useAppStore";
-import { UNREACHABLE } from "../../utils/askServer";
+import { UNREACHABLE, UNUSUAL_MIDI } from "../../utils/askServer";
+import { HAS_SERVER } from "../../utils/site";
 import { Bach } from "../Bach/Bach";
 import { DialogButton } from "../Dialog/Dialog";
+import { InstallLink } from "../InstallLink";
 
 /**
  * In place of the sheet of a song that has none (a MIDI file holds only notes):
@@ -34,14 +36,20 @@ export function SheetMissing({ band }: { band: boolean }) {
       </h2>
       {problem && (
         <>
-          <span>
-            {problem === UNREACHABLE
-              ? "This MIDI file is too unusual to write down here, and the app's server, which may manage, can't be reached. The falling notes work without it."
-              : problem}
+          <span style={{ maxWidth: 460 }}>
+            {problem === UNREACHABLE ? UNUSUAL_MIDI : problem}
+            {problem === UNREACHABLE && (
+              <>
+                {" "}
+                <InstallLink />
+              </>
+            )}
           </span>
-          <div style={{ marginTop: 6 }}>
-            <DialogButton onClick={retry}>Try again</DialogButton>
-          </div>
+          {HAS_SERVER && (
+            <div style={{ marginTop: 6 }}>
+              <DialogButton onClick={retry}>Try again</DialogButton>
+            </div>
+          )}
         </>
       )}
     </div>

@@ -1,6 +1,6 @@
 /**
  * Print the sheet music as it is on screen, with your annotations (pen,
- * highlighter, stamps, text, note names): no server and no LilyPond needed.
+ * highlighter, stamps, text, note names): no server needed.
  *
  * alphaTab draws the page as one block per system, placed by absolute
  * position, so the browser would cut systems in half at page breaks. This
