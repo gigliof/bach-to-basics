@@ -491,36 +491,6 @@ def _transpose_score(score, semitones: int, use_flats: bool) -> None:
     score.transpose(intv, inPlace=True)
 
 
-async def transpose_musicxml(musicxml: str, semitones: int, use_flats: bool) -> str:
-    """MusicXML moved by `semitones` (see _transpose_score)."""
-    return await _run_in_music21_pool(_transpose_xml, musicxml, semitones, use_flats)
-
-
-def _transpose_xml(musicxml: str, semitones: int, use_flats: bool) -> str:
-    import music21
-
-    xml_path = None
-    out_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            suffix=".xml", delete=False, mode="w", encoding="utf-8"
-        ) as f:
-            f.write(musicxml)
-            xml_path = f.name
-        score = music21.converter.parse(xml_path)
-        _transpose_score(score, semitones, use_flats)
-        out = tempfile.NamedTemporaryFile(suffix=".musicxml", delete=False)
-        out.close()
-        out_path = out.name
-        score.write("musicxml", fp=out_path)
-        return Path(out_path).read_text(encoding="utf-8")
-    finally:
-        if xml_path:
-            Path(xml_path).unlink(missing_ok=True)
-        if out_path:
-            Path(out_path).unlink(missing_ok=True)
-
-
 async def musicxml_to_pdf(musicxml: str, semitones: int = 0, use_flats: bool = False) -> str:
     """Render MusicXML to PDF using music21 + LilyPond. Returns path to PDF file."""
     return await _run_in_music21_pool(_to_pdf, musicxml, semitones, use_flats)

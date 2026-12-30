@@ -1,11 +1,10 @@
 # Bach to Basics: backend image
 FROM python:3.12-slim
 
-# System packages: Java for Audiveris (PDF-to-MusicXML), ffmpeg for audio export,
+# System packages: Java for Audiveris (PDF-to-MusicXML),
 # poppler-utils for pdf2image. Keep the layer slim; remove apt cache.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         default-jre-headless \
-        ffmpeg \
         poppler-utils \
         curl \
     && rm -rf /var/lib/apt/lists/*

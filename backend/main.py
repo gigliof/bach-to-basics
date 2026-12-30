@@ -2,7 +2,6 @@ import asyncio
 import hmac
 import logging
 import os
-import shutil
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -69,7 +68,7 @@ def _require_api_key(key: str | None = Security(_API_KEY_HEADER)) -> None:
 # ── Startup checks ────────────────────────────────────────────────────────────
 
 def _startup_checks() -> None:
-    """Log warnings for optional external binaries that are absent at launch."""
+    """Refuse to start with settings that contradict each other."""
     # M1: fail fast if auth is explicitly required but no key is configured
     if os.environ.get("REQUIRE_AUTH", "").strip().lower() in ("1", "true", "yes"):
         if not (os.environ.get("BACKEND_API_KEY") or "").strip():
@@ -77,13 +76,6 @@ def _startup_checks() -> None:
                 "FATAL: REQUIRE_AUTH is set but BACKEND_API_KEY is empty. "
                 "Set BACKEND_API_KEY or unset REQUIRE_AUTH."
             )
-
-    checks = [
-        ("ffmpeg",   "needed for /export/mp3"),
-    ]
-    for binary, purpose in checks:
-        if not shutil.which(binary):
-            logging.warning("Optional binary not found: %s (%s)", binary, purpose)
 
 
 @asynccontextmanager

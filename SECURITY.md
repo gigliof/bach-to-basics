@@ -10,9 +10,9 @@ Bach to Basics is designed primarily for **personal self-hosting** - running on 
 
 **In scope** for hardening and reports:
 
-- Input-validation flaws in any file-upload endpoint (MIDI, MusicXML, PDF, audio)
+- Input-validation flaws in any file-upload endpoint (MIDI, MusicXML, PDF, images)
 - XXE, XML-bomb, or ZIP-bomb attacks via MusicXML / `.mxl`
-- Command injection in subprocess invocations (LilyPond, Audiveris, ffmpeg)
+- Command injection in subprocess invocations (LilyPond, Audiveris)
 - Path-traversal via uploaded filenames or response Content-Disposition
 - API-key authentication bypasses or timing attacks
 - CSP, CORS, or security-header regressions on the frontend
