@@ -14,6 +14,9 @@ import type {
 } from "@bach-to-basics/shared";
 import { createPlayer, type InstrumentId } from "../engine/AudioEngine";
 import { applyFingeringMarks, type FingeringMark } from "../utils/fingeringMarks";
+import { transposeMusicXml } from "../utils/transposeXml";
+import type { Mp3Answer, Mp3Request } from "../workers/mp3.worker";
+import type { RenderResult } from "smplr";
 import { askServer } from "../utils/askServer";
 import { isRestorable, loadSettings, saveSettings } from "./persistence";
 import {
@@ -249,11 +252,9 @@ export interface AppState {
   isGeneratingFingering: boolean;
   /** True while /export/pdf is in flight (server-side LilyPond render) */
   isExportingPdf: boolean;
-  /** True while MP3 export is in flight (frontend offline-render → backend FFmpeg) */
+  /** True while MP3 export is in flight */
   isExportingMp3: boolean;
   isExportingWav: boolean;
-  /** True while a transposed MusicXML is made on the backend */
-  isExportingMusicXml: boolean;
   loadError: string | null;
   /** The "Paste music" dialog is open */
   pasteOpen: boolean;
@@ -334,7 +335,7 @@ export interface AppState {
   undoInk: () => void;
   redoInk: () => void;
   exportMidi: () => void;
-  exportMusicXml: () => Promise<void>;
+  exportMusicXml: () => void;
   exportPdf: () => Promise<void>;
   exportMp3: () => Promise<void>;
   exportWav: () => Promise<void>;
@@ -581,7 +582,6 @@ export const useAppStore = create<AppState>((set, get) => {
     isExportingPdf: false,
     isExportingMp3: false,
     isExportingWav: false,
-    isExportingMusicXml: false,
     loadError: null,
     pasteOpen: false,
     setPasteOpen: (pasteOpen) => set({ pasteOpen }),
@@ -959,13 +959,9 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     // ── Export ──────────────────────────────────────────────────────────────
-    // MIDI + MusicXML are blob-and-download from data we already have in memory.
-    // PDF requires a backend round-trip (music21 + LilyPond / Audiveris).
-    // MP3 and WAV render the song offline with smplr (renderSongWav); MP3 is
-    // then encoded on the backend.
-    // With Transpose on, every export is in the key the song is played in:
-    // MIDI and audio are moved here, MusicXML and PDF by music21 on the backend
-    // (it respells the notes for the new key).
+    // All made here, but the PDF, which needs the backend (music21 + LilyPond).
+    // MP3 and WAV render the song offline with smplr (renderSong).
+    // With Transpose on, every export is in the key the song is played in.
 
     exportMidi: () => {
       const { document: doc, settings } = get();
@@ -979,38 +975,16 @@ export const useAppStore = create<AppState>((set, get) => {
       );
     },
 
-    exportMusicXml: async () => {
+    exportMusicXml: () => {
       const { document: doc, settings } = get();
       if (!doc?.musicXml) return;
-      const type = "application/vnd.recordare.musicxml+xml";
-      if (!settings.transposeSemitones) {
-        triggerDownload(
-          new Blob([doc.musicXml], { type }),
-          `${exportName(doc, settings)}.musicxml`
-        );
-        return;
-      }
-      set({ isExportingMusicXml: true, loadError: null });
-      try {
-        const res = await askServer("/api/export/musicxml", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            musicxml: doc.musicXml,
-            transpose_semitones: settings.transposeSemitones,
-            use_flats: settings.useFlats,
-          }),
-        });
-        triggerDownload(
-          new Blob([await res.text()], { type }),
-          `${exportName(doc, settings)}.musicxml`
-        );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        set({ loadError: msg });
-      } finally {
-        set({ isExportingMusicXml: false });
-      }
+      const { transposeSemitones, useFlats } = settings;
+      triggerDownload(
+        new Blob([transposeMusicXml(doc.musicXml, transposeSemitones, useFlats)], {
+          type: "application/vnd.recordare.musicxml+xml",
+        }),
+        `${exportName(doc, settings)}.musicxml`
+      );
     },
 
     exportPdf: async () => {
@@ -1049,18 +1023,8 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         // Rendered with the instrument chosen for playback, in the key played
         const { settings } = get();
-        const wavBlob = await renderSongWav(doc, settings);
-        const wavBuffer = await wavBlob.arrayBuffer();
-        const wavBase64 = arrayBufferToBase64(wavBuffer);
-
-        const res = await askServer("/api/export/mp3", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ wav_base64: wavBase64 }),
-        });
-
-        const blob = await res.blob();
-        triggerDownload(blob, `${exportName(doc, settings)}.mp3`);
+        const mp3 = await writeMp3((await renderSong(doc, settings)).audioBuffer);
+        triggerDownload(mp3, `${exportName(doc, settings)}.mp3`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
@@ -1075,10 +1039,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
       set({ isExportingWav: true, loadError: null });
       try {
-        // Same render as the MP3, saved as is: no server needed
+        // Same render as the MP3, saved as is
         const { settings } = get();
-        const wavBlob = await renderSongWav(doc, settings);
-        triggerDownload(wavBlob, `${exportName(doc, settings)}.wav`);
+        triggerDownload(
+          (await renderSong(doc, settings)).toWav16(),
+          `${exportName(doc, settings)}.wav`
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         set({ loadError: msg });
@@ -1668,13 +1634,13 @@ function exportName(doc: MusicDocument, settings: AppSettings): string {
 }
 
 /**
- * The song rendered offline with a smplr instrument, as a 16-bit stereo WAV
+ * The song rendered offline with a smplr instrument, in stereo
  * (used by the MP3 and WAV exports).
  */
-async function renderSongWav(
+async function renderSong(
   doc: MusicDocument,
   { instrument, transposeSemitones: transpose, trillFromAbove }: AppSettings
-): Promise<Blob> {
+): Promise<RenderResult> {
   // Lazy-load smplr so this code path doesn't bloat the initial bundle
   // for users who never export.
   const { renderOffline, Scheduler } = await import("smplr");
@@ -1755,24 +1721,34 @@ async function renderSongWav(
   const audio = renderResult.audioBuffer;
   normalizePeak(Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c)));
 
-  // Encode the AudioBuffer as 16-bit WAV - half the size of float32, the
-  // codec FFmpeg expects, and well within the backend's 200 MB cap for
-  // any practical song length. smplr returns a Blob; we need raw bytes
-  // for base64 encoding.
-  return renderResult.toWav16();
+  return renderResult;
 }
 
-/** Encode a Uint8Array / ArrayBuffer as a standard base64 string.
- *  Chunked to avoid `String.fromCharCode(...veryLongArray)` blowing the call
- *  stack on large WAV exports (a 5-min stereo render is ~26 MB). */
-function arrayBufferToBase64(buffer: Uint8Array | ArrayBuffer): string {
-  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  const CHUNK = 0x8000; // 32 KB
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + CHUNK)));
-  }
-  return btoa(binary);
+/** A sound as an MP3 file, written in a worker */
+function writeMp3(audio: AudioBuffer): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("../workers/mp3.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    const fail = (why: string) => {
+      console.warn("MP3 export:", why);
+      worker.terminate();
+      reject(new Error("The MP3 couldn't be made. Export it as WAV instead."));
+    };
+    worker.onmessage = ({ data }: MessageEvent<Mp3Answer>) => {
+      if ("error" in data) return fail(data.error);
+      worker.terminate();
+      resolve(new Blob(data.mp3, { type: "audio/mpeg" }));
+    };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      fail(e.message);
+    };
+    const channels = Array.from({ length: audio.numberOfChannels }, (_, c) =>
+      audio.getChannelData(c)
+    );
+    worker.postMessage({ channels, sampleRate: audio.sampleRate } satisfies Mp3Request);
+  });
 }
 
 /** Create an anchor, click it to trigger a download, then revoke the object URL. */

@@ -48,6 +48,8 @@ Frontend dependencies (selected - full list in frontend/package.json)
   Tone.js                  - MIT                (audio scheduling)
   smplr                    - MIT                (sample-based instruments)
   TensorFlow.js            - Apache-2.0         (runs Basic Pitch's model)
+  wasm-media-encoders      - MIT                (MP3 export; contains LAME,
+                             LGPL-2.0, https://lame.sourceforge.io, unmodified)
   WebMidi.js               - Apache-2.0         (MIDI input)
   React                    - MIT
   Zustand                  - MIT

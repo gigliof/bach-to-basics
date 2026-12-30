@@ -37,7 +37,6 @@ export function SongMenu() {
     isExportingPdf,
     isExportingMp3,
     isExportingWav,
-    isExportingMusicXml,
   } = useAppStore();
   const {
     ref: menuRef,
@@ -70,8 +69,7 @@ export function SongMenu() {
   const about = [key, bpm && `${Math.round(bpm * tempoMultiplier)} BPM`].filter(Boolean);
   const version = doc?.version && VERSION_LABELS[doc.version];
   const waiting = status === "waiting";
-  const busy =
-    isLoadingDocument || isExportingPdf || isExportingMp3 || isExportingWav || isExportingMusicXml;
+  const busy = isLoadingDocument || isExportingPdf || isExportingMp3 || isExportingWav;
   const name = doc?.title ?? "Import a piece";
 
   return (
@@ -187,17 +185,13 @@ export function SongMenu() {
           />
           <MenuItem
             label="MusicXML"
-            sublabel={isExportingMusicXml ? "converting" : ".musicxml"}
-            enabled={!!doc?.musicXml && !isExportingMusicXml}
+            sublabel=".musicxml"
+            enabled={!!doc?.musicXml}
             onClick={() => {
-              void exportMusicXml();
+              exportMusicXml();
               closeMenu();
             }}
-            disabledReason={
-              !doc?.musicXml
-                ? "No MusicXML data in this document"
-                : "Already converting the MusicXML"
-            }
+            disabledReason="No MusicXML data in this document"
           />
           <MenuItem
             label="PDF sheet music"
