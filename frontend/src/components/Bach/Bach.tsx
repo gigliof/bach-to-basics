@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { drawWithPen, stray } from "./penLine";
 
 /** What Bach is doing: awake (start), pleased, listening to a file, asleep (an empty list), thinking (something is in the way) */
 export type BachMood = "awake" | "happy" | "listening" | "asleep" | "thinking";
@@ -26,6 +27,28 @@ const BROWS: Record<BachMood, string> = {
   asleep: "M33 47q5-4 11-1M67 47q-5-4-11-1",
   thinking: "M33 49l11 1M67 43q-5-4-11 0",
 };
+
+/** Curves given point by point, which the pen draws the quickest */
+const curve = (n: number, at: (t: number) => [x: number, y: number]) =>
+  `M${Array.from({ length: n + 1 }, (_, i) =>
+    at(i / n)
+      .map((v) => v.toFixed(2))
+      .join(" ")
+  ).join("L")}`;
+
+const circle = (x: number, y: number, r: number) =>
+  curve(Math.max(24, Math.round(r * 9)), (t) => [
+    x - r * Math.cos(t * Math.PI * 2),
+    y - r * Math.sin(t * Math.PI * 2),
+  ]) + "z";
+
+/** The hair of a curl, wound up from its rim to its middle; the two sides mirror each other */
+const spiral = (x: number, y: number, r: number) =>
+  curve(56, (t) => {
+    const angle = (x < 50 ? 1 : -1) * t * Math.PI * 3.1 + 1.9;
+    const far = r * (0.82 - 0.68 * t);
+    return [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
+  });
 
 /** A star of four points around (0, 0) */
 const star = (s: number) =>
@@ -72,12 +95,6 @@ export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood 
   const blinking = useBlink(mood === "awake" || mood === "thinking");
   // The smaller he is, the thicker the pen; without a size he fills the start screen
   const width = !size ? 1.5 : size < 130 ? 2.4 : 1.8;
-  const pen = {
-    stroke: INK,
-    strokeWidth: width,
-    strokeLinejoin: "round",
-    strokeLinecap: "round",
-  } as const;
   return (
     <svg
       className={`bach bach-${mood}`}
@@ -87,50 +104,58 @@ export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood 
       aria-hidden="true"
       style={{ display: "block", flexShrink: 0, overflow: "visible" }}
     >
-      <g className="bach-body" fill="none" {...pen}>
-        <path d="M14 100c1-13 14-18 36-18s35 5 36 18z" fill={COAT} />
-        <path d="M41 81l9 15 9-15z" fill="#ffffff" />
+      <g className="bach-body">
+        <Pen d="M14 100c1-13 14-18 36-18s35 5 36 18z" fill={COAT} width={width} />
+        <Pen d="M41 81l9 15 9-15z" fill="#ffffff" width={width} />
         {CURLS.map(([x, y, r]) => (
           <g key={`${x}-${y}`}>
-            <circle cx={x} cy={y} r={r} fill={WIG} />
-            <path
-              d={`M${x - r * 0.45} ${y + r * 0.1}a${r * 0.45} ${r * 0.45} 0 1 1 ${r * 0.5} ${r * 0.42}`}
-            />
+            <Pen d={circle(x, y, r)} fill={WIG} width={width} />
+            <Pen d={spiral(x, y, r)} width={width * 0.8} />
           </g>
         ))}
-        <path d="M27 30V48c0 28 7 40 23 40s23-12 23-40V30z" fill={SKIN} />
+        <Pen d="M27 30V48c0 28 7 40 23 40s23-12 23-40V30z" fill={SKIN} width={width} />
         {mood === "happy" && (
-          <g fill="#f0a79c" opacity="0.7" stroke="none">
+          <g fill="#f0a79c" opacity="0.7">
             <circle cx="33" cy="67" r="3.6" />
             <circle cx="67" cy="67" r="3.6" />
           </g>
         )}
-        <path
+        <Pen
           d="M19 40C18 16 33 8 50 8s32 8 31 32c-7 4-11 0-14-6-9 6-25 6-34 0-3 6-7 10-14 6z"
           fill={WIG}
+          width={width}
         />
-        <path d="M50 10v18M37 13c-4 5-6 10-6 16M63 13c4 5 6 10 6 16" />
-        <path d={BROWS[mood]} strokeWidth={width * 1.4} />
-        <Eyes mood={mood} closed={blinking} />
-        <path d="M50 57c-1 5-5 8-3 10 2 1 4 1 5 0" />
-        <Mouth mood={mood} />
+        <Pen d="M50 10v18M37 13c-4 5-6 10-6 16M63 13c4 5 6 10 6 16" width={width} />
+        <Pen d={BROWS[mood]} width={width * 1.4} />
+        <Eyes mood={mood} closed={blinking} width={width} />
+        <Pen d="M50 57c-1 5-5 8-3 10 2 1 4 1 5 0" width={width} />
+        <Mouth mood={mood} width={width} />
         {mood === "thinking" && (
           // His hand at his chin, a finger along the cheek
           <g className="bach-hand">
-            <path d="M58 101c-2-7-1-12 2-15l16 3c1 4 1 8 0 12z" fill={COAT} />
-            <path
+            <Pen d="M58 101c-2-7-1-12 2-15l16 3c1 4 1 8 0 12z" fill={COAT} width={width} />
+            <Pen
               d="M59 89c-6-1-10-5-9-8 1-2 3-2 5-1l6 2 4-14c1-3 5-2 5 1l-1 11c5 1 8 4 7 10z"
               fill={SKIN}
+              width={width}
             />
-            <path d="M58 85l5 1M69 80l-2 1" />
+            <Pen d="M58 85l5 1M69 80l-2 1" width={width} />
           </g>
         )}
       </g>
       {mood === "thinking" && (
-        <g fill="var(--color-surface)" stroke="var(--color-text)" strokeWidth={width * 0.9}>
+        <g>
           {THOUGHTS.map(([x, y, r], i) => (
             <g key={i} transform={`translate(${x} ${y})`}>
-              <circle className="bach-thought" r={r} style={{ animationDelay: `${i * 300}ms` }} />
+              <g className="bach-thought" style={{ animationDelay: `${i * 300}ms` }}>
+                <Pen
+                  d={circle(0, 0, r)}
+                  fill="var(--color-surface)"
+                  ink="var(--color-text)"
+                  width={width * 0.9}
+                  still
+                />
+              </g>
             </g>
           ))}
         </g>
@@ -164,10 +189,12 @@ export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood 
         </g>
       )}
       {mood === "happy" && (size ?? 200) >= ROOM_FOR_STARS && (
-        <g fill="#f3d98f" stroke={INK} strokeWidth="1.3" strokeLinejoin="round">
+        <g>
           {STARS.map(([x, y, s], i) => (
             <g key={i} transform={`translate(${x} ${y})`}>
-              <path className="bach-star" d={star(s)} style={{ animationDelay: `${i * 80}ms` }} />
+              <g className="bach-star" style={{ animationDelay: `${i * 80}ms` }}>
+                <Pen d={star(s)} fill="#f3d98f" width={1.3} still />
+              </g>
             </g>
           ))}
         </g>
@@ -176,23 +203,51 @@ export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood 
   );
 }
 
-function Eyes({ mood, closed }: { mood: BachMood; closed: boolean }) {
-  if (closed) return <path d="M37 57h6M57 57h6" />;
-  if (mood === "happy") return <path d="M35 58q5-7 10 0M55 58q5-7 10 0" />;
-  if (mood === "asleep") return <path d="M35 56q5 5 10 0M55 56q5 5 10 0" />;
+/** A line of the drawing, or a shape coloured in. `still`: it's drawn around its own (0, 0), apart from the face */
+function Pen(props: { d: string; width: number; fill?: string; ink?: string; still?: boolean }) {
+  const { shape, ink } = drawWithPen(props.d, props.width, props.still ?? false);
+  return (
+    <>
+      {props.fill && <path d={shape} fill={props.fill} />}
+      <path d={ink} fill={props.ink ?? INK} />
+    </>
+  );
+}
+
+function Eyes({ mood, closed, width }: { mood: BachMood; closed: boolean; width: number }) {
+  if (closed) return <Pen d="M37 57h6M57 57h6" width={width} />;
+  if (mood === "happy") return <Pen d="M35 58q5-7 10 0M55 58q5-7 10 0" width={width} />;
+  if (mood === "asleep") return <Pen d="M35 56q5 5 10 0M55 56q5 5 10 0" width={width} />;
   const [dx, dy] = mood === "listening" ? [2.5, -2.5] : mood === "thinking" ? [2.2, -2.8] : [0, 0];
   return (
-    <g className="bach-eyes" fill={INK} stroke="none">
-      <circle cx={40 + dx} cy={57 + dy} r="2.8" />
-      <circle cx={60 + dx} cy={57 + dy} r="2.8" />
+    <g className="bach-eyes" fill={INK}>
+      {[40, 60].map((x) => {
+        const [cx, cy] = stray([x + dx, 57 + dy]);
+        return <circle key={x} cx={cx} cy={cy} r="2.8" />;
+      })}
     </g>
   );
 }
 
-function Mouth({ mood }: { mood: BachMood }) {
-  if (mood === "happy") return <path d="M40 71q10 3 20 0q-2 11-10 11t-10-11z" fill={MOUTH} />;
-  if (mood === "asleep")
-    return <ellipse className="bach-mouth" cx="51" cy="76" rx="3.4" ry="0.7" fill={MOUTH} />;
-  if (mood === "thinking") return <path d="M43 75q5-2 10 1" />;
-  return <path d={mood === "listening" ? "M45 75q5 1 9-1" : "M42 75c5 4 12 3 17-2"} />;
+function Mouth({ mood, width }: { mood: BachMood; width: number }) {
+  if (mood === "happy")
+    return <Pen d="M40 71q10 3 20 0q-2 11-10 11t-10-11z" fill={MOUTH} width={width} />;
+  if (mood === "asleep") {
+    // It opens and closes, so its line is an even one
+    const [cx, cy] = stray([51, 76]);
+    return (
+      <ellipse
+        className="bach-mouth"
+        cx={cx}
+        cy={cy}
+        rx="3.4"
+        ry="0.7"
+        fill={MOUTH}
+        stroke={INK}
+        strokeWidth={width}
+      />
+    );
+  }
+  if (mood === "thinking") return <Pen d="M43 75q5-2 10 1" width={width} />;
+  return <Pen d={mood === "listening" ? "M45 75q5 1 9-1" : "M42 75c5 4 12 3 17-2"} width={width} />;
 }
