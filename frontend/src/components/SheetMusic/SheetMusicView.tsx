@@ -36,6 +36,9 @@ function sheetSurfaceFor(s: AppSettings): SheetSurface | null {
   return s.theme === "dark" && !s.sheetMusicWhiteBackground ? "dark-inverted" : "light";
 }
 
+/** A new score may be drawn again within this time, to fit its place */
+const ARRIVAL_MS = 1000;
+
 // T3-1: Defense-in-depth: strip potential XSS vectors from MusicXML before
 // passing to AlphaTab.  AlphaTab likely renders SVG programmatically (safe),
 // but this prevents exploitation if a future version changes that behavior.
@@ -194,8 +197,16 @@ export function SheetMusicView() {
       //    score (8va lines, ledger lines, big chords) is shrunk so it's never
       //    cut off, a short one enlarged. Re-checked on resize and after every
       //    render; a 5% dead band avoids a render loop.
+      //    One at a time: a second one in the same frame would measure the drawing
+      //    from before the first, and the two would redraw the score for ever.
+      let fitFrame = 0;
+      let refitting = false; // drawn again at another size, not finished yet
+      const fitSoon = () => {
+        cancelAnimationFrame(fitFrame);
+        fitFrame = requestAnimationFrame(fitStripToBand);
+      };
       const fitStripToBand = () => {
-        if (!horizontal || apiRef.current !== api) return;
+        if (!horizontal || refitting || apiRef.current !== api) return;
         const band = scrollRef.current;
         const surface = surfaceRef.current;
         const current = Number(api.settings?.display?.scale ?? STRIP_SCALE);
@@ -211,16 +222,18 @@ export function SheetMusicView() {
         const target = Math.max(STRIP_SCALE_MIN, Math.min(STRIP_SCALE_MAX, fill));
         if (Math.abs(target - current) / current < 0.05) return;
         api.settings.display.scale = target;
+        refitting = true;
         api.updateSettings();
         api.render();
       };
       if (horizontal && scrollRef.current) {
-        const ro = new ResizeObserver(() => requestAnimationFrame(fitStripToBand));
+        const ro = new ResizeObserver(fitSoon);
         ro.observe(scrollRef.current);
         const stopWatching = useAppStore.subscribe((s, before) => {
-          if (s.settings.sheetChordNames !== before.settings.sheetChordNames) fitStripToBand();
+          if (s.settings.sheetChordNames !== before.settings.sheetChordNames) fitSoon();
         });
         cleanupFit = () => {
+          cancelAnimationFrame(fitFrame);
           ro.disconnect();
           stopWatching();
         };
@@ -236,10 +249,24 @@ export function SheetMusicView() {
         /* ignore */
       }
 
+      // ── A score just drawn opens where the music is ──────────────────────
+      let shownSong: string | null = null;
+      let arriving = false; // it's being drawn for the first time, maybe more than once
+      let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
+      const goToPausedPlace = () => {
+        const seconds = syncEngine.state.currentSeconds;
+        if (seconds <= 0 || useAppStore.getState().status === "playing") return;
+        // A note was fixed: the sheet stays where it's being worked on
+        moveTo(seconds, arriving);
+      };
+
       // ── Mark score as rendered so cursor/scroll can activate ─────────────
       try {
         api.scoreLoaded.on((score) => {
           scoreLoaded.current = true;
+          const song = useAppStore.getState().document?.id ?? null;
+          arriving = song !== shownSong || !useScoreFix.getState().fixing;
+          shownSong = song;
           // Transposition and pitch colours go on the model before alphaTab draws it
           const st = useAppStore.getState().settings;
           try {
@@ -277,7 +304,12 @@ export function SheetMusicView() {
           setChordLayout(collectChordLayout(api.boundsLookup));
           setBarBoxes(collectBarBoxes(api.boundsLookup, api.tickCache));
           setLines(collectLines(api.boundsLookup));
-          requestAnimationFrame(fitStripToBand);
+          refitting = false;
+          fitSoon();
+          if (!arriving) return;
+          goToPausedPlace();
+          clearTimeout(arrivalTimer);
+          arrivalTimer = setTimeout(() => (arriving = false), ARRIVAL_MS);
         });
       } catch {
         /* ignore */
@@ -333,7 +365,9 @@ export function SheetMusicView() {
       // ── Transport tick: cursor position + scroll ─────────────────────────
       // IMPORTANT: do NOT close over `doc` here - it would always be null
       // (stale closure from first render). Always read fresh state instead.
-      const onTick = ({ seconds }: { seconds: number; tick: number }) => {
+      const onTick = ({ seconds }: { seconds: number; tick: number }) => moveTo(seconds);
+      let followFrame = 0;
+      const moveTo = (seconds: number, follow = true) => {
         if (!apiRef.current || !playerReady.current || !scoreLoaded.current) return;
 
         // Always-fresh doc - avoids stale closure bug
@@ -347,53 +381,76 @@ export function SheetMusicView() {
           return;
         }
 
-        // Update scroll to follow the cursor. Horizontal mode sets a lerp target
-        // (the rAF loop animates toward it for a continuous glide); page mode
-        // does a throttled jump with the browser's smooth-scroll.
-        requestAnimationFrame(() => {
-          const scrollEl = scrollRef.current; // outer scroll container
-          const innerEl = containerRef.current; // AlphaTab host (cursor lives here)
-          if (!scrollEl || !innerEl) return;
-          // AlphaTab renders absolutely-positioned cursor overlays inside innerEl
-          const cursor =
-            innerEl.querySelector<HTMLElement>(".at-cursor-beat") ??
-            innerEl.querySelector<HTMLElement>(".at-cursor-bar");
-          if (!cursor) return;
-          const cRect = cursor.getBoundingClientRect();
-          const sRect = scrollEl.getBoundingClientRect();
+        if (!follow) return;
+        // alphaTab moves its cursor some frames later. Playing, the next tick makes
+        // up for that; paused, there's no next one, so look the place up instead.
+        const { status } = useAppStore.getState();
+        const ticking = status === "playing" || status === "waiting";
+        cancelAnimationFrame(followFrame); // the last one, not looked at yet
+        if (ticking) followFrame = requestAnimationFrame(followCursor);
+        else followPlace(tick);
+      };
 
-          if (horizontal) {
-            // Absolute content x of the cursor; keep it ~40% from the left so
-            // there's lookahead. The rAF loop slides scrollLeft toward this.
-            const cursorLeft = cRect.left - sRect.left + scrollEl.scrollLeft;
-            scrollTargetRef.current = Math.max(0, cursorLeft - scrollEl.clientWidth * 0.4);
-            ensureScrollLoop();
-          } else if (!pagedRef.current) {
-            // Page mode: throttled (~4 fps) jump, keep cursor at ~30% from top.
-            const now = performance.now();
-            if (now - lastScrollMs.current < 250) return;
-            lastScrollMs.current = now;
-            const cursorTop = cRect.top - sRect.top + scrollEl.scrollTop;
-            const target = Math.max(0, cursorTop - scrollEl.clientHeight * 0.3);
-            if (Math.abs(target - lastScrollTop.current) > 80) {
-              lastScrollTop.current = target;
-              scrollEl.scrollTo({ top: target, behavior: "smooth" });
-            }
+      const followCursor = () => {
+        // AlphaTab renders absolutely-positioned cursor overlays inside its host
+        const host = containerRef.current;
+        const cursor =
+          host?.querySelector<HTMLElement>(".at-cursor-beat") ??
+          host?.querySelector<HTMLElement>(".at-cursor-bar");
+        if (!cursor) return;
+        const { left, top } = cursor.getBoundingClientRect();
+        // Page mode: throttled (~4 fps)
+        const now = performance.now();
+        if (!horizontal && now - lastScrollMs.current < 250) return;
+        lastScrollMs.current = now;
+        scrollToShow(left, top);
+      };
+
+      const followPlace = (tick: number) => {
+        const host = containerRef.current;
+        const tracks = new Set(api.tracks.map((t) => t.index));
+        const beat = api.tickCache?.findBeat(tracks, tick)?.beat;
+        const at = beat && api.boundsLookup?.findBeat(beat);
+        if (!host || !at) return;
+        const { left, top } = host.getBoundingClientRect();
+        scrollToShow(left + at.onNotesX, top + at.barBounds.masterBarBounds.realBounds.y);
+      };
+
+      // Horizontal mode sets a lerp target (the rAF loop animates toward it for a
+      // continuous glide); page mode jumps with the browser's smooth-scroll.
+      const scrollToShow = (x: number, y: number) => {
+        const scrollEl = scrollRef.current; // outer scroll container
+        if (!scrollEl) return;
+        const { left, top } = scrollEl.getBoundingClientRect();
+        if (horizontal) {
+          // Absolute content x of the cursor; keep it ~40% from the left so
+          // there's lookahead. The rAF loop slides scrollLeft toward this.
+          const cursorLeft = x - left + scrollEl.scrollLeft;
+          scrollTargetRef.current = Math.max(0, cursorLeft - scrollEl.clientWidth * 0.4);
+          ensureScrollLoop();
+        } else if (!pagedRef.current) {
+          // Keep the cursor at ~30% from top
+          const cursorTop = y - top + scrollEl.scrollTop;
+          const target = Math.max(0, cursorTop - scrollEl.clientHeight * 0.3);
+          if (Math.abs(target - lastScrollTop.current) > 80) {
+            lastScrollTop.current = target;
+            scrollEl.scrollTo({ top: target, behavior: "smooth" });
           }
-        });
+        }
       };
 
       bus.on("transport:tick", onTick as never);
       // Just drawn with the music paused halfway: no tick comes to bring the cursor
       try {
-        api.midiLoaded.on(() => {
-          const seconds = syncEngine.state.currentSeconds;
-          if (seconds > 0) requestAnimationFrame(() => onTick({ seconds, tick: 0 }));
-        });
+        api.midiLoaded.on(goToPausedPlace);
       } catch {
         /* ignore */
       }
-      cleanupBus = () => bus.off("transport:tick", onTick as never);
+      cleanupBus = () => {
+        clearTimeout(arrivalTimer);
+        cancelAnimationFrame(followFrame);
+        bus.off("transport:tick", onTick as never);
+      };
     });
 
     return () => {
