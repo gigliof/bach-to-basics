@@ -124,11 +124,10 @@ def test_midi_to_musicxml_rejects_non_midi(client):
 
 
 def test_upload_size_cap(client, monkeypatch):
-    from routers import transcribe
+    from services import uploads
 
-    monkeypatch.setattr(transcribe, "MAX_UPLOAD_BYTES", 10)
-    # default arg was bound at def time, so patch the reader's default too
-    monkeypatch.setattr(transcribe._read_with_limit, "__defaults__", (10,))
+    # (the default was bound when the function was defined)
+    monkeypatch.setattr(uploads.read_with_limit, "__defaults__", (10,))
     r = to_midi(client, SCALE.encode(), "big.xml")
     assert r.status_code == 413
 

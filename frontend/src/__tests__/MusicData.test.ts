@@ -4,7 +4,6 @@ import {
   midiToNoteName,
   isBlackKey,
   keySignatureToLabel,
-  scaleTime,
   computeMeasureSeconds,
   computeBeatSeconds,
 } from "../../../shared/types/MusicData";
@@ -103,26 +102,6 @@ describe("keySignatureToLabel", () => {
 
   it("handles sharp key names", () => {
     expect(keySignatureToLabel({ key: "F#", scale: "major" })).toBe("F# major");
-  });
-});
-
-// ── scaleTime ─────────────────────────────────────────────────────────────────
-
-describe("scaleTime", () => {
-  it("at 1.0x tempo, returns the original time", () => {
-    expect(scaleTime(10, 1.0)).toBe(10);
-  });
-
-  it("at 2.0x tempo, halves the time (piece plays faster)", () => {
-    expect(scaleTime(10, 2.0)).toBe(5);
-  });
-
-  it("at 0.5x tempo, doubles the time (piece plays slower)", () => {
-    expect(scaleTime(10, 0.5)).toBe(20);
-  });
-
-  it("handles zero", () => {
-    expect(scaleTime(0, 1.5)).toBe(0);
   });
 });
 

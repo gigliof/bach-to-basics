@@ -4,7 +4,7 @@ import bus from "../../engine/EventBus";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { VERSION_LABELS } from "../../utils/easierVersions";
 import { usePopover } from "../../hooks/usePopover";
-import { INSTRUMENT_LABELS, useAppStore } from "../../store/useAppStore";
+import { INSTRUMENT_LABELS, useAppState, useAppStore } from "../../store/useAppStore";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../../utils/fileKinds";
 import { isFlat } from "../../utils/noteSpelling";
 import { printScore } from "../../utils/printScore";
@@ -37,7 +37,28 @@ export function SongMenu() {
     isExportingPdf,
     isExportingMp3,
     isExportingWav,
-  } = useAppStore();
+  } = useAppState(
+    "document",
+    "status",
+    "settings",
+    "tempoMultiplier",
+    "loadMidiFile",
+    "loadMusicXmlFile",
+    "openScanFile",
+    "loadAudioFile",
+    "setPasteOpen",
+    "isLoadingDocument",
+    "loadingMessage",
+    "loadingProgress",
+    "exportMidi",
+    "exportMusicXml",
+    "exportPdf",
+    "exportMp3",
+    "exportWav",
+    "isExportingPdf",
+    "isExportingMp3",
+    "isExportingWav"
+  );
   const {
     ref: menuRef,
     open: menuOpen,

@@ -3,7 +3,7 @@ import { actionLines } from "../Bach/actionLines";
 import { useMemo, useState } from "react";
 import { Buttons, Dialog, DialogButton, Segmented } from "../Dialog/Dialog";
 import { usePractiseBars, type PractiseSession } from "../../store/practiseBars";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
 import { nextPiece, useSkipped } from "../../store/nextPiece";
 import { useRoutine } from "../../store/routine";
 import { sightFromId } from "../../utils/sightReading";
@@ -67,7 +67,16 @@ function TestSetup() {
     loopEnd,
     tempoMultiplier,
     settings,
-  } = useAppStore();
+  } = useAppState(
+    "startTest",
+    "closeTest",
+    "midiEnabled",
+    "midiProblem",
+    "loopStart",
+    "loopEnd",
+    "tempoMultiplier",
+    "settings"
+  );
   const [choice, setChoice] = useState<HandChoice>(lastChoice);
   const isLoop = loopStart !== null && loopEnd !== null && loopEnd > loopStart;
 
@@ -147,7 +156,12 @@ function verdict(score: number): string {
 
 function TestResults() {
   const testState = useAppStore((s) => s.testState);
-  const { startTest, closeTest, openExercise, document: doc } = useAppStore();
+  const {
+    startTest,
+    closeTest,
+    openExercise,
+    document: doc,
+  } = useAppState("startTest", "closeTest", "openExercise", "document");
   const { routine } = useRoutine();
   const review = useAppStore((s) => s.testReview);
   const hardest = useMemo(

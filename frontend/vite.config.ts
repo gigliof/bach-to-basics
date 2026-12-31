@@ -43,16 +43,16 @@ export default defineConfig({
         orientation: "landscape-primary",
         // (it starts, and stays, in the folder the app is built for)
         icons: [
-          // Reuses existing public/ assets - logo.png is the high-res one,
-          // apple-touch-icon and favicon are smaller fallbacks.
+          // The logo on a white square; the maskable one leaves room for the
+          // device to cut it into a circle
           {
-            src: "logo.png",
+            src: "icon-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "logo.png",
+            src: "icon-maskable-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",

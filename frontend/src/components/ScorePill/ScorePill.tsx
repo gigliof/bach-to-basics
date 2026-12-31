@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
 import { useAccuracy } from "../../hooks/useAccuracy";
 import bus from "../../engine/EventBus";
 import { scoreColor } from "../../utils/scoreColor";
@@ -14,7 +14,7 @@ import { scoreColor } from "../../utils/scoreColor";
  *   waiting/playing flips would make it reset on every note).
  */
 export function ScorePill() {
-  const { midiEnabled, status, waitMode } = useAppStore();
+  const { midiEnabled, status, waitMode } = useAppState("midiEnabled", "status", "waitMode");
   const showLive = useAppStore((s) => s.settings.showLiveAccuracy);
   const docId = useAppStore((s) => s.document?.id);
   const testLive = useAppStore((s) => (s.testState?.phase === "running" ? s.testState.live : null));

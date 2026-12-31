@@ -10,7 +10,7 @@
 import { AsleepNote } from "../Bach/AsleepNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keySignatureToLabel } from "@bach-to-basics/shared";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
 import {
   LEVEL_NAMES,
   estimateLevel,
@@ -52,7 +52,11 @@ export function LibraryView({
   onImport: (file: File) => void;
   onDemo: () => void;
 }) {
-  const { library: entries, setAppMode, document: openDoc } = useAppStore();
+  const {
+    library: entries,
+    setAppMode,
+    document: openDoc,
+  } = useAppState("library", "setAppMode", "document");
   const library = useMemo(() => importedSongs(entries), [entries]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<LibrarySort>("recent");
@@ -322,7 +326,12 @@ function SongCard({
   /** Open "Make it easier" for this song */
   onEasier: () => void;
 }) {
-  const { openSong, updateSong, removeSong, setAppMode } = useAppStore();
+  const { openSong, updateSong, removeSong, setAppMode } = useAppState(
+    "openSong",
+    "updateSong",
+    "removeSong",
+    "setAppMode"
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);

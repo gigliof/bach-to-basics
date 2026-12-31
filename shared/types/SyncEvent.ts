@@ -107,4 +107,3 @@ export interface SyncEventMap {
 }
 
 export type SyncEventName = keyof SyncEventMap;
-export type SyncEventPayload<K extends SyncEventName> = SyncEventMap[K];

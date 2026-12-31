@@ -3,7 +3,7 @@ import bus from "../../engine/EventBus";
 import { FallingFix } from "./FallingFix";
 import { FallingNotesRenderer } from "./FallingNotesRenderer";
 import { useScoreFix } from "../../store/scoreFix";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
 import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
@@ -19,7 +19,7 @@ export function FallingNotesView() {
   const rendererRef = useRef<FallingNotesRenderer | null>(null);
   const lastSecondsRef = useRef(useAppStore.getState().currentSeconds);
   const showStillRef = useRef<(() => void) | null>(null);
-  const { settings, document: doc, seek } = useAppStore();
+  const { settings, document: doc, seek } = useAppState("settings", "document", "seek");
   const flats = useFlatPitches();
   const fixing = useScoreFix((s) => s.fixing);
 

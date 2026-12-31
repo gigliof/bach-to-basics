@@ -1,7 +1,7 @@
 import { appFile } from "../../utils/site";
 import { useCallback, useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import { SheetNoteLabels } from "./SheetNoteLabels";
 import { SheetChordLabels } from "./SheetChordLabels";
@@ -488,7 +488,7 @@ export function SheetMusicView() {
   }, []);
 
   // ── Load when MusicXML/mxlBuffer arrives after initial mount ────────────
-  const { document: doc, settings } = useAppStore();
+  const { document: doc, settings } = useAppState("document", "settings");
   const inkMode = useAppStore((s) => s.inkMode);
   const fromMemory = useAppStore((s) => s.fromMemory);
   const fixing = useScoreFix((s) => s.fixing);

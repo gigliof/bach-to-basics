@@ -251,22 +251,6 @@ export interface OriginalSource {
   data: ArrayBuffer;
 }
 
-export interface PlaybackState {
-  status: PlaybackStatus;
-  /** Current position in seconds (scaled by tempo multiplier) */
-  currentSeconds: number;
-  /** Tempo multiplier: 0.25 = 25%, 1.0 = 100%, 2.0 = 200% */
-  tempoMultiplier: number;
-  /** Loop start in seconds (tempo-scaled), null = no loop */
-  loopStart: number | null;
-  /** Loop end in seconds (tempo-scaled), null = no loop */
-  loopEnd: number | null;
-  /** Which hands are active for playback and wait-mode evaluation */
-  activeHands: Set<Hand>;
-  /** When true, transport pauses until user plays the expected note */
-  waitMode: boolean;
-}
-
 // ─── Utility: key signature to display label ─────────────────────────────────
 export function keySignatureToLabel(ks: KeySignature): string {
   return `${ks.key} ${ks.scale}`;
@@ -350,11 +334,6 @@ export function computeBeatSeconds(
   }
 
   return beats;
-}
-
-// ─── Utility: scale stored seconds by tempo multiplier ───────────────────────
-export function scaleTime(storedSeconds: number, tempoMultiplier: number): number {
-  return storedSeconds / tempoMultiplier;
 }
 
 // ─── Utility: MIDI note number to pitch string ────────────────────────────────

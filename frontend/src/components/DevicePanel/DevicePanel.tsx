@@ -2,7 +2,7 @@ import { DialogButton } from "../Dialog/Dialog";
 import { useEffect, useRef, useState } from "react";
 import { WebMidi } from "webmidi";
 import { syncEngine } from "../../engine/SyncEngine";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
 import bus from "../../engine/EventBus";
 import { shortDeviceName } from "../../utils/deviceName";
 import { noWebMidiHelp } from "../../utils/midiHelp";
@@ -32,7 +32,12 @@ export function DevicePanel() {
   const [open, setOpen] = useState(false);
   const chipRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const { midiDeviceName, setMidiDevice, midiProblem, setMidiProblem } = useAppStore();
+  const { midiDeviceName, setMidiDevice, midiProblem, setMidiProblem } = useAppState(
+    "midiDeviceName",
+    "setMidiDevice",
+    "midiProblem",
+    "setMidiProblem"
+  );
   // Latest connectDevice, for the WebMidi listeners registered once on mount
   const connectRef = useRef<(name: string) => void>(() => {});
 

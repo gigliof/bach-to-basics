@@ -11,7 +11,7 @@
  * Practice.
  */
 import { useEffect, useState } from "react";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState } from "../../store/useAppStore";
 import { relativeDay, type SongEntry } from "../../store/library";
 import { bestForSong } from "../../utils/bestScores";
 import {
@@ -148,7 +148,12 @@ function loadChoices(): Choices {
 }
 
 export function ExercisesView() {
-  const { library, setAppMode, openExercise, document: openDoc } = useAppStore();
+  const {
+    library,
+    setAppMode,
+    openExercise,
+    document: openDoc,
+  } = useAppState("library", "setAppMode", "openExercise", "document");
   const [choices, setChoices] = useState(loadChoices);
   const { routine, prepare } = useRoutine();
   const choose = (patch: Partial<Choices>) => {
@@ -436,7 +441,7 @@ function cardSummary(spec: PracticeSpec | Study): string {
 
 /** One you haven't seen: which one makes no difference, so there's no list to choose from */
 function NextPiece({ level, hands }: Pick<SightSpec, "level" | "hands">) {
-  const { library, openExercise } = useAppStore();
+  const { library, openExercise } = useAppState("library", "openExercise");
   const { skipped, skip } = useSkipped();
   const spec = nextPiece({ level, hands }, library, skipped);
 

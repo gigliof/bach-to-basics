@@ -10,7 +10,6 @@
   /* The selected segment of the header's mode switcher: raised, so lighter */
   --color-segment-raised: #3a3a72;
   --color-border: #2d2d55;
-  --color-border-subtle: #232348;
   /* The pen line around buttons, cards and dialogs; --color-border is for the
      quiet lines that divide what's inside them */
   --color-line: #7f82b4;
@@ -44,7 +43,6 @@
   /* Hands */
   --color-warning: #eebd78;
   --color-warning-subtle: rgba(238, 189, 120, 0.08);
-  --color-warning-border: rgba(238, 189, 120, 0.22);
   --color-warning-text: #eebd78;
 
   /* Destructive actions: a filled button (white text) and red text */
@@ -55,36 +53,20 @@
   --color-success: #8fd6a8;
   --color-success-text: #8fd6a8;
   --color-success-subtle: rgba(143, 214, 168, 0.08);
-  --color-success-border: rgba(143, 214, 168, 0.5);
   --color-caution-text: #e3c878;
 
   /* The colours of the hands: those of the colour theme (see PracticeView) */
   --hand-left: #a184da;
   --hand-right: #5dbccd;
   --color-left-hand-subtle: color-mix(in srgb, var(--hand-left) 20%, transparent);
-  --color-left-hand-subtle-border: color-mix(in srgb, var(--hand-left) 45%, transparent);
   --color-left-hand-text: color-mix(in srgb, var(--hand-left) 60%, var(--color-text));
   --color-right-hand-subtle: color-mix(in srgb, var(--hand-right) 20%, transparent);
-  --color-right-hand-subtle-border: color-mix(in srgb, var(--hand-right) 45%, transparent);
   --color-right-hand-text: color-mix(in srgb, var(--hand-right) 60%, var(--color-text));
 
-  /* ── Scale ── one set of steps for new and touched code. Text never below
-     10 px (the iPad is read from the piano bench). */
-  --fs-xs: 10px; /* tags, tiny legends */
-  --fs-sm: 11px; /* sublabels, meta */
-  --fs-md: 12px; /* buttons, segments, body in panels */
-  --fs-lg: 13px; /* inputs, menu items */
-  --fs-xl: 15px; /* section titles */
-  --fs-title: 18px;
-  /* Hand-lettered, for all of the app's text (on a canvas: utils/uiFont.ts) */
+  /* Text is never below 10 px (the iPad is read from the piano bench).
+     Hand-lettered, for all of the app's text (on a canvas: utils/uiFont.ts) */
   --font-text: "Patrick Hand", "Nunito Sans", system-ui, sans-serif;
   --font-title: var(--font-text);
-  --radius-sm: 5px; /* segments in panels, small buttons */
-  --radius-md: 10px; /* buttons, inputs, menus */
-  --radius-lg: 12px; /* popovers, cards, dialogs */
-  --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.14); /* a raised segment */
-  --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.22); /* menus, popovers */
-  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.45); /* dialogs */
 }
 
 [data-theme="light"] {
@@ -95,7 +77,6 @@
   --color-surface-3: #eaecf4;
   --color-segment-raised: #ffffff;
   --color-border: #dde1ea;
-  --color-border-subtle: #eaecf4;
   --color-line: #45496b;
 
   --color-dots-bg: #e2e5f8;
@@ -121,7 +102,6 @@
   /* Hands */
   --color-warning: #d99a4e;
   --color-warning-subtle: rgba(217, 154, 78, 0.08);
-  --color-warning-border: rgba(217, 154, 78, 0.22);
   --color-warning-text: #925814;
 
   --color-danger: #c74d4d;
@@ -130,7 +110,6 @@
   --color-success: #5cab78;
   --color-success-text: #35724b;
   --color-success-subtle: rgba(92, 171, 120, 0.08);
-  --color-success-border: rgba(92, 171, 120, 0.45);
   --color-caution-text: #7d611c;
 
   /* Notes canvas - cooler, slightly darker than chrome to create a
@@ -1046,11 +1025,6 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 [data-cursor-unplaced] .at-cursor-beat,
 [data-cursor-unplaced] .at-cursor-bar {
   visibility: hidden;
-}
-
-/* Selection overlay */
-.at-selection div {
-  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 
 /* ── Exercises: a setting's button and its options ─────────────────────────── */

@@ -1,7 +1,7 @@
 import { usePopover } from "../../hooks/usePopover";
 import { usePractiseBars } from "../../store/practiseBars";
 import { useScoreFix } from "../../store/scoreFix";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState } from "../../store/useAppStore";
 import { isExerciseId } from "../../utils/exerciseId";
 import { ChipBtn } from "./ChipBtn";
 import { Menu, MenuItem, MenuLine } from "./Menu";
@@ -28,7 +28,18 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
     inkMode,
     setInkMode,
     fromMemory,
-  } = useAppStore();
+  } = useAppState(
+    "document",
+    "settings",
+    "updateSettings",
+    "videoOn",
+    "testState",
+    "openTestSetup",
+    "cancelTest",
+    "inkMode",
+    "setInkMode",
+    "fromMemory"
+  );
   const { fixing, setFixing } = useScoreFix();
   const {
     ref: menuRef,

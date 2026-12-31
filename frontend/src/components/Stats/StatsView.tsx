@@ -7,7 +7,7 @@
  * Practice. What counts as practice is in store/practiceLog.ts.
  */
 import { useEffect, useMemo } from "react";
-import { useAppStore } from "../../store/useAppStore";
+import { useAppState } from "../../store/useAppStore";
 import {
   bestStreak,
   currentStreak,
@@ -29,7 +29,12 @@ const CALENDAR_WEEKS = 16;
 const TOP_SONGS = 8;
 
 export function StatsView() {
-  const { library, setAppMode, openSong, document: openDoc } = useAppStore();
+  const {
+    library,
+    setAppMode,
+    openSong,
+    document: openDoc,
+  } = useAppState("library", "setAppMode", "openSong", "document");
 
   // Escape goes back to Practice
   useEffect(() => {

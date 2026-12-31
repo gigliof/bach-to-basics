@@ -27,7 +27,7 @@ import { TestDialogs } from "../components/Test/TestDialogs";
 import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";
 import { ScorePill } from "../components/ScorePill/ScorePill";
 import { usePractiseBars } from "../store/practiseBars";
-import { COLOR_PRESET_VALUES, useAppStore } from "../store/useAppStore";
+import { COLOR_PRESET_VALUES, useAppState, useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
 import { syncEngine } from "../engine/SyncEngine";
 import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
@@ -147,7 +147,28 @@ export function PracticeView() {
     document: doc,
     appMode,
     setAppMode,
-  } = useAppStore();
+  } = useAppState(
+    "loadMidiFile",
+    "loadMusicXmlFile",
+    "openScanFile",
+    "loadAudioFile",
+    "settings",
+    "updateSettings",
+    "status",
+    "play",
+    "pause",
+    "seek",
+    "loadError",
+    "clearLoadError",
+    "notice",
+    "clearNotice",
+    "isLoadingDocument",
+    "loadingMessage",
+    "starting",
+    "document",
+    "appMode",
+    "setAppMode"
+  );
 
   // Pre-warm sample loading so piano keys respond with minimal latency.
   // Sample fetch (CDN) does NOT need a user gesture - just creates an

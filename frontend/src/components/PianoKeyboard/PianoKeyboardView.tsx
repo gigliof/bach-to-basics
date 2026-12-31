@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { PianoKeyboard } from "./PianoKeyboard";
-import { useAppStore, COLOR_PRESET_VALUES } from "../../store/useAppStore";
+import { useAppState, useAppStore, COLOR_PRESET_VALUES } from "../../store/useAppStore";
 import { syncEngine } from "../../engine/SyncEngine";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { keyboardHeightFor } from "../../utils/keyboardSize";
@@ -18,7 +18,7 @@ export function PianoKeyboardView() {
    *  and the skeleton out at that point. Avoids the brief "black bar" flash. */
   const [pianoReady, setPianoReady] = useState(false);
   const [height, setHeight] = useState(() => keyboardHeightFor(window.innerWidth));
-  const { settings } = useAppStore();
+  const { settings } = useAppState("settings");
   const flats = useFlatPitches();
   const doc = useAppStore((s) => s.document);
   const fromMemory = useAppStore((s) => s.fromMemory);

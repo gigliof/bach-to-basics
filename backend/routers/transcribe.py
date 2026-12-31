@@ -11,11 +11,10 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
+from services.uploads import check_ext, read_with_limit
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-# C2 - file size cap
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024   # 50 MB
 
 # H4 - extension allowlists
 _MIDI_EXTS  = {".mid", ".midi"}
@@ -23,36 +22,6 @@ _XML_EXTS   = {".xml", ".musicxml", ".mxl"}
 
 # M5 - MIDI magic bytes: "MThd"
 _MIDI_MAGIC = b"MThd"
-
-
-# ── Shared guards ─────────────────────────────────────────────────────────────
-
-async def _read_with_limit(file: UploadFile, max_bytes: int = MAX_UPLOAD_BYTES) -> bytes:
-    """Stream-read upload in 64 KB chunks; reject as soon as total exceeds limit.
-
-    Unlike ``await file.read()`` followed by a size check, this never buffers
-    an arbitrarily large payload into memory (H2: memory-DoS prevention).
-    """
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = await file.read(65_536)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > max_bytes:
-            raise HTTPException(status_code=413, detail="Upload too large (max 50 MB)")
-        chunks.append(chunk)
-    return b"".join(chunks)
-
-
-def _check_ext(filename: str, allowed: set[str]) -> None:
-    ext = Path(filename).suffix.lower()
-    if ext not in allowed:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Unsupported file type. Allowed: {', '.join(sorted(allowed))}",
-        )
 
 
 def _check_midi_magic(data: bytes) -> None:
@@ -81,8 +50,8 @@ def _rm(path: str) -> None:
 async def midi_to_musicxml(file: UploadFile, title: str = Query(default="")):
     """Convert a MIDI file to MusicXML for sheet music rendering."""
     try:
-        _check_ext(file.filename or "track.mid", _MIDI_EXTS)
-        data = await _read_with_limit(file)
+        check_ext(file.filename or "track.mid", _MIDI_EXTS)
+        data = await read_with_limit(file)
         _check_midi_magic(data)
 
         from services.music21_svc import midi_bytes_to_musicxml
@@ -103,8 +72,8 @@ async def musicxml_to_midi(file: UploadFile, background_tasks: BackgroundTasks):
     """Convert a MusicXML (.xml, .musicxml or .mxl) file to MIDI for playback."""
     try:
         filename = file.filename or "score.xml"
-        _check_ext(filename, _XML_EXTS)
-        data = await _read_with_limit(file)
+        check_ext(filename, _XML_EXTS)
+        data = await read_with_limit(file)
 
         from services.music21_svc import musicxml_bytes_to_midi
         midi_bytes = await musicxml_bytes_to_midi(data, filename)

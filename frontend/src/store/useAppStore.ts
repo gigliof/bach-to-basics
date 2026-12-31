@@ -1,6 +1,7 @@
 import type { SheetTurn } from "../utils/sheetPages";
 import type { PianoTheme } from "../components/PianoKeyboard/keyLooks";
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { syncEngine } from "../engine/SyncEngine";
 import bus from "../engine/EventBus";
 import type {
@@ -535,6 +536,13 @@ function applySettingsToEngine(st: AppSettings) {
   syncEngine.setRenderOffset(st.renderOffset);
   // Metronome is applied on play(): turning it on creates a Tone synth, which
   // must not happen before a user gesture.
+}
+
+/** Those parts of the store, redrawing only when one of them changes (not at every step of the time) */
+export function useAppState<K extends keyof AppState>(...keys: K[]): Pick<AppState, K> {
+  return useAppStore(
+    useShallow((s) => Object.fromEntries(keys.map((k) => [k, s[k]])) as Pick<AppState, K>)
+  );
 }
 
 export const useAppStore = create<AppState>((set, get) => {
