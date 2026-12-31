@@ -313,8 +313,8 @@ svg,
 }
 
 /* ── Movement, as in a comic ───────────────────────────────────────────────── */
-/* Bach, the balloon, the main buttons and a new best. Never while music plays,
-   and nothing for whoever asked their device for less motion. */
+/* Bach, the balloon, the main buttons and a new best. Never while music plays
+   (only little Bach in Settings conducts), and nothing for whoever asked their device for less motion. */
 .press {
   box-shadow: 0 3px 0 var(--color-line);
 }
@@ -332,8 +332,11 @@ svg,
 .bach-z {
   transform: translate(33px, -58px);
 }
-.bach-z:last-child {
+.bach-z:nth-child(2) {
   transform: translate(43px, -69px);
+}
+.bach-z:nth-child(3) {
+  transform: translate(51px, -80px);
 }
 /* Fills the dialog, with its middle on the score */
 .action-lines {
@@ -371,8 +374,11 @@ svg,
   .bach-asleep .bach-z {
     animation: bach-z 4s 1.5s linear 15 backwards;
   }
-  .bach-asleep .bach-z:last-child {
-    animation-delay: 2.6s;
+  .bach-asleep .bach-z:nth-child(2) {
+    animation-delay: 2.83s;
+  }
+  .bach-asleep .bach-z:nth-child(3) {
+    animation-delay: 4.17s;
   }
   /* In thought, for a minute */
   .bach-thinking .bach-body {
@@ -389,6 +395,9 @@ svg,
   }
   .bach-listening .bach-note {
     animation: bach-note 2.2s ease-in-out infinite;
+  }
+  .bach-listening g + g > .bach-note {
+    animation-delay: -1.1s;
   }
   .bach-happy .bach-body {
     animation: bach-hop 0.75s 0.25s;
@@ -1189,5 +1198,272 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
   .header-modes > button {
     padding-inline: 6px !important;
+  }
+}
+
+/* ── Bach from head to toe, in Settings (LittleBach.tsx) ────────────────────── */
+/* The joints his limbs turn around, in the drawing's units. Without movement he
+   holds the pose. */
+.lb g {
+  transform-box: view-box;
+}
+.lb-all {
+  transform-origin: 50px 139px;
+}
+.lb-head {
+  transform-origin: 50px 53px;
+}
+.lb-asleep .lb-head {
+  transform: rotate(7deg) translateY(2px);
+}
+.lb-forearm {
+  transform-origin: 25px 73px;
+}
+.lb-coffee .lb-forearm {
+  transform: rotate(38deg);
+}
+.lb-cup {
+  transform-origin: 43px 53px;
+  transform: rotate(-38deg);
+}
+.lb-ready .lb-arm-right {
+  transform: rotate(14deg);
+}
+.lb-arm-down {
+  transform-origin: 34px 58px;
+}
+.lb-arm-left,
+.lb-arm-right {
+  transform-origin: 33px 60px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-conduct .lb-arm-right {
+    animation: lb-beat var(--beat, 0.6s) ease-in-out infinite alternate;
+  }
+  .lb-conduct .lb-arm-left {
+    animation: lb-beat var(--beat, 0.6s) ease-in-out infinite alternate;
+  }
+  .lb-conduct .lb-all {
+    animation: lb-sway calc(var(--beat, 0.6s) * 2) ease-in-out infinite alternate;
+  }
+  .lb-walk .lb-all {
+    animation: lb-waddle 0.34s ease-in-out infinite alternate;
+  }
+  .lb-walk .lb-leg-a {
+    animation: lb-step 0.34s ease-in-out infinite alternate;
+  }
+  .lb-walk .lb-leg-b {
+    animation: lb-step 0.34s ease-in-out -0.34s infinite alternate;
+  }
+  .lb-walk .lb-arm-down {
+    animation: lb-swing 0.34s ease-in-out infinite alternate;
+  }
+  .lb-walk .lb-other {
+    animation-delay: -0.34s;
+  }
+  .lb-wave .lb-arm-right {
+    animation: lb-wave 0.28s ease-in-out infinite alternate;
+  }
+  .lb-cheer .lb-arm-right,
+  .lb-cheer .lb-arm-left {
+    animation: lb-wave 0.3s ease-in-out infinite alternate;
+  }
+  .lb-cheer .lb-all {
+    animation: lb-jump 0.9s ease-in-out 4;
+  }
+  .lb-asleep .lb-all {
+    animation: lb-breathe 4s ease-in-out infinite;
+  }
+  .lb-asleep .lb-head {
+    animation: lb-nod-off 4s ease-in-out infinite;
+  }
+  .lb-think .lb-all,
+  .lb-read .lb-all {
+    animation: lb-breathe 4s ease-in-out infinite;
+  }
+  .lb-listen .lb-all {
+    animation: lb-sway 0.8s ease-in-out infinite alternate;
+  }
+  .lb-listen .lb-head {
+    animation: lb-tilt 0.8s ease-in-out infinite alternate;
+  }
+  .lb-read .lb-head {
+    animation: lb-read 5s ease-in-out infinite;
+  }
+  .lb-play .lb-hand-a .lb-hand {
+    animation: lb-key 0.36s ease-in-out infinite alternate;
+  }
+  .lb-play .lb-hand-b .lb-hand {
+    animation: lb-key 0.24s ease-in-out -0.12s infinite alternate;
+  }
+  .lb-play .lb-head {
+    animation: lb-tilt 1.1s ease-in-out infinite alternate;
+  }
+  .lb-coffee .lb-forearm {
+    animation: lb-sip 5s ease-in-out infinite;
+  }
+  .lb-coffee .lb-cup {
+    animation: lb-level 5s ease-in-out infinite;
+  }
+  .lb-coffee .lb-head {
+    animation: lb-sip-head 5s ease-in-out infinite;
+  }
+  .lb-ready .lb-leg-b {
+    animation: lb-tap 1.1s ease-in-out infinite;
+  }
+  .lb-hop {
+    animation: lb-hop 0.5s;
+  }
+}
+@keyframes lb-beat {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(17deg);
+  }
+}
+@keyframes lb-sway {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+@keyframes lb-waddle {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+@keyframes lb-step {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-5px);
+  }
+}
+@keyframes lb-swing {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+@keyframes lb-wave {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes lb-hop {
+  40% {
+    transform: translateY(-16%);
+  }
+  80% {
+    transform: translateY(0);
+  }
+  90% {
+    transform: translateY(-4%);
+  }
+}
+@keyframes lb-jump {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes lb-breathe {
+  50% {
+    transform: scaleY(1.018);
+  }
+}
+@keyframes lb-nod-off {
+  0%,
+  100% {
+    transform: rotate(6deg) translateY(1px);
+  }
+  55% {
+    transform: rotate(9deg) translateY(3px);
+  }
+}
+@keyframes lb-tilt {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes lb-read {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  45%,
+  55% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes lb-key {
+  from {
+    transform: translate(0, -2px);
+  }
+  to {
+    transform: translate(1.5px, 1px);
+  }
+}
+@keyframes lb-sip-head {
+  0%,
+  45%,
+  100% {
+    transform: rotate(0);
+  }
+  60%,
+  80% {
+    transform: translate(2px, 3.5px) rotate(5deg);
+  }
+}
+@keyframes lb-tap {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  28% {
+    transform: translateY(-3.5px);
+  }
+}
+@keyframes lb-sip {
+  0%,
+  42%,
+  100% {
+    transform: rotate(38deg);
+  }
+  60%,
+  80% {
+    transform: rotate(-9deg);
+  }
+}
+@keyframes lb-level {
+  0%,
+  42%,
+  100% {
+    transform: rotate(-38deg);
+  }
+  60%,
+  80% {
+    transform: translate(1px, -1.5px) rotate(15deg);
   }
 }

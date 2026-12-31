@@ -1,24 +1,10 @@
 import { useEffect, useState } from "react";
-import { drawWithPen, stray } from "./penLine";
+import { Pen } from "./Pen";
+import { stray } from "./penLine";
+import { circle, COAT, CURLS, INK, MOUTH, SKIN, spiral, star, WIG } from "./shapes";
 
 /** What Bach is doing: awake (start), pleased, listening to a file, asleep (an empty list), thinking (something is in the way) */
 export type BachMood = "awake" | "happy" | "listening" | "asleep" | "thinking";
-
-/** His lines stay near black in the dark too: he's a drawing, not a control */
-const INK = "#23202b";
-const WIG = "#f7f4ee";
-const COAT = "#b3a4e4";
-const SKIN = "#f6d3bb";
-const MOUTH = "#c9727a";
-
-const CURLS: [x: number, y: number, r: number][] = [
-  [18, 72, 9],
-  [82, 72, 9],
-  [16, 56, 10],
-  [84, 56, 10],
-  [19, 39, 10],
-  [81, 39, 10],
-];
 
 const BROWS: Record<BachMood, string> = {
   awake: "M33 47l11 2M67 47l-11 2",
@@ -28,31 +14,6 @@ const BROWS: Record<BachMood, string> = {
   thinking: "M33 49l11 1M67 43q-5-4-11 0",
 };
 
-/** Curves given point by point, which the pen draws the quickest */
-const curve = (n: number, at: (t: number) => [x: number, y: number]) =>
-  `M${Array.from({ length: n + 1 }, (_, i) =>
-    at(i / n)
-      .map((v) => v.toFixed(2))
-      .join(" ")
-  ).join("L")}`;
-
-const circle = (x: number, y: number, r: number) =>
-  curve(Math.max(24, Math.round(r * 9)), (t) => [
-    x - r * Math.cos(t * Math.PI * 2),
-    y - r * Math.sin(t * Math.PI * 2),
-  ]) + "z";
-
-/** The hair of a curl, wound up from its rim to its middle; the two sides mirror each other */
-const spiral = (x: number, y: number, r: number) =>
-  curve(56, (t) => {
-    const angle = (x < 50 ? 1 : -1) * t * Math.PI * 3.1 + 1.9;
-    const far = r * (0.82 - 0.68 * t);
-    return [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
-  });
-
-/** A star of four points around (0, 0) */
-const star = (s: number) =>
-  `M0 ${-s}q${s * 0.18} ${s * 0.82} ${s} ${s}q${-s * 0.82} ${s * 0.18} ${-s} ${s}q${-s * 0.18} ${-s * 0.82} ${-s} ${-s}q${s * 0.82} ${-s * 0.18} ${s} ${-s}z`;
 const STARS: [x: number, y: number, size: number][] = [
   [6, 26, 8],
   [95, 18, 10],
@@ -175,17 +136,27 @@ export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood 
             <text className="bach-z" y="4" fontSize="19">
               z
             </text>
-            <text className="bach-z" y="3" fontSize="14">
+            <text className="bach-z" y="3" fontSize="16">
+              z
+            </text>
+            <text className="bach-z" y="3" fontSize="13">
               z
             </text>
           </g>
         </g>
       )}
       {mood === "listening" && (
-        <g transform="translate(96 10)" textAnchor="middle">
-          <text className="bach-note" y="7" fontSize="20" fill="var(--color-text)">
-            ♪
-          </text>
+        <g textAnchor="middle" fill="var(--color-text)">
+          <g transform="translate(96 10)">
+            <text className="bach-note" y="7" fontSize="20">
+              ♪
+            </text>
+          </g>
+          <g transform="translate(111 -4)">
+            <text className="bach-note" y="6" fontSize="16">
+              ♪
+            </text>
+          </g>
         </g>
       )}
       {mood === "happy" && (size ?? 200) >= ROOM_FOR_STARS && (
@@ -200,17 +171,6 @@ export function Bach({ size, mood = "awake" }: { size?: number; mood?: BachMood 
         </g>
       )}
     </svg>
-  );
-}
-
-/** A line of the drawing, or a shape coloured in. `still`: it's drawn around its own (0, 0), apart from the face */
-function Pen(props: { d: string; width: number; fill?: string; ink?: string; still?: boolean }) {
-  const { shape, ink } = drawWithPen(props.d, props.width, props.still ?? false);
-  return (
-    <>
-      {props.fill && <path d={shape} fill={props.fill} />}
-      <path d={ink} fill={props.ink ?? INK} />
-    </>
   );
 }
 

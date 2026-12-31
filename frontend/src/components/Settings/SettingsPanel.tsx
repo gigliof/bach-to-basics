@@ -1,6 +1,6 @@
-import { appFile } from "../../utils/site";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useAppStore } from "../../store/useAppStore";
+import { SettingsBach } from "../Bach/SettingsBach";
+import { useSurprise } from "../Bach/useSurprise";
 import { SubHead } from "./controls";
 import {
   CountIn,
@@ -19,6 +19,7 @@ import { GROUPS, type Group } from "./groupList";
  */
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [group, setGroup] = useState<Group | null>(null);
+  const surprise = useSurprise(open);
   // It opens on the first page
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -128,7 +129,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           ref={bodyRef}
           style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "6px 20px 18px" }}
         >
-          {group ? <group.Body /> : <FirstPage onEnter={enter} />}
+          {group ? (
+            <group.Body />
+          ) : (
+            <FirstPage onEnter={enter} bach={<SettingsBach open={open} surprise={surprise} />} />
+          )}
         </div>
       </div>
     </>
@@ -183,8 +188,7 @@ const LINES = {
   strokeLinejoin: "round",
 } as const;
 
-function FirstPage({ onEnter }: { onEnter: (g: Group) => void }) {
-  const dark = useAppStore((s) => s.settings.theme === "dark");
+function FirstPage({ onEnter, bach }: { onEnter: (g: Group) => void; bach: ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
       <Instrument />
@@ -259,22 +263,7 @@ function FirstPage({ onEnter }: { onEnter: (g: Group) => void }) {
         </svg>
         Buy me a metronome
       </a>
-      {/* At the foot of the panel; right under the button when there's no room */}
-      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", paddingTop: 16 }}>
-        <a
-          href="https://github.com/gigliof/bach-to-basics"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ lineHeight: 0 }}
-        >
-          <img
-            src={appFile(dark ? "logo-header-dark.png" : "logo-header.png")}
-            alt="Bach to Basics on GitHub"
-            draggable={false}
-            style={{ height: 50, width: "auto", display: "block" }}
-          />
-        </a>
-      </div>
+      {bach}
     </div>
   );
 }
