@@ -18,7 +18,7 @@ A piano practice app that runs in your browser. Open a **MIDI file**, a **MusicX
 
 [![Bach to Basics demo](docs/demo.gif)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/demo.gif)
 
-| Sheet music, colour by pitch                                                                                                                                               | Both views, dark theme                                                                                                                                                     | Hands, fingering and falling notes                                                                                                                                                |
+| Sheet music, colour by pitch                                                                                                                                               | Score and falling notes                                                                                                                                                    | Hands, fingering and falling notes                                                                                                                                                |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Sheet music with each note name in its own colour](docs/screenshot-sheet.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-sheet.jpg) | [![Sheet music above the falling notes in the dark theme](docs/screenshot-all.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-all.jpg) | [![Two hands playing the falling notes, with finger numbers](docs/screenshot-hands.jpg)](https://raw.githubusercontent.com/gigliof/bach-to-basics/main/docs/screenshot-hands.jpg) |
 | **Mistakes after a test**                                                                                                                                                  | **Today's practice**                                                                                                                                                       | **Your library**                                                                                                                                                                  |
@@ -32,12 +32,12 @@ It's the same app each time: the same views, practice tools, exercises and expor
 
 |                                | [Online](https://gigliof.github.io/bach-to-basics/) | [Docker](#docker)                             | [From the code](#from-the-code)                       |
 | ------------------------------ | --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
-| **Best for**                   | Starting now, on a computer or iPad                 | Reading PDFs and photos, on your own computer | Changing the app, or reading PDFs and photos on a Mac |
+| **Best for**                   | Starting now, on a computer, tablet or phone        | Reading PDFs and photos, on your own computer | Changing the app, or reading PDFs and photos on a Mac |
 | **To install**                 | Nothing                                             | Docker                                        | Node.js, pnpm and Python                              |
 | **MIDI, MusicXML, ABC, audio** | Yes                                                 | Yes                                           | Yes                                                   |
 | **PDF and photos**             | No                                                  | Yes, with [Audiveris](#pdf-and-photo-import)  | Yes, with [Audiveris](#pdf-and-photo-import)          |
 | **Unusual MIDI or MusicXML**   | A few open only in part                             | The app's server helps with them              | The app's server helps with them                      |
-| **Updates**                    | Always the latest version                           | When you download the new version             | When you download the new version                     |
+| **Updates**                    | By itself; the app says when there is one           | When you download the new version             | When you download the new version                     |
 
 Your songs stay in the browser you use, whichever way you choose, so each address has its own library. To take yours from one to another, use **Back up** and **Restore** in Settings.
 
@@ -54,18 +54,18 @@ Your songs stay in the browser you use, whichever way you choose, so each addres
 
 ### Three views
 
-- **Notes** (falling notes), **Sheet** (sheet music with a cursor, and optional note and chord names) or **Both**.
+- **Notes** (falling notes), **Sheet** (sheet music with a cursor, and optional note and chord names) or **Both**. The sheet scrolls or turns its pages, and the piano's left pedal can turn them too.
 - An **88-key piano**, in 3D or flat, lights up what's playing and what you play. **Two animated hands** play the piece on it: a guide, as the odd fast leap can look unnatural.
 - Light or dark, five colour themes or your own, and **Colour by pitch**. **Focus** (F) leaves only the music, full screen.
 
 ### Practice
 
 - **Wait mode** stops until you play the right notes, for either hand or both.
-- **Tests** score each hand, mark your mistakes on the sheet, and take the hardest bars step by step, from slow to full speed.
+- **Tests** score each hand, mark your mistakes on the sheet, and take the hardest bars from slow to full speed.
 - **Play from memory**: the sheet disappears bar by bar as you learn it.
-- **Easier versions** (Medium and Easy) and **easier keys**, with fewer black keys, for any piece.
-- **Loop** with a **speed trainer**, tempo from 25 to 200%, transpose, count-in, volume per hand and a metronome.
-- **Play with a YouTube video** of the piece: the sheet follows it. On a computer the app can listen and match the bars by itself; anywhere else, the iPad included, tap the start of each bar.
+- **Easier versions** and **easier keys**, with fewer black keys, for any piece.
+- **Loop**, **speed trainer**, tempo from 25 to 200%, transpose, count-in and metronome.
+- **Play with a YouTube video**: the sheet follows it. On a computer the app can match the bars by listening; elsewhere, tap the start of each bar.
 - **Stats**: days in a row, minutes per day and your most practised songs.
 
 ### Exercises
@@ -87,14 +87,14 @@ From Pre-Grade to Grade 5:
 
 - **MIDI keyboards** over USB or Bluetooth, and five sampled instruments, with the sustain pedal.
 - **Export** to MIDI, MusicXML, PDF, MP3 or WAV, or **print** the sheet with your drawings.
-- **Installable** as an app, and usable offline once loaded.
+- **Installable** as an app, usable offline once loaded, and laid out for phones too.
 - **Private**: your songs and scores stay on your device, and nothing is collected. Files leave the browser only to be converted by your own copy of the app's server; online there isn't one. YouTube is contacted only when you open a video. **Clear all data** erases everything.
 
 ## Getting started
 
 ### Online
 
-Open **[gigliof.github.io/bach-to-basics](https://gigliof.github.io/bach-to-basics/)**. To keep it as an app, install it from the browser's menu, or with **Share > Add to Home Screen** on the iPad.
+Open **[gigliof.github.io/bach-to-basics](https://gigliof.github.io/bach-to-basics/)**. To keep it as an app, install it from the browser's menu, or with **Share > Add to Home Screen** on the iPad or iPhone.
 
 ### Docker
 
@@ -132,7 +132,7 @@ The older `audiveris.jar`, placed in `backend/bin/`, works too, with Java 17+.
 
 ## Browser support
 
-Any modern browser runs the app. A **MIDI keyboard** needs Web MIDI: Chrome, Edge, Brave or Arc on a computer. Safari and Firefox don't support it, nor does any usual browser on the iPad: there, open the app in **MIDIWeb Browser** or **Web MIDI Browser** (App Store) and pair the piano from it.
+Any modern browser runs the app. A **MIDI keyboard** needs Web MIDI: Chrome, Edge, Brave or Arc on a computer. Safari and Firefox don't support it, nor does any usual browser on the iPad or iPhone: there, open the app in **MIDIWeb Browser** or **Web MIDI Browser** (App Store) and pair the piano from it.
 
 ## Hosting your own copy publicly
 
