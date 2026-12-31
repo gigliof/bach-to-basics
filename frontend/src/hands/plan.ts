@@ -1,6 +1,7 @@
 /** Plans what both hands do over a whole song, ready to be drawn at any moment. */
 import { Vector3 } from "three";
-import { assignHands, withoutDoubles, type HandNote } from "./assign";
+import { assignHands, withoutDoubles } from "./assign";
+import { type HandNote } from "./chords";
 import { clamp, keyX } from "./geometry";
 import {
   FINGERS,

@@ -168,7 +168,7 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
       if (note?.pitch) {
         const midi = midiOf(note.pitch);
         void syncEngine.wakeAudio();
-        syncEngine.playMidi(midi, 80, { audition: true });
+        void syncEngine.playMidi(midi, 80, { audition: true });
         setTimeout(() => syncEngine.stopMidi(midi), 500);
       }
     },

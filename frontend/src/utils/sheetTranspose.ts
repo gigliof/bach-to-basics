@@ -48,9 +48,7 @@ export function applySheetTranspose(score: Score, semitones: number, useFlats: b
               // An accidental written for the original key (e.g. a forced flat)
               // would be wrong in the new one: let the key decide the spelling.
               if (!writtenAccidental.has(note)) writtenAccidental.set(note, note.accidentalMode);
-              note.accidentalMode = (
-                semitones === 0 ? writtenAccidental.get(note)! : 0
-              ) as Note["accidentalMode"];
+              note.accidentalMode = semitones === 0 ? writtenAccidental.get(note)! : 0;
             }
       }
     }

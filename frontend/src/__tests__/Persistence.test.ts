@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MusicDocument } from "@bach-to-basics/shared";
 import { DEFAULT_SETTINGS, type AppSettings } from "../store/useAppStore";
 import { CHOICES } from "../store/settingsLimits";
-import { isRestorable, mergeStoredSettings, serializeSettings } from "../store/persistence";
+import {
+  clearAllData,
+  isRestorable,
+  mergeStoredSettings,
+  serializeSettings,
+} from "../store/persistence";
 
 const defaults = {
   theme: "dark",
@@ -109,5 +114,40 @@ describe("last song", () => {
     expect(isRestorable(null)).toBe(false);
     expect(isRestorable({ notes: [] } as unknown as MusicDocument)).toBe(false);
     expect(isRestorable({ notes: [{}] } as unknown as MusicDocument)).toBe(true);
+  });
+});
+
+describe("clearAllData", () => {
+  it("leaves alone what other projects keep on the same site", async () => {
+    const own = "https://me.example/bach-to-basics/";
+    const names = [
+      "smplr-samples",
+      "listening",
+      `workbox-precache-v2-${own}`,
+      "workbox-precache-v2-https://me.example/other/",
+      "other-project",
+    ];
+    const deleted: string[] = [];
+    const gone: string[] = [];
+    const worker = (scope: string) => ({ scope, unregister: async () => gone.push(scope) });
+    vi.stubEnv("BASE_URL", "/bach-to-basics/");
+    vi.stubGlobal("window", {
+      location: { origin: "https://me.example" },
+      localStorage: { length: 0, key: () => null, removeItem: () => {} },
+    });
+    vi.stubGlobal("caches", {
+      keys: async () => names,
+      delete: async (name: string) => deleted.push(name),
+    });
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        getRegistrations: async () => [worker(own), worker("https://me.example/other/")],
+      },
+    });
+    await clearAllData();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    expect(deleted).toEqual(names.slice(0, 3));
+    expect(gone).toEqual([own]);
   });
 });

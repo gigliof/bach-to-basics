@@ -17,7 +17,9 @@ export class MidiClock {
   private _tempoMultiplier = 1.0;
   private _startOffset = 0; // doc-seconds we started / seeked from
 
-  get tempoMultiplier() { return this._tempoMultiplier; }
+  get tempoMultiplier() {
+    return this._tempoMultiplier;
+  }
 
   set tempoMultiplier(v: number) {
     const current = this.currentSeconds; // preserve position
@@ -26,7 +28,9 @@ export class MidiClock {
     this._startOffset = current - Tone.getTransport().seconds * this._tempoMultiplier;
   }
 
-  onTick(cb: TickCallback) { this.onTickCb = cb; }
+  onTick(cb: TickCallback) {
+    this.onTickCb = cb;
+  }
 
   async start(offsetDocSeconds = 0) {
     await Tone.start();
@@ -43,8 +47,12 @@ export class MidiClock {
     Tone.getTransport().start();
   }
 
-  pause()  { Tone.getTransport().pause(); }
-  resume() { Tone.getTransport().start(); }
+  pause() {
+    Tone.getTransport().pause();
+  }
+  resume() {
+    Tone.getTransport().start();
+  }
 
   stop() {
     Tone.getTransport().stop();
@@ -74,6 +82,6 @@ export class MidiClock {
   }
 
   get state(): "started" | "stopped" | "paused" {
-    return Tone.getTransport().state as "started" | "stopped" | "paused";
+    return Tone.getTransport().state;
   }
 }

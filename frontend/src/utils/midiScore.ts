@@ -117,7 +117,7 @@ export function sheetOf(doc: MusicDocument, composer: string | null = null): str
       start: n.startTick / doc.ppq,
       end: (n.startTick + Math.max(1, n.durationTick)) / doc.ppq,
       velocity: n.velocity,
-      hand: hands[i] as Hand,
+      hand: hands[i],
     }))
     .sort((a, b) => a.start - b.start || a.midi - b.midi);
   // A key struck again while it's held: the first one ends there

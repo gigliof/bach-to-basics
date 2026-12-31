@@ -138,7 +138,7 @@ export function SheetMusicView() {
       attributeFilter: ["style"],
     });
 
-    import("@coderline/alphatab").then((alphaTab) => {
+    void import("@coderline/alphatab").then((alphaTab) => {
       if (!containerRef.current) return;
       const { AlphaTabApi } = alphaTab;
       alphaTabRef.current = alphaTab;
@@ -186,7 +186,7 @@ export function SheetMusicView() {
           enableUserInteraction: true,
           scrollMode: 0, // we drive scrolling ourselves
         },
-      } as never);
+      });
 
       apiRef.current = api;
 
@@ -442,7 +442,7 @@ export function SheetMusicView() {
       const box = findHoveredNote(noteBoxesRef.current, clientX - host.left, clientY - host.top);
       if (!box) return;
       // Just to hear it: not counted as playing along (accuracy, tests, wait mode)
-      syncEngine.playMidi(box.midi, 80, { audition: true });
+      void syncEngine.playMidi(box.midi, 80, { audition: true });
       setTimeout(() => syncEngine.stopMidi(box.midi), 500);
     };
     let lastPointer = "mouse";
@@ -546,8 +546,7 @@ export function SheetMusicView() {
     // only need an explicit render() here for live layout-mode switches.
     if (!apiRef.current || !scoreLoaded.current) return;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (apiRef.current.settings as any).display.stretchForce = stretchForceRef.current;
+      apiRef.current.settings.display.stretchForce = stretchForceRef.current;
       apiRef.current.render();
     } catch {
       /* ignore */
@@ -560,8 +559,7 @@ export function SheetMusicView() {
     // Apply the correct stretchForce before every load so AlphaTab uses it
     // in the render it triggers internally.
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (apiRef.current.settings as any).display.stretchForce = stretchForceRef.current;
+      apiRef.current.settings.display.stretchForce = stretchForceRef.current;
     } catch {
       /* ignore */
     }

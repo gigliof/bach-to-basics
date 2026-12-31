@@ -823,7 +823,7 @@ export class FallingNotesRenderer {
         lbl.text = String(i + 1);
         lbl.y = y - 10;
       }
-      for (let i = li; i < labels.length; i++) (labels[i] as PIXI.Text).visible = false;
+      for (let i = li; i < labels.length; i++) labels[i].visible = false;
     } else {
       for (const c of this.measureLayer.children) (c as PIXI.Text).visible = false;
     }

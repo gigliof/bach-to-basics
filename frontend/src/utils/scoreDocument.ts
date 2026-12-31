@@ -26,7 +26,6 @@ import {
   nominal,
   playOrder,
   readScore,
-  type HeardNote,
   type Score,
   type ScoreBar,
   type ScoreNote,
@@ -34,6 +33,8 @@ import {
 
 const PPQ = 480;
 const DEFAULT_BPM = 100;
+const MIN_BPM = 5;
+const MAX_BPM = 1000;
 const DEFAULT_VELOCITY = 80;
 /** A <sound dynamics> is a percentage of this */
 const FULL_VELOCITY = 90;
@@ -58,7 +59,12 @@ function soundsOf(score: Score, bar: ScoreBar): Sound[] {
       }
       const number = (name: string) =>
         Number(new RegExp(`\\b${name}="([\\d.]+)"`).exec(m[0])?.[1]) || null;
-      return { offset, tempo: number("tempo"), dynamics: number("dynamics") };
+      const tempo = number("tempo");
+      return {
+        offset,
+        tempo: tempo && Math.min(MAX_BPM, Math.max(MIN_BPM, tempo)),
+        dynamics: number("dynamics"),
+      };
     })
     .sort((a, b) => a.offset - b.offset);
 }
@@ -136,7 +142,7 @@ export function scoreDocument({
       same.finger ??= n.finger;
     }
   };
-  for (const h of heardNotes(score) as HeardNote[])
+  for (const h of heardNotes(score))
     put(h.bar, {
       midi: h.midi,
       offset: h.offset,
@@ -225,7 +231,7 @@ export function scoreDocument({
     title,
     sourceType: "musicxml",
     musicXml: xml,
-    midiBuffer: midi.slice().buffer as ArrayBuffer,
+    midiBuffer: midi.slice().buffer,
     notes,
     totalDuration: notes.reduce((end, n) => Math.max(end, n.endSeconds), 0),
     youtubeId: null,

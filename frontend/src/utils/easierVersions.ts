@@ -90,7 +90,7 @@ export function makeVersion(
   }
   return {
     musicXml,
-    midiBuffer: buildEasierMidi(original, simple, original.title).slice().buffer as ArrayBuffer,
+    midiBuffer: buildEasierMidi(original, simple, original.title).slice().buffer,
     notes,
     fingeringVersion: "none",
     // Drawings stay where they are when it's made again

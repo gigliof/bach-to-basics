@@ -7,6 +7,8 @@
  */
 
 export const TICKS = 960;
+/** Longer than any bar (99 whole notes): only a damaged file says so */
+const LONGEST = 99 * 4 * TICKS;
 export type Step = "C" | "D" | "E" | "F" | "G" | "A" | "B";
 export const STEPS: Step[] = ["C", "D", "E", "F", "G", "A", "B"];
 const SEMITONES: Record<Step, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -128,7 +130,8 @@ export function readScore(xml: string): Score {
           divisions = Number(child(text, "divisions")) || divisions;
           const beats = (child(text, "beats") ?? "").split("+").reduce((n, b) => n + Number(b), 0);
           const type = Number(child(text, "beat-type"));
-          if (beats > 0 && type > 0) time = { beats, type };
+          if (beats > 0 && Number.isFinite(beats) && type >= 1 && type <= 128)
+            time = { beats, type };
           for (const k of text.matchAll(/<key\b([^>]*)>[\s\S]*?<\/key>/g)) {
             const value = Number(child(k[0], "fifths")) || 0;
             const staff = /number="(\d+)"/.exec(k[1]);
@@ -140,7 +143,8 @@ export function readScore(xml: string): Score {
           continue;
         }
         const kind = e[1] as ScoreItem["kind"];
-        const duration = ((Number(child(text, "duration")) || 0) * TICKS) / divisions;
+        const written = ((Number(child(text, "duration")) || 0) * TICKS) / divisions;
+        const duration = Math.min(LONGEST, Math.max(0, written));
         if (kind !== "note") {
           now = Math.max(0, now + (kind === "forward" ? duration : -duration));
           items.push({ kind, from, to, text, duration });

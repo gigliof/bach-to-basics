@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Matrix4, Vector3 } from "three";
-import { assignFingers, assignHands, chordsOf, type HandNote } from "../hands/assign";
+import { assignFingers, assignHands } from "../hands/assign";
+import { chordsOf, type HandNote } from "../hands/chords";
 import { DIP, KEY, keyCentre, keyX } from "../hands/geometry";
 import { FINGERS, createHand, type FingerNumber } from "../hands/kinematics";
 import { frameAt, planHands, planMotions, viewAt } from "../hands/plan";

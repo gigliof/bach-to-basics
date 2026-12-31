@@ -557,7 +557,7 @@ export class PianoKeyboard {
     if (!state) return;
     if (source === "playback") {
       state.playbackActive = true;
-      state.hand = note.hand === "unknown" ? null : (note.hand as "left" | "right");
+      state.hand = note.hand === "unknown" ? null : note.hand;
       state.finger = note.finger;
     } else {
       state.inputActive = true;

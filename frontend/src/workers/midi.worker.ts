@@ -87,6 +87,7 @@ self.onmessage = (e: MessageEvent<Request>) => {
       const hand = trackHands[trackIdx];
 
       for (const note of track.notes) {
+        if (note.midi > 127) continue; // only in a damaged file
         notes.push({
           id: `n${idCounter++}`,
           midi: note.midi,
@@ -105,7 +106,8 @@ self.onmessage = (e: MessageEvent<Request>) => {
 
     notes.sort((a, b) => a.startSeconds - b.startSeconds);
 
-    const totalDuration = notes.length > 0 ? Math.max(...notes.map((n) => n.endSeconds)) : 0;
+    const totalDuration = notes.reduce((end, n) => Math.max(end, n.endSeconds), 0);
+    if (!Number.isFinite(totalDuration)) throw new Error("Bad MIDI file: it has no time");
 
     // ── Sustain pedal (CC64) to sustain ranges ───────────────────────────────
     // @tonejs/midi normalises CC values to 0-1; ≥0.5 means pedal is depressed.

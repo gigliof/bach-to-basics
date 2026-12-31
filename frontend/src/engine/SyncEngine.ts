@@ -562,7 +562,7 @@ class SyncEngine {
     this.videoMap = map;
     if (!this.video) return;
     if (matched && this._state.status !== "playing") {
-      if (this._state.currentSeconds > 0) this.video.seek(map!.toVideo(this._state.currentSeconds));
+      if (this._state.currentSeconds > 0) this.video.seek(map.toVideo(this._state.currentSeconds));
       else this.videoToStart();
     }
     if (this._state.status !== "playing") return;
@@ -867,14 +867,14 @@ class SyncEngine {
   /** In a test, is this note the player's (so the app shows it but doesn't play it)? */
   private isTestNote(note: NoteEvent): boolean {
     if (!this.testHands) return false;
-    return note.hand === "unknown" || this.testHands.has(note.hand as "left" | "right");
+    return note.hand === "unknown" || this.testHands.has(note.hand);
   }
 
   /** Is this note one the player must play themselves in wait mode? (Read at fire time.) */
   private isWaitTarget(note: NoteEvent): boolean {
     if (!this._state.waitMode) return false;
     const { activeHands, waitForHand } = this._state;
-    if (note.hand !== "unknown" && !activeHands.has(note.hand as "left" | "right")) return false;
+    if (note.hand !== "unknown" && !activeHands.has(note.hand)) return false;
     // When waitForHand restricts to one hand, ignore notes from the other hand
     if (waitForHand !== "both" && note.hand !== "unknown" && note.hand !== waitForHand)
       return false;
@@ -1082,8 +1082,7 @@ class SyncEngine {
 
       // Read activeHands at fire-time so hand toggles take effect immediately
       // (not at schedule-time, which would lag up to LOOKAHEAD_DOC_SECONDS).
-      const isActive = () =>
-        note.hand === "unknown" || this._state.activeHands.has(note.hand as "left" | "right");
+      const isActive = () => note.hand === "unknown" || this._state.activeHands.has(note.hand);
       // In wait mode the player performs target notes themselves - show them,
       // but don't play them (avoids doubling a piano that has its own sound).
       const isHeard = () => !this.isWaitTarget(note) && !this.isTestNote(note);

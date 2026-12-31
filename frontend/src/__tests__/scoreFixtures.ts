@@ -23,9 +23,7 @@ export function perform(xml: string): NoteEvent[] {
   new alphaTab.midi.MidiFileGenerator(load(xml), settings, handler).generate();
   const open = new Map<string, number[]>();
   const notes: NoteEvent[] = [];
-  const events = file.events
-    .filter((e) => e instanceof alphaTab.midi.NoteEvent)
-    .map((e) => e as alphaTab.midi.NoteEvent);
+  const events = file.events.filter((e) => e instanceof alphaTab.midi.NoteEvent).map((e) => e);
   for (const e of [...events].sort(
     (a, b) =>
       a.tick - b.tick ||

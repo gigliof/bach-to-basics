@@ -94,7 +94,7 @@ export function CountIn() {
           { value: 2, label: "2", title: "Two bars" },
         ]}
         value={useSetting("countInBars")}
-        onChange={(n) => update({ countInBars: n as 0 | 1 | 2 })}
+        onChange={(n) => update({ countInBars: n })}
       />
     </Row>
   );
@@ -437,7 +437,7 @@ export function Keyboard() {
           ]}
           value={threeD ? "3d" : "2d"}
           onChange={(v) => {
-            if (!hands) update({ keyboardStyle: v as "2d" | "3d" });
+            if (!hands) update({ keyboardStyle: v });
           }}
         />
       </Row>
@@ -792,7 +792,7 @@ export function Practice() {
             { value: "right", label: "Right", title: "The right hand; the left plays by itself" },
           ]}
           value={useSetting("waitForHand")}
-          onChange={(v) => update({ waitForHand: v as AppSettings["waitForHand"] })}
+          onChange={(v) => update({ waitForHand: v })}
         />
       </Row>
       <SwitchRow

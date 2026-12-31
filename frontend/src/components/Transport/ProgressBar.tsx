@@ -89,8 +89,8 @@ export function ProgressBar() {
             <div
               className="absolute top-0 h-full"
               style={{
-                left: `${(loopStart! / total) * 100}%`,
-                width: `${((loopEnd! - loopStart!) / total) * 100}%`,
+                left: `${(loopStart / total) * 100}%`,
+                width: `${((loopEnd - loopStart) / total) * 100}%`,
                 background: "var(--color-accent)",
                 opacity: 0.25,
               }}

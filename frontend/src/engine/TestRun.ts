@@ -35,7 +35,7 @@ export function startTestRun(opts: TestRunOptions): () => void {
   // (The first note after the section can sound just as it ends: it doesn't count)
   const isScored = (n: NoteEvent) =>
     n.startSeconds < opts.toSeconds - AT_END_SECONDS &&
-    (n.hand === "unknown" || opts.hands.has(n.hand as TestHand));
+    (n.hand === "unknown" || opts.hands.has(n.hand));
   let active = true;
   // Where the piece is between two notes, counted from the last one
   let last: { at: number; seconds: number } | null = null;
@@ -50,7 +50,7 @@ export function startTestRun(opts: TestRunOptions): () => void {
       until: at + ms,
     };
     const { id, midi } = n;
-    const hand = n.hand as TestHand | "unknown";
+    const hand = n.hand;
     scorer.noteStarted({ id, midi, hand }, at, isScored(n), ornament);
     push();
   };

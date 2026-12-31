@@ -280,7 +280,7 @@ export function TransportControls(tools: ToolsMenuProps) {
               >
                 <LoopIcon />
                 {loopActive ? (
-                  `${formatTime(loopStart!)}-${formatTime(loopEnd!)}`
+                  `${formatTime(loopStart)}-${formatTime(loopEnd)}`
                 ) : (
                   <span className="hidden min-[900px]:inline">Loop</span>
                 )}

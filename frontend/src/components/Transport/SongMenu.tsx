@@ -71,11 +71,11 @@ export function SongMenu() {
 
   const openFile = (file: File) => {
     const kind = fileKind(file.name);
-    if (kind === "midi") loadMidiFile(file);
-    else if (kind === "musicxml") loadMusicXmlFile(file);
+    if (kind === "midi") void loadMidiFile(file);
+    else if (kind === "musicxml") void loadMusicXmlFile(file);
     else if (kind === "abc") void useAppStore.getState().loadAbcFile(file);
     else if (kind === "scan") openScanFile(file);
-    else if (kind === "audio") loadAudioFile(file);
+    else if (kind === "audio") void loadAudioFile(file);
     else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
   };
 

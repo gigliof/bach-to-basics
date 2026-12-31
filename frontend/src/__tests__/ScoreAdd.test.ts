@@ -145,7 +145,7 @@ describe("ties, triplets and hands", () => {
       const d = fixed(plain, find(xml, bar, name, nth), { kind: "tie" });
       expect(d.doc.notes).toHaveLength(plain.notes.length - 1);
       expect(heard(d.doc.notes)).toEqual(same(d.doc));
-      const off = fixed(d.doc, d.id!, { kind: "tie" }).doc;
+      const off = fixed(d.doc, d.id, { kind: "tie" }).doc;
       expect(off.musicXml).toBe(xml);
       expect(heard(off.notes)).toEqual(heard(plain.notes));
     }

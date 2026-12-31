@@ -3,7 +3,7 @@
  * goes to the other hand when that saves a wild leap, a chord too wide for one
  * hand, or hands crossing on neighbouring keys. Everything else stays put.
  */
-import { chordsOf, type HandNote } from "./assign";
+import { chordsOf, type HandNote } from "./chords";
 import { KEY, keyCentre } from "./geometry";
 import type { Side } from "./kinematics";
 

@@ -93,23 +93,22 @@ const note = (
   channel: 0,
 });
 
-const doc = (notes: NoteEvent[]): MusicDocument =>
-  ({
-    id: "t",
-    title: "t",
-    sourceType: "midi",
-    musicXml: null,
-    midiBuffer: null,
-    notes,
-    tempoMap: [{ tick: 0, bpm: 120 }],
-    timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
-    totalDuration: 30,
-    ppq: 480,
-    keySignature: null,
-    youtubeId: null,
-    youtubeSyncOffset: 0,
-    fingeringVersion: "none",
-  }) as MusicDocument;
+const doc = (notes: NoteEvent[]): MusicDocument => ({
+  id: "t",
+  title: "t",
+  sourceType: "midi",
+  musicXml: null,
+  midiBuffer: null,
+  notes,
+  tempoMap: [{ tick: 0, bpm: 120 }],
+  timeSignatures: [{ tick: 0, numerator: 4, denominator: 4 }],
+  totalDuration: 30,
+  ppq: 480,
+  keySignature: null,
+  youtubeId: null,
+  youtubeSyncOffset: 0,
+  fingeringVersion: "none",
+});
 
 type Internals = { _state: { status: string; currentSeconds: number }; onTick(s: number): void };
 const eng = syncEngine as unknown as Internals;

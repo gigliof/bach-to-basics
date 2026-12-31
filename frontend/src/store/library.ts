@@ -188,7 +188,7 @@ export const importedSongs = (entries: SongEntry[]): SongEntry[] =>
 /** The library as shown: filtered by the search text and favourites, then sorted */
 export function visibleSongs(
   entries: SongEntry[],
-  { query = "", favoritesOnly = false, sort = "recent" as LibrarySort } = {}
+  { query = "", favoritesOnly = false, sort = "recent" } = {}
 ): SongEntry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (e: SongEntry) => {

@@ -218,7 +218,7 @@ export function buildScore(score: ExerciseScore): MusicDocument {
     title,
     sourceType: "musicxml",
     musicXml: buildMusicXml(score),
-    midiBuffer: midi.slice().buffer as ArrayBuffer,
+    midiBuffer: midi.slice().buffer,
     notes,
     totalDuration: Math.max(...notes.map((n) => n.endSeconds)),
     youtubeId: null,

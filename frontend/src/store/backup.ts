@@ -68,7 +68,7 @@ function fromBase64(b64: string): ArrayBuffer {
 export function encodeBinary(value: unknown): unknown {
   if (value instanceof ArrayBuffer) return { __b64: toBase64(value) } satisfies Encoded;
   if (ArrayBuffer.isView(value)) {
-    const v = value as ArrayBufferView;
+    const v = value;
     return {
       __b64: toBase64(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) as ArrayBuffer),
     };

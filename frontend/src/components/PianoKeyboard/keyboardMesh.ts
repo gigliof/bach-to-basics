@@ -333,7 +333,7 @@ export class KeyboardMesh {
     if (!content || text.drawn === content) return;
     text.drawn = content;
     const texture = text.mesh.material.map as CanvasTexture;
-    const canvas = texture.image as HTMLCanvasElement;
+    const canvas = texture.image;
     const g = canvas.getContext("2d")!;
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.textAlign = "center";

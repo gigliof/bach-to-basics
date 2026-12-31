@@ -14,6 +14,13 @@ export function scoreText(bytes: ArrayBuffer): string {
 const MAX_BARS = 5000;
 const MAX_BEATS = 99;
 const MAX_REPEATS = 50;
+/** What a note's numbers can be. Beyond that it's no key of any piano, or never ends */
+const NOTE_LIMITS: Record<string, [low: number, high: number]> = {
+  octave: [0, 8],
+  alter: [-3, 3],
+  duration: [0, 1_000_000],
+  divisions: [0.01, 1_000_000],
+};
 
 /**
  * The score with its absurd numbers brought down: a bar of a billion beats, or
@@ -27,6 +34,12 @@ export function tameScore(xml: string): string {
   }
   const atMost = (max: number) => (number: string) => (Number(number) > max ? String(max) : number);
   return xml
+    .replace(/(<(octave|alter|duration|divisions)>)([^<]*)/g, (all, tag: string, name, text) => {
+      const [low, high] = NOTE_LIMITS[name as string];
+      const value = Number(text);
+      if (!text.trim() || (value >= low && value <= high)) return all;
+      return tag + (Number.isNaN(value) ? "" : Math.min(high, Math.max(low, value)));
+    })
     .replace(/<beats>[^<]*/g, (beats) => beats.replace(/\d+/g, atMost(MAX_BEATS)))
     .replace(/(<repeat\b[^>]*\btimes=["'])(\d+)/g, (_, before: string, times: string) =>
       before.concat(atMost(MAX_REPEATS)(times))

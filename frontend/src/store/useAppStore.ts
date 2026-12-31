@@ -484,7 +484,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   transposeSemitones: 0,
   speedTrainer: { enabled: false, startPct: 60, endPct: 100, stepPct: 5, currentPct: 60 },
   countInBars: 0,
-  impactStyle: "off" as ImpactStyle,
+  impactStyle: "off",
   sheetMusicWhiteBackground: false,
   // ── MIDIano-inspired additions ────────────────────────────────────────────
   scrollToSeek: false,
@@ -494,8 +494,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showSustainPedal: false,
   handVolume: { left: 1, right: 1 },
   // ── "Consider later" additions ────────────────────────────────────────────
-  instrument: "grand" as InstrumentId,
-  waitForHand: "both" as "left" | "right" | "both",
+  instrument: "grand",
+  waitForHand: "both",
   waitRequireHeld: false,
   trillFromAbove: false,
   playFilePedal: true,
@@ -1086,7 +1086,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       if (syncEngine.state.metronomeEnabled !== settings.metronomeEnabled)
         syncEngine.setMetronome(settings.metronomeEnabled);
-      syncEngine.play();
+      void syncEngine.play();
     },
     pause: () => syncEngine.pause(),
     stop: () => syncEngine.stop(),

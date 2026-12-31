@@ -1,41 +1,12 @@
 /** Which hand and which finger plays each note. */
 import { isBlackKey } from "@bach-to-basics/shared";
+import { chordsOf, TOGETHER, type Chord, type HandNote } from "./chords";
 import { clamp, keyCentre } from "./geometry";
 import { shareNotes } from "./share";
 import { FINGERS, type FingerNumber, type Side } from "./kinematics";
 
-/** A note as the hands see it: times in song seconds */
-export interface HandNote {
-  midi: number;
-  start: number;
-  end: number;
-  /** The song's own hand and finger, if it has them */
-  hand: Side | "unknown";
-  finger: FingerNumber | null;
-}
-
-/** Notes starting within this time are one chord */
-export const TOGETHER = 0.04;
 /** Wider than this (in white keys) can't be played at once */
 const WIDEST = 9.5;
-
-export interface Chord<N extends HandNote = HandNote> {
-  t: number;
-  /** Lowest first */
-  notes: N[];
-}
-
-/** `notes` must be sorted by start */
-export function chordsOf<N extends HandNote>(notes: N[]): Chord<N>[] {
-  const chords: Chord<N>[] = [];
-  for (const n of notes) {
-    const last = chords[chords.length - 1];
-    if (last && n.start - last.t <= TOGETHER) last.notes.push(n);
-    else chords.push({ t: n.start, notes: [n] });
-  }
-  for (const c of chords) c.notes.sort((a, b) => a.midi - b.midi);
-  return chords;
-}
 
 const spanOf = (notes: HandNote[]) =>
   notes.length ? keyCentre(notes[notes.length - 1].midi) - keyCentre(notes[0].midi) : 0;

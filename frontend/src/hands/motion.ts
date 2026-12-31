@@ -4,15 +4,8 @@
  */
 import { isBlackKey } from "@bach-to-basics/shared";
 import { Euler, Matrix4, Vector3 } from "three";
-import {
-  HELD,
-  assignFingers,
-  awkwardness,
-  chordsOf,
-  fingerSets,
-  nearestOthers,
-  type HandNote,
-} from "./assign";
+import { HELD, assignFingers, awkwardness, fingerSets, nearestOthers } from "./assign";
+import { chordsOf, type HandNote } from "./chords";
 import { BLACK_HEIGHT, DIP, KEY, clamp, keyCentre, keyX, smooth } from "./geometry";
 import {
   FINGERS,
@@ -335,7 +328,7 @@ export function planMotion(
   const neighbours = nearestOthers(chords, others, s);
   const fingers = assignFingers(chords, hand.side, neighbours);
   /** Where the free fingers of a chord have to stop, in metres */
-  const wallOf = (i: number) => (neighbours[i] === null ? null : neighbours[i]! * KEY);
+  const wallOf = (i: number) => (neighbours[i] === null ? null : neighbours[i] * KEY);
 
   // ── Which finger lands where, chord by chord ──────────────────────────────
   const played: PlayedNote[][] = chords.map((c, i) => {

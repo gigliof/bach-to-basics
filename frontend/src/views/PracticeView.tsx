@@ -175,7 +175,7 @@ export function PracticeView() {
   // AudioContext (suspended) and downloads samples in the background.
   useEffect(() => {
     syncEngine.audio.load().catch(() => {});
-    const preWarm = () => syncEngine.audio.load().catch(() => {});
+    const preWarm = () => void syncEngine.audio.load().catch(() => {});
     document.addEventListener("pointermove", preWarm, { once: true });
     return () => document.removeEventListener("pointermove", preWarm);
   }, []);
@@ -274,11 +274,11 @@ export function PracticeView() {
   const loadFile = useCallback(
     (file: File) => {
       const kind = fileKind(file.name);
-      if (kind === "midi") loadMidiFile(file);
-      else if (kind === "musicxml") loadMusicXmlFile(file);
+      if (kind === "midi") void loadMidiFile(file);
+      else if (kind === "musicxml") void loadMusicXmlFile(file);
       else if (kind === "abc") void useAppStore.getState().loadAbcFile(file);
       else if (kind === "scan") openScanFile(file);
-      else if (kind === "audio") loadAudioFile(file);
+      else if (kind === "audio") void loadAudioFile(file);
       else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
     },
     [loadMidiFile, loadMusicXmlFile, openScanFile, loadAudioFile]

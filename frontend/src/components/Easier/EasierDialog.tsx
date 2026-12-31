@@ -64,7 +64,7 @@ export function EasierDialog({ songId, onClose }: { songId: string; onClose: () 
     onClose();
     store.setAppMode("practice");
     await store.loadMidiFile(
-      new File([bytes.slice().buffer as ArrayBuffer], `${title}.mid`, { type: "audio/midi" })
+      new File([bytes.slice().buffer], `${title}.mid`, { type: "audio/midi" })
     );
   };
 

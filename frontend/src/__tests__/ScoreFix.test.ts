@@ -189,7 +189,7 @@ describe("fixing a note", () => {
     for (const n of doc.notes)
       track.addNote({ midi: n.midi, ticks: n.startTick, durationTicks: n.durationTick });
     track.addCC({ number: 64, value: 1, ticks: 960 });
-    const imported = { ...doc, midiBuffer: file.toArray().slice().buffer as ArrayBuffer };
+    const imported = { ...doc, midiBuffer: file.toArray().slice().buffer };
     expect(midiAsFixed(imported)).toBeNull();
     const up = fixed(imported, find(SCORE, 0, "E5"), { kind: "step", by: 1 }).doc;
     const both = fixed(up, find(up.musicXml!, 4, "G4"), { kind: "delete" }).doc;
@@ -214,7 +214,7 @@ describe("fixing a note", () => {
     let song: typeof doc = {
       ...doc,
       keySignature: { key: "G", scale: "major" },
-      midiBuffer: file.toArray().slice().buffer as ArrayBuffer,
+      midiBuffer: file.toArray().slice().buffer,
     };
     const rest = readScore(SCORE).notes.find((n) => !n.pitch)!.id;
     song = fixed(song, rest, { kind: "fill" }).doc;

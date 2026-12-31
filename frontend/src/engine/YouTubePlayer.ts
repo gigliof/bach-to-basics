@@ -164,7 +164,7 @@ export class YouTubePlayer {
     if (message.event === "onReady") this.handlers.onReady();
     else if (message.event === "onError") this.handlers.onError(Number(message.info));
     else if (message.event === "initialDelivery" || message.event === "infoDelivery")
-      this.onInfo((message.info ?? {}) as Info);
+      this.onInfo(message.info ?? {});
   };
 
   private onInfo({ playerState, currentTime, playbackRate, duration }: Info) {

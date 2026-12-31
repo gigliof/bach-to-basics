@@ -201,8 +201,10 @@ function setLength(score: Score, note: ScoreNote, ticks: number): string {
       const whole = n.pitch !== null && writtenValue(left) !== null;
       chordOf(score, n).forEach((c, i) => {
         touched.add(c.id);
-        if (whole)
-          return edits.push({ from: c.from, to: c.to, text: withLength(c.text, left, divisions) });
+        if (whole) {
+          edits.push({ from: c.from, to: c.to, text: withLength(c.text, left, divisions) });
+          return;
+        }
         edits.push({ from: c.from, to: c.to, text: i ? "" : rests(left, n, divisions) });
         if (c.pitch) gone.push(c);
       });

@@ -105,6 +105,12 @@ export function isRestorable(doc: MusicDocument | null): doc is MusicDocument {
 
 // ── Clear everything ──────────────────────────────────────────────────────────
 
+/** Where the app lives. Other projects can share its site, as on the public link. */
+const appScope = () => new URL(import.meta.env.BASE_URL, window.location.origin).href;
+/** The caches named in vite.config.ts and utils/appUpdate.ts, and the offline copy of the app */
+const isOwnCache = (name: string) =>
+  ["listening", "smplr-samples", "asks-to-update"].includes(name) || name.endsWith(appScope());
+
 /**
  * Forget everything the app keeps on this device: settings, theme, the song
  * library (with finger edits and annotations), best scores and the last MIDI
@@ -132,11 +138,12 @@ export async function clearAllData(): Promise<void> {
     }),
     (async () => {
       if (typeof caches === "undefined") return;
-      for (const key of await caches.keys()) await caches.delete(key);
+      for (const key of await caches.keys()) if (isOwnCache(key)) await caches.delete(key);
     })(),
     (async () => {
       if (!("serviceWorker" in navigator)) return;
-      for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+      for (const reg of await navigator.serviceWorker.getRegistrations())
+        if (reg.scope === appScope()) await reg.unregister();
     })(),
   ]);
 }

@@ -61,18 +61,18 @@ export async function createPlayer(
   const common = { storage: withSampleFallback(HttpStorage), ...options };
   switch (id) {
     case "grand":
-      return SplendidGrandPiano(ctx, common) as unknown as Player;
+      return SplendidGrandPiano(ctx, common);
     case "bright":
       return Soundfont(ctx, {
         instrument: "bright_acoustic_piano",
         ...common,
-      }) as unknown as Player;
+      });
     case "electric":
-      return ElectricPiano(ctx, { instrument: "CP80", ...common }) as unknown as Player;
+      return ElectricPiano(ctx, { instrument: "CP80", ...common });
     case "harpsichord":
-      return Soundfont(ctx, { instrument: "harpsichord", ...common }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "harpsichord", ...common });
     case "honkytonk":
-      return Soundfont(ctx, { instrument: "honkytonk_piano", ...common }) as unknown as Player;
+      return Soundfont(ctx, { instrument: "honkytonk_piano", ...common });
   }
 }
 
@@ -180,7 +180,7 @@ export class AudioEngine {
     if (!this.player || !this._loaded) return;
     // Resume in case the AudioContext was created before a user gesture (browser
     // autoplay policy starts it suspended). Fire-and-forget, resolves quickly.
-    this.ctx?.resume();
+    this.ctx?.resume().catch(() => {});
     // stopId = the note's own id (not its pitch) so releasing this note can't
     // cut off another, overlapping note of the same pitch (e.g. both hands on
     // one key, or legato repeats in audio transcriptions).
@@ -197,7 +197,7 @@ export class AudioEngine {
   playMidi(midi: number, velocity = 90) {
     if (!this.player || !this._loaded) return;
     // Resume in case the AudioContext was created before a user gesture.
-    this.ctx?.resume();
+    this.ctx?.resume().catch(() => {});
     this.player.start({ note: midi, velocity, stopId: midi });
   }
 

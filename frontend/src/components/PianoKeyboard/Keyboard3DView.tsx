@@ -10,7 +10,7 @@ import { pitchColor, pitchPaletteFor } from "../../utils/pitchColors";
 import { setKeyWindow } from "../../utils/keyWindow";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { isFlat } from "../../utils/noteSpelling";
-import type { HandNote } from "../../hands/assign";
+import type { HandNote } from "../../hands/chords";
 import type { HandsPlan } from "../../hands/plan";
 import { MIDI_MAX, MIDI_MIN } from "../../hands/geometry";
 import { Keyboard3DScene } from "./Keyboard3DScene";
@@ -348,7 +348,7 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     else pointers.current.delete(e.pointerId);
     if (midi === before) return;
     if (before !== null) syncEngine.stopMidi(before);
-    if (midi !== null) syncEngine.playMidi(midi, 90);
+    if (midi !== null) void syncEngine.playMidi(midi, 90);
   };
 
   return (

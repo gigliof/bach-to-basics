@@ -225,10 +225,11 @@ function plan({ level, piece }: SightSpec, next: () => number): Plan {
   // Keys of this grade and the one before, a new one more often
   const levels =
     level > 0 && next() < 0.35 ? [EXERCISE_LEVELS[level - 1]] : [EXERCISE_LEVELS[level]];
+  const inMode = (mode: Mode) => (tonic: string) => ({ tonic, mode });
   const keys = levels.flatMap((l) => [
-    ...l.major.map((tonic) => ({ tonic, mode: "major" as Mode })),
+    ...l.major.map(inMode("major")),
     // Minor from Grade 1: its raised seventh is one more thing to read
-    ...(level > 0 ? l.minor.map((tonic) => ({ tonic, mode: "minor" as Mode })) : []),
+    ...(level > 0 ? l.minor.map(inMode("minor")) : []),
   ]);
   // One metre after the other, so a row of pieces has them all
   return { ...pick(keys), metre: metres[(piece - 1) % metres.length], bars };

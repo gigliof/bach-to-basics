@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mockTransport = vi.hoisted(() => ({
   seconds: 0,
   bpm: { value: 120 },
-  state: "stopped" as "started" | "stopped" | "paused",
+  state: "stopped",
   cancel: vi.fn(),
   start: vi.fn(),
   pause: vi.fn(),

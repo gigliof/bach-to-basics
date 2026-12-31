@@ -74,7 +74,7 @@ export async function renderSheetThumbnail(
       // The first four bars: big enough to read on a card
       display: { layoutMode: 0, scale: 0.8, stretchForce: 0.1, staveProfile: 0, barCount: 4 },
       player: { playerMode: 0 },
-    } as never);
+    });
     const rendered = new Promise<void>((resolve, reject) => {
       api.renderFinished.on(() => resolve());
       api.error.on((e: unknown) => reject(e));

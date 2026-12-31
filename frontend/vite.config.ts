@@ -128,6 +128,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // With --host anyone on the network can ask for the project's files: not for
+    // these (the first ones are Vite's own list)
+    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.claude/**"] },
     proxy: {
       "/api": {
         target: "http://localhost:8000",

@@ -192,8 +192,8 @@ export function BackupGroup() {
         }}
       >
         Your songs, edits and scores stay on this device. Files are only sent to the app&apos;s own
-        server to be converted, and nothing is collected. YouTube is contacted only when you open a
-        video.
+        server to be converted, and nothing is collected. The sounds of the instruments are
+        downloaded from a public website. YouTube is contacted only when you open a video.
       </p>
     </>
   );

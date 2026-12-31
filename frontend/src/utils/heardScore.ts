@@ -110,7 +110,7 @@ function place(
     .map((from, i): Beat => ({ from, to: times[i + 1], tick: i * beat, length: beat, compound }));
   const { notes: placed, triplets } = placeNotes(
     sorted,
-    new Map(sorted.map((n, i) => [n, sides[i] as Hand])),
+    new Map(sorted.map((n, i) => [n, sides[i]])),
     beats
   );
   const metre = compound ? `${perBar * 3}/8` : `${perBar}/4`;
@@ -187,7 +187,7 @@ export function heardScore(
   );
   return {
     ...timing,
-    midiBuffer: midi.slice().buffer as ArrayBuffer,
+    midiBuffer: midi.slice().buffer,
     notes: performed.sort((a, b) => a.startSeconds - b.startSeconds || a.midi - b.midi),
     totalDuration: performed.reduce((end, n) => Math.max(end, n.endSeconds), 0),
   };

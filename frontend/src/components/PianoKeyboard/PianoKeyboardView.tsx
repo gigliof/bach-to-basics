@@ -75,7 +75,7 @@ export function PianoKeyboardView() {
       pitchPalette: pitchPaletteFor(settings),
       onKeyPress: (midi) => {
         // playMidi loads audio if needed, plays sound, and emits input:note:on
-        syncEngine.playMidi(midi, 90);
+        void syncEngine.playMidi(midi, 90);
       },
       onKeyRelease: (midi) => {
         syncEngine.stopMidi(midi);
@@ -84,7 +84,7 @@ export function PianoKeyboardView() {
     kbRef.current = kb;
     // init() is async (awaits PIXI.Application.init() internally).
     // Flip the ready flag once it resolves so the skeleton can fade out.
-    kb.init(canvas).then(() => {
+    void kb.init(canvas).then(() => {
       if (kbRef.current !== kb) return;
       setPianoReady(true);
       updateCues();

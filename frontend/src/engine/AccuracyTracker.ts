@@ -44,8 +44,8 @@ class AccuracyTracker {
   private missed = 0;
 
   constructor() {
-    bus.on("note:on", (note) => this.onNoteOn(note as PlayedNote));
-    bus.on("note:off", (note) => this.onNoteOff(note as NoteEvent));
+    bus.on("note:on", (note) => this.onNoteOn(note));
+    bus.on("note:off", (note) => this.onNoteOff(note));
     bus.on("input:note:on", ({ midi, audition }) => {
       if (!audition) this.onInput(midi);
     });

@@ -13,9 +13,17 @@ export default ts.config(
       "react-hooks": reactHooks,
       "react-refresh": reactRefresh,
     },
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      eqeqeq: "error",
+      // An error in a promise nobody waits for would be shown as a crash, or be lost
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
       // TypeScript handles unused-vars via tsconfig strict flags
       "@typescript-eslint/no-unused-vars": "off",
       // Allow explicit any in a few cases (PixiJS / AlphaTab interop)

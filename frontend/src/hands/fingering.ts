@@ -1,14 +1,7 @@
 /** Finger numbers for a whole song: the ones the 3D hands would play it with. */
 import type { NoteEvent } from "@bach-to-basics/shared";
-import {
-  assignFingers,
-  assignHands,
-  TOGETHER,
-  chordsOf,
-  nearestOthers,
-  withoutDoubles,
-  type HandNote,
-} from "./assign";
+import { assignFingers, assignHands, nearestOthers, withoutDoubles } from "./assign";
+import { TOGETHER, chordsOf, type HandNote } from "./chords";
 import type { Side } from "./kinematics";
 
 interface Placed {
