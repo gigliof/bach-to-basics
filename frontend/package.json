@@ -38,7 +38,7 @@
     "tone": "^15.1.22",
     "wasm-media-encoders": "^0.7.0",
     "webmidi": "^3.3.1",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@coderline/alphatab-vite": "^1.9.0",
