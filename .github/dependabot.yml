@@ -42,6 +42,12 @@ updates:
       # One PR for all of them
       backend:
         patterns: ["*"]
+    ignore:
+      # These need Python 3.12, and the app still runs on 3.11 (see the README)
+      - dependency-name: "numpy"
+        versions: [">=2.5"]
+      - dependency-name: "contourpy"
+        versions: [">=1.4"]
 
   # The base images are pinned to an exact build: these bring their security fixes
   - package-ecosystem: docker
@@ -58,6 +64,9 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # nginx's stable versions are the even ones (1.30), and 1.31 isn't
+      - dependency-name: "nginx"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
