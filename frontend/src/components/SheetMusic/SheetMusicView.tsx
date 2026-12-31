@@ -255,9 +255,11 @@ export function SheetMusicView() {
       let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
       const goToPausedPlace = () => {
         const seconds = syncEngine.state.currentSeconds;
-        if (seconds <= 0 || useAppStore.getState().status === "playing") return;
-        // A note was fixed: the sheet stays where it's being worked on
-        moveTo(seconds, arriving);
+        const { status, reviewOpen } = useAppStore.getState();
+        if (seconds <= 0 || status === "playing") return;
+        // A note was fixed: the sheet stays where it's being worked on.
+        // A test's review goes to the bars that went worst (SheetReview).
+        moveTo(seconds, arriving && !reviewOpen);
       };
 
       // ── Mark score as rendered so cursor/scroll can activate ─────────────
