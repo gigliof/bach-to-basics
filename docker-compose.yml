@@ -21,6 +21,14 @@ services:
         WITH_AUDIVERIS: ${WITH_AUDIVERIS:-false}
     container_name: bach-backend
     restart: unless-stopped
+    # Files from anywhere are read here: no way to more rights, and limits, so
+    # that a hostile one can't take the whole computer
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
+    mem_limit: ${BACKEND_MEMORY:-4g}
     expose:
       - "8000"
     environment:
@@ -44,6 +52,8 @@ services:
       dockerfile: frontend/Dockerfile
     container_name: bach-frontend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "5173:80"
     depends_on:

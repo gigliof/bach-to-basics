@@ -10,6 +10,7 @@
  * database just means nothing is remembered - never an error for the user.
  */
 import type { MusicDocument } from "@bach-to-basics/shared";
+import { isUsable, isUsableField } from "./settingsLimits";
 import type { AppSettings } from "./useAppStore";
 
 const SETTINGS_KEY = "b2b-settings";
@@ -40,8 +41,8 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 /**
  * Merge stored values over the defaults, keeping only keys the app knows and
- * values of the same shape as the default. Anything else (renamed settings,
- * hand-edited storage, older versions) silently falls back to the default.
+ * values the app can work with. Anything else (renamed settings, hand-edited
+ * storage, older versions, a damaged backup) silently falls back to the default.
  */
 export function mergeStoredSettings(stored: unknown, defaults: AppSettings): AppSettings {
   const merged = { ...defaults } as Record<string, unknown>;
@@ -50,17 +51,18 @@ export function mergeStoredSettings(stored: unknown, defaults: AppSettings): App
     if (NOT_PERSISTED.has(key as keyof AppSettings) || !(key in stored)) continue;
     const value = stored[key];
     if (def instanceof Set) {
-      if (Array.isArray(value) && value.every((v) => typeof v === "string"))
+      // (The hands that play)
+      if (Array.isArray(value) && value.length && value.every((v) => v === "left" || v === "right"))
         merged[key] = new Set(value);
     } else if (isPlainObject(def)) {
       // Nested settings (colors, hand volume, speed trainer): merge field by field
       if (isPlainObject(value)) {
         const nested = { ...def };
         for (const [k, d] of Object.entries(def))
-          if (typeof value[k] === typeof d) nested[k] = value[k];
+          if (typeof value[k] === typeof d && isUsableField(k, value[k])) nested[k] = value[k];
         merged[key] = nested;
       }
-    } else if (typeof value === typeof def) {
+    } else if (typeof value === typeof def && isUsable(key, value)) {
       merged[key] = value;
     }
   }

@@ -156,6 +156,40 @@ def test_a_conversion_that_never_ends_frees_its_worker(client, monkeypatch):
     assert time.monotonic() - started < 30
 
 
+def test_a_stopped_conversion_leaves_no_files(client, monkeypatch, tmp_path):
+    import tempfile
+
+    from services import music21_svc
+
+    to_midi(client, SCALE.encode(), "first.xml")  # so that a worker is ready
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(music21_svc, "_MUSIC21_TIMEOUT", 0.5)
+    note = (
+        "<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>"
+    )
+    slow = SCALE.replace("<note>", note * 20_000 + "<note>", 1)
+    assert to_midi(client, slow.encode(), "slow.xml").status_code == 500
+    assert not list(tmp_path.glob("b2b-*"))
+
+
+def test_only_so_many_files_wait(client, monkeypatch):
+    from services import music21_svc
+
+    monkeypatch.setattr(music21_svc, "_conversions", music21_svc._MAX_CONVERSIONS)
+    r = to_midi(client, SCALE.encode(), "a.xml")
+    assert r.status_code == 503
+    assert "busy" in r.json()["detail"]
+
+
+def test_a_title_is_written_once_escaped(client):
+    midi = to_midi(client, SCALE.encode(), "a.xml").content
+    r = client.post(
+        "/transcribe/midi2musicxml?title=Tom %26 <b>Jerry</b>",
+        files={"file": ("a.mid", midi)},
+    )
+    assert "<work-title>Tom &amp; &lt;b&gt;Jerry&lt;/b&gt;</work-title>" in r.json()["musicxml"]
+
+
 def test_a_zip_bomb_is_refused(client):
     import io
     import time

@@ -5,6 +5,7 @@ import os
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 # M1 - Patch stdlib XML parsers before any other import uses them.
 # defuse_stdlib() replaces xml.etree.ElementTree, xml.dom.minidom, etc.
@@ -226,12 +227,19 @@ async def _refuse_other_sites(request: Request, call_next) -> Response:
     """Any page open in the browser can send files to a server on localhost.
 
     CORS only keeps it from reading the answer, not from keeping the server
-    busy. Browsers say when a request comes from another site.
+    busy. Browsers say when a request comes from another site, but not to a
+    server on plain http in the home network: there, the page's address
+    (Origin) is compared with the one asked for.
     """
-    if (
-        request.headers.get("sec-fetch-site") == "cross-site"
-        and request.headers.get("origin") not in _allowed_origins
-    ):
+    origin = request.headers.get("origin")
+    site = request.headers.get("sec-fetch-site")
+    if site is None and origin is not None:
+        try:
+            same = urlsplit(origin).hostname == request.url.hostname
+        except ValueError:
+            same = False
+        site = "same-origin" if same else "cross-site"
+    if site == "cross-site" and origin not in _allowed_origins:
         return JSONResponse({"detail": "Forbidden"}, status_code=403)
     return await call_next(request)
 

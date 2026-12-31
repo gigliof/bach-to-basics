@@ -97,7 +97,11 @@ def test_a_page_of_another_site_is_refused(client):
     assert refused.headers["X-Content-Type-Options"] == "nosniff"
     assert ask(sec_fetch_site="cross-site", origin="http://localhost:5173").status_code == 200
     assert ask(sec_fetch_site="same-origin").status_code == 200
-    assert ask().status_code == 200  # not a browser, or an old one
+    assert ask().status_code == 200  # not a browser
+    # On plain http in the home network, browsers only say the page's address
+    assert ask(origin="http://evil.example").status_code == 403
+    assert ask(origin="null").status_code == 403
+    assert ask(origin="http://192.168.1.9:5173", host="192.168.1.9").status_code == 200
 
 
 def test_a_request_too_large_is_stopped_before_it_is_stored(client, monkeypatch):

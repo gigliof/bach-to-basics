@@ -8,7 +8,6 @@ import asyncio
 import concurrent.futures
 import multiprocessing
 from concurrent.futures.process import BrokenProcessPool
-import html
 import io
 import logging
 import os
@@ -17,6 +16,8 @@ import tempfile
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,9 @@ def _new_executor() -> concurrent.futures.ProcessPoolExecutor:
 
 
 _music21_executor = _new_executor()
+# Conversions at once, waiting ones included: each may hold a file of 50 MB
+_MAX_CONVERSIONS = 8
+_conversions = 0
 _MUSIC21_TIMEOUT = int(os.environ.get("MUSIC21_TIMEOUT_S", "60"))
 
 
@@ -103,6 +107,19 @@ def _replace_pool(old: concurrent.futures.ProcessPoolExecutor) -> None:
 
 async def _run_in_music21_pool(fn: Callable, *args) -> object:
     """Run a blocking music21 function in the dedicated pool with a hard timeout."""
+    global _conversions
+    if _conversions >= _MAX_CONVERSIONS:
+        raise HTTPException(
+            status_code=503, detail="The server is busy with other files. Try again in a minute."
+        )
+    _conversions += 1
+    try:
+        return await _run_with_retry(fn, *args)
+    finally:
+        _conversions -= 1
+
+
+async def _run_with_retry(fn: Callable, *args) -> object:
     retried = False
     while True:
         pool = _music21_executor
@@ -132,12 +149,22 @@ async def _run_in_music21_pool(fn: Callable, *args) -> object:
             raise RuntimeError("Processing failed, please try again.")
 
 
+def _work_folder() -> tempfile.TemporaryDirectory:
+    """Where a conversion writes its files.
+
+    Cleaned up here and not by the worker: one that takes too long is killed,
+    and what it left would slowly fill the disk.
+    """
+    return tempfile.TemporaryDirectory(prefix="b2b-", ignore_cleanup_errors=True)
+
+
 async def midi_bytes_to_musicxml(midi_bytes: bytes, title: str = "") -> str:
     """Convert MIDI binary to MusicXML string using music21."""
-    return await _run_in_music21_pool(_convert, midi_bytes, title)
+    with _work_folder() as folder:
+        return await _run_in_music21_pool(_convert, midi_bytes, title, folder)
 
 
-def _convert(midi_bytes: bytes, title: str = "") -> str:  # noqa: C901
+def _convert(midi_bytes: bytes, title: str = "", folder: str | None = None) -> str:  # noqa: C901
     import music21
     from music21 import tempo as m21tempo
 
@@ -145,7 +172,7 @@ def _convert(midi_bytes: bytes, title: str = "") -> str:  # noqa: C901
     xml_tmp_name = None
     try:
         # H5 - track paths so finally block can always clean up
-        with tempfile.NamedTemporaryFile(suffix=".mid", delete=False) as f:
+        with tempfile.NamedTemporaryFile(suffix=".mid", delete=False, dir=folder) as f:
             f.write(midi_bytes)
             midi_path = f.name
 
@@ -187,20 +214,19 @@ def _convert(midi_bytes: bytes, title: str = "") -> str:  # noqa: C901
         except Exception as e:
             logger.warning("Tempo cleanup skipped: %s", e)
 
-        # Set score title, sanitize to prevent XML injection
+        # Set score title (music21 escapes it for the XML)
         try:
             from music21 import metadata as m21meta
             if score.metadata is None:
                 score.metadata = m21meta.Metadata()
-            safe_title = html.escape(title[:200]) if title else "Untitled"
-            score.metadata.title = safe_title
+            score.metadata.title = title[:200] or "Untitled"
         except Exception as e:
             logger.warning("Could not set score title: %s", e)
 
         # Split into treble/bass staves for proper piano rendering
         score = _apply_piano_split(score)
 
-        xml_tmp = tempfile.NamedTemporaryFile(suffix=".xml", delete=False)
+        xml_tmp = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, dir=folder)
         xml_tmp.close()
         xml_tmp_name = xml_tmp.name
         score.write("musicxml", fp=xml_tmp_name)
@@ -393,7 +419,8 @@ def _apply_piano_split(score):  # noqa: C901
 
 async def musicxml_bytes_to_midi(xml_bytes: bytes, filename: str = "score.xml") -> bytes:
     """Convert MusicXML (.xml or .mxl) bytes to MIDI bytes using music21."""
-    return await _run_in_music21_pool(_xml_to_midi, xml_bytes, filename)
+    with _work_folder() as folder:
+        return await _run_in_music21_pool(_xml_to_midi, xml_bytes, filename, folder)
 
 
 # The largest a compressed score (.mxl) may become; real ones are under 5 MB
@@ -410,7 +437,7 @@ def _check_unzipped_size(mxl: bytes) -> None:
             raise ValueError("The .mxl file is too large once unzipped")
 
 
-def _xml_to_midi(xml_bytes: bytes, filename: str) -> bytes:
+def _xml_to_midi(xml_bytes: bytes, filename: str, folder: str | None = None) -> bytes:
     import music21
 
     # (music21 looks inside: a zip named .xml is one too)
@@ -420,14 +447,14 @@ def _xml_to_midi(xml_bytes: bytes, filename: str) -> bytes:
     xml_path = None
     midi_tmp_name = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False, dir=folder) as f:
             f.write(xml_bytes)
             xml_path = f.name
 
         score = music21.converter.parse(xml_path, forceSource=True)
         _strip_chord_symbols(score)
 
-        midi_tmp = tempfile.NamedTemporaryFile(suffix=".mid", delete=False)
+        midi_tmp = tempfile.NamedTemporaryFile(suffix=".mid", delete=False, dir=folder)
         midi_tmp.close()
         midi_tmp_name = midi_tmp.name
         try:

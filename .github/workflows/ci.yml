@@ -80,3 +80,15 @@ jobs:
       # Builds both images exactly as `docker compose up` would; nothing is pushed
       - name: Build
         run: docker compose build
+
+      # Then runs them: a score has to go in and come out as MIDI
+      - name: Run
+        run: |
+          docker compose up -d
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:5173/api/health
+          curl -fsS http://localhost:5173/ | grep -q "Bach to Basics"
+          curl -fsS -F "file=@frontend/public/demo.musicxml" http://localhost:5173/api/transcribe/musicxml2midi | head -c 4 | grep -q MThd
+
+      - name: What the containers said
+        if: failure()
+        run: docker compose logs

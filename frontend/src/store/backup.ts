@@ -180,9 +180,10 @@ export function backupFromJson(text: string): Backup {
 export async function restoreBackup(backup: Backup): Promise<void> {
   const s = backup.storage ?? {};
   // Settings and theme: the backup's
-  for (const key of [SETTINGS_KEY, THEME_KEY]) {
-    if (typeof s[key] === "string") localStorage.setItem(key, s[key]);
-  }
+  // (each setting is checked as they're loaded: persistence.ts)
+  if (typeof s[SETTINGS_KEY] === "string") localStorage.setItem(SETTINGS_KEY, s[SETTINGS_KEY]);
+  if (s[THEME_KEY] === "dark" || s[THEME_KEY] === "light")
+    localStorage.setItem(THEME_KEY, s[THEME_KEY]);
   // The MIDI keyboard: only when this device has none chosen
   if (typeof s[DEVICE_KEY] === "string" && !localStorage.getItem(DEVICE_KEY))
     localStorage.setItem(DEVICE_KEY, s[DEVICE_KEY]);

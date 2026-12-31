@@ -23,6 +23,8 @@ from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
+from fastapi import HTTPException
+
 logger = logging.getLogger(__name__)
 
 # ── Audiveris binary detection ────────────────────────────────────────────────
@@ -105,6 +107,8 @@ async def pdf_to_musicxml_and_midi(
     from services.music21_svc import musicxml_bytes_to_midi  # noqa: PLC0415
     try:
         midi_bytes = await musicxml_bytes_to_midi(musicxml.encode("utf-8"), "score.xml")
+    except HTTPException:  # too busy
+        raise
     except Exception as exc:
         # Audiveris read something, but too broken to play back
         logger.warning("OMR output could not become MIDI: %r", exc)
@@ -261,8 +265,11 @@ _ZERO_DIVISIONS = re.compile(r"<divisions>\s*0+(?:\.0*)?\s*</divisions>")
 
 
 def _fraction(text: str | None) -> Fraction | None:
+    # Plain numbers only: "1e999999999" would take forever
+    if not text or not re.fullmatch(r"\s*\d{1,12}(\.\d{1,12})?\s*", text):
+        return None
     try:
-        return Fraction(text.strip()) if text else None
+        return Fraction(text.strip())
     except (ValueError, ZeroDivisionError):
         return None
 

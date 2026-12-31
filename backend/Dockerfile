@@ -47,8 +47,8 @@ COPY . .
 
 EXPOSE 8000
 
-# Run as a non-root user for safety
-RUN useradd --create-home --uid 1000 app && chown -R app:app /app
+# Run as a user without rights, who can read the code but not change it
+RUN useradd --create-home --uid 1000 app
 USER app
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
