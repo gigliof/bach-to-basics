@@ -54,6 +54,8 @@ const STRIP_SCALE = 0.62;
 const STRIP_SCALE_MIN = 0.4;
 const STRIP_SCALE_MAX = 1.4;
 const STRIP_SHARE = 0.94;
+/** The room the chord names take above the score there (SheetChordLabels) */
+const CHORD_NAMES_HEIGHT = 16;
 const PAGE_SCALE_WITH_LABELS = 1.2;
 function pageScale(s: { sheetNoteLabelMode: string }): number {
   return s.sheetNoteLabelMode !== "none" ? PAGE_SCALE_WITH_LABELS : PAGE_SCALE;
@@ -200,9 +202,11 @@ export function SheetMusicView() {
         // The line of music itself: alphaTab leaves room around it
         const line = api.boundsLookup?.staffSystems?.[0]?.realBounds;
         if (!band || !surface || !(line && line.h > 0)) return;
-        const available = band.clientHeight - 16; // wrapper's vertical padding
+        const { sheetChordNames } = useAppStore.getState().settings;
+        const above = sheetChordNames ? CHORD_NAMES_HEIGHT : 0;
+        const available = band.clientHeight - 16 - above; // 16: wrapper's vertical padding
         // (`top`, as a transform would take the docked toolbars along)
-        surface.style.top = `${Math.round(available / 2 - line.y - line.h / 2)}px`;
+        surface.style.top = `${Math.round(above + available / 2 - line.y - line.h / 2)}px`;
         const fill = (available * STRIP_SHARE * current) / line.h;
         const target = Math.max(STRIP_SCALE_MIN, Math.min(STRIP_SCALE_MAX, fill));
         if (Math.abs(target - current) / current < 0.05) return;
@@ -213,7 +217,13 @@ export function SheetMusicView() {
       if (horizontal && scrollRef.current) {
         const ro = new ResizeObserver(() => requestAnimationFrame(fitStripToBand));
         ro.observe(scrollRef.current);
-        cleanupFit = () => ro.disconnect();
+        const stopWatching = useAppStore.subscribe((s, before) => {
+          if (s.settings.sheetChordNames !== before.settings.sheetChordNames) fitStripToBand();
+        });
+        cleanupFit = () => {
+          ro.disconnect();
+          stopWatching();
+        };
       }
 
       // ── Mute AlphaTab AFTER soundFont finishes loading ───────────────────
