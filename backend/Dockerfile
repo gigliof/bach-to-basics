@@ -1,11 +1,10 @@
 # Bach to Basics: backend image
 FROM python:3.12-slim
 
-# System packages: Java for Audiveris (PDF-to-MusicXML),
-# poppler-utils for pdf2image. Keep the layer slim; remove apt cache.
+# System packages: Java for audiveris.jar, curl for its package (below).
+# Keep the layer slim; remove apt cache.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         default-jre-headless \
-        poppler-utils \
         curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -14,6 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 #   WITH_AUDIVERIS=true   PDF and photo import (Audiveris's own Linux package)
 ARG WITH_AUDIVERIS=false
 ARG AUDIVERIS_VERSION=5.11.0
+# Of that version's package, as listed on its release page: change both together
+ARG AUDIVERIS_SHA256=f20113aaa33b3149ec8d6a09b2a7963360e65fafd92d69389987a85bbc3ec7a3
 
 # Audiveris's own package (with its Java runtime); apt brings the libraries it
 # needs. Its install script only adds a desktop menu entry, which fails in a
@@ -23,6 +24,7 @@ ARG AUDIVERIS_VERSION=5.11.0
 RUN if [ "$WITH_AUDIVERIS" = "true" ]; then \
         curl -fsSL -o /tmp/audiveris.deb \
             "https://github.com/Audiveris/audiveris/releases/download/${AUDIVERIS_VERSION}/Audiveris-${AUDIVERIS_VERSION}-ubuntu24.04-x86_64.deb" \
+        && echo "${AUDIVERIS_SHA256}  /tmp/audiveris.deb" | sha256sum -c - \
         && apt-get update \
         && { apt-get install -y --no-install-recommends /tmp/audiveris.deb \
              || { rm -f /var/lib/dpkg/info/audiveris.postinst && dpkg --configure audiveris; }; } \

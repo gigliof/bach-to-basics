@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import "./fonts/fonts.css";
 import "./index.css";
 import App from "./App";
 import { UI_FONT } from "./utils/uiFont";

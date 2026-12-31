@@ -10,14 +10,20 @@ Get Audiveris at: https://github.com/Audiveris/audiveris/releases
 Requires Java 17+ (already present on this machine).
 """
 import asyncio
+import concurrent.futures
+import contextlib
+import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 from collections import Counter
 from fractions import Fraction
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # ── Audiveris binary detection ────────────────────────────────────────────────
 
@@ -58,46 +64,72 @@ _UNREADABLE = (
 )
 
 
+# Each reading takes a lot of memory: two at once, and the rest wait
+_AT_ONCE = 2
+_MAX_READINGS = 8  # waiting ones included
+_executor = concurrent.futures.ThreadPoolExecutor(_AT_ONCE, thread_name_prefix="omr")
+_readings = 0
+
+
 # ── Public async entry points ─────────────────────────────────────────────────
 
 async def pdf_to_musicxml(file_bytes: bytes, suffix: str = ".pdf") -> str:
     """Run Audiveris OMR on a PDF or image, returns MusicXML string."""
-    return await asyncio.get_running_loop().run_in_executor(
-        None, _run_audiveris, file_bytes, suffix
-    )
+    global _readings
+    if _readings >= _MAX_READINGS:
+        raise RuntimeError(
+            "The server is busy reading other files. Try again in a few minutes."
+        )
+    _readings += 1
+    reading = _executor.submit(_run_audiveris, file_bytes, suffix)
+    loop = asyncio.get_running_loop()
+    # Counted until it's really over, even if whoever asked has left
+    reading.add_done_callback(lambda _: loop.call_soon_threadsafe(_reading_done))
+    return await asyncio.wrap_future(reading)
+
+
+def _reading_done() -> None:
+    global _readings
+    _readings -= 1
 
 
 async def pdf_to_musicxml_and_midi(
     file_bytes: bytes, suffix: str = ".pdf"
 ) -> tuple[str, bytes]:
-    """OMR to MusicXML, then to MIDI.
-
-    Runs both steps in a single thread-pool task (both are blocking) to
-    avoid two executor round-trips and to keep the intermediate MusicXML
-    in memory rather than writing it back over the wire.
+    """OMR to MusicXML, then to MIDI in music21's own workers (which time out).
 
     Returns:
         (musicxml_str, midi_bytes)
     """
-    return await asyncio.get_running_loop().run_in_executor(
-        None, _run_omr_and_convert, file_bytes, suffix
-    )
-
-
-# ── Combined OMR + MIDI conversion (blocking, runs in thread pool) ───────────
-
-def _run_omr_and_convert(file_bytes: bytes, suffix: str) -> tuple[str, bytes]:
-    musicxml = _run_audiveris(file_bytes, suffix)
-    # Import the private sync helper directly to avoid a second executor call.
-    from services.music21_svc import _xml_to_midi  # noqa: PLC0415
+    musicxml = await pdf_to_musicxml(file_bytes, suffix)
+    from services.music21_svc import musicxml_bytes_to_midi  # noqa: PLC0415
     try:
-        midi_bytes = _xml_to_midi(musicxml.encode("utf-8"), "score.xml")
+        midi_bytes = await musicxml_bytes_to_midi(musicxml.encode("utf-8"), "score.xml")
     except Exception as exc:
         # Audiveris read something, but too broken to play back
-        import logging as _log
-        _log.getLogger(__name__).warning("OMR output could not become MIDI: %r", exc)
+        logger.warning("OMR output could not become MIDI: %r", exc)
         raise RuntimeError(_UNREADABLE) from exc
     return musicxml, midi_bytes
+
+
+def _run_with_timeout(cmd: list[str], timeout: float) -> int:
+    """The command's exit code. Past the timeout it's killed with all it started
+    (Audiveris's launcher starts Java), and TimeoutExpired is raised."""
+    with subprocess.Popen(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    ) as proc:
+        try:
+            return proc.wait(timeout=timeout)
+        except BaseException:
+            if hasattr(os, "killpg"):
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+            proc.kill()
+            raise
 
 
 # ── Audiveris (primary engine) ────────────────────────────────────────────────
@@ -128,8 +160,7 @@ def _audiveris_musicxml(file_bytes: bytes, suffix: str) -> str:
     if cmd_prefix is None:
         # T3-2: generic message for the API consumer; full setup details are
         # logged server-side only to avoid leaking OS/path information.
-        import logging as _log
-        _log.getLogger(__name__).error(
+        logger.error(
             "Audiveris not found. Checked: %s, %s, PATH",
             _LEGACY_JAR, _MACOS_APP_BIN,
         )
@@ -142,22 +173,21 @@ def _audiveris_musicxml(file_bytes: bytes, suffix: str) -> str:
         output_dir.mkdir()
 
         try:
-            result = subprocess.run(
+            code = _run_with_timeout(
                 cmd_prefix + [
                     "-batch",
                     "-export",
                     "-output", str(output_dir),
                     "--", str(input_path),
                 ],
-                capture_output=True,
-                timeout=AUDIVERIS_TIMEOUT,
+                AUDIVERIS_TIMEOUT,
             )
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(
                 "Reading the sheet music took too long. Try fewer pages at a time."
             ) from exc
 
-        if result.returncode != 0:
+        if code != 0:
             # H3 - don't leak internal tool output in API response
             raise RuntimeError(_UNREADABLE)
 

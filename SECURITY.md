@@ -12,6 +12,7 @@ Bach to Basics is designed primarily for **personal self-hosting** - running on 
 
 - Input-validation flaws in any file-upload endpoint (MIDI, MusicXML, PDF, images)
 - XXE, XML-bomb, or ZIP-bomb attacks via MusicXML / `.mxl`
+- Code run in the app by a file someone opens: a score, a recording or a backup
 - Command injection in subprocess invocations (Audiveris)
 - Path-traversal via uploaded filenames or response Content-Disposition
 - API-key authentication bypasses or timing attacks

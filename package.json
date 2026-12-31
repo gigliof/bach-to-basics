@@ -57,9 +57,9 @@
       "@xmldom/xmldom": "^0.8.15",
       "shell-quote": ">=1.11.0",
       "@babel/core": "^7.29.6",
-      "workbox-build>glob": "^14.0.2",
+      "workbox-build>glob": "^15.0.5",
       "cross-spawn": "^7.1.0",
-      "@typescript-eslint/typescript-estree>minimatch": "^11.0.10"
+      "minimatch@>=11 <11.0.25": "^11.0.25"
     }
   }
 }

@@ -31,6 +31,7 @@ except ImportError:
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, Security
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from routers import omr, transcribe
 
@@ -61,7 +62,7 @@ def _require_api_key(key: str | None = Security(_API_KEY_HEADER)) -> None:
             _auth_warned = True
         return
     # T2-2: constant-time comparison prevents timing-based key extraction
-    if not hmac.compare_digest(key or "", expected):
+    if not hmac.compare_digest((key or "").encode(), expected.encode()):
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
@@ -91,6 +92,10 @@ app = FastAPI(
     version="0.1.0",
     dependencies=[Depends(_require_api_key)],
     lifespan=_lifespan,
+    # The generated API pages: nothing uses them, and the key doesn't cover them
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 # H2 / L1 - CORS: read allowed origins from ALLOWED_ORIGINS env var
@@ -110,27 +115,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-API-Key"],
 )
-
-# ── Security-headers middleware ───────────────────────────────────────────────
-
-@app.middleware("http")
-async def _add_security_headers(request: Request, call_next) -> Response:
-    response = await call_next(request)
-    # Prevent MIME-type sniffing
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    # Prevent the API from being embedded in iframes (clickjacking)
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    # Don't send the Referer header to third parties
-    response.headers.setdefault("Referrer-Policy", "no-referrer")
-    # Disable browser features this API doesn't need
-    response.headers.setdefault(
-        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
-    )
-    # T4-2: HSTS: enforce HTTPS for 2 years (Web MIDI requires HTTPS anyway)
-    response.headers.setdefault(
-        "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
-    )
-    return response
 
 
 # ── Per-IP rate limiter (no extra dependencies) ───────────────────────────────
@@ -157,7 +141,8 @@ _rate_lock = asyncio.Lock()
 
 # M4: proxy-aware IP resolution: when the request arrives from a trusted
 # proxy, use X-Forwarded-For instead of request.client.host.
-# Set TRUSTED_PROXY_IPS=10.0.0.1,10.0.0.2 to enable.
+# Set TRUSTED_PROXY_IPS=10.0.0.1,10.0.0.2 to enable. "*" trusts whoever
+# connects, for a server that only its proxy can reach (docker-compose.yml).
 _TRUSTED_PROXIES = {
     ip.strip()
     for ip in os.environ.get("TRUSTED_PROXY_IPS", "").split(",")
@@ -168,7 +153,7 @@ _TRUSTED_PROXIES = {
 def _get_client_ip(request: Request) -> str:
     """Resolve client IP, respecting X-Forwarded-For from trusted proxies."""
     direct_ip = request.client.host if request.client else "unknown"
-    if _TRUSTED_PROXIES and direct_ip in _TRUSTED_PROXIES:
+    if direct_ip in _TRUSTED_PROXIES or "*" in _TRUSTED_PROXIES:
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
             # Rightmost IP not in trusted proxies = last non-proxy hop
@@ -232,6 +217,85 @@ async def _rate_limit(request: Request, call_next) -> Response:
             _rate_window[ip] = window
 
     return await call_next(request)
+
+
+# ── Requests from other sites ─────────────────────────────────────────────────
+
+@app.middleware("http")
+async def _refuse_other_sites(request: Request, call_next) -> Response:
+    """Any page open in the browser can send files to a server on localhost.
+
+    CORS only keeps it from reading the answer, not from keeping the server
+    busy. Browsers say when a request comes from another site.
+    """
+    if (
+        request.headers.get("sec-fetch-site") == "cross-site"
+        and request.headers.get("origin") not in _allowed_origins
+    ):
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    return await call_next(request)
+
+
+# ── Size of requests ──────────────────────────────────────────────────────────
+
+# The routers allow files up to 50 MB; the form around one takes a little more
+_MAX_BODY_BYTES = 51 * 1024 * 1024
+
+
+class _LimitBody:
+    """Stop reading a request that is too large as it arrives.
+
+    The routers' own limit comes after the whole file is on the disk.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        too_large = JSONResponse({"detail": "Upload too large (max 50 MB)"}, status_code=413)
+        declared = dict(scope["headers"]).get(b"content-length", b"0")
+        if not declared.isdigit() or int(declared) > _MAX_BODY_BYTES:
+            return await too_large(scope, receive, send)
+
+        total = 0
+
+        async def limited():
+            nonlocal total
+            message = await receive()
+            total += len(message.get("body", b""))
+            if total > _MAX_BODY_BYTES:
+                raise HTTPException(status_code=413, detail="Upload too large (max 50 MB)")
+            return message
+
+        await self.app(scope, limited, send)
+
+
+app.add_middleware(_LimitBody)
+
+
+# ── Security headers ──────────────────────────────────────────────────────────
+
+# Added last, so it wraps the others: their refusals get the headers too
+@app.middleware("http")
+async def _add_security_headers(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    # Prevent MIME-type sniffing
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    # Prevent the API from being embedded in iframes (clickjacking)
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    # Don't send the Referer header to third parties
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Disable browser features this API doesn't need
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    # T4-2: HSTS: enforce HTTPS for 2 years (Web MIDI requires HTTPS anyway)
+    response.headers.setdefault(
+        "Strict-Transport-Security", "max-age=63072000"
+    )
+    return response
 
 
 # ── Routers ───────────────────────────────────────────────────────────────────

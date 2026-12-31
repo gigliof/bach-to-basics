@@ -1,9 +1,17 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { alphaTab } from "@coderline/alphatab-vite";
 import { resolve } from "path";
+
+/** React's hot reload writes a script into the page, which the policy in index.html refuses */
+const allowHotReload = (): Plugin => ({
+  name: "allow-hot-reload",
+  apply: "serve",
+  transformIndexHtml: (html) =>
+    html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'"),
+});
 
 export default defineConfig({
   plugins: [
@@ -12,6 +20,7 @@ export default defineConfig({
     // the SPA fallback serves index.html instead, and the sheet renders blank.
     alphaTab(),
     react(),
+    allowHotReload(),
     tailwindcss(),
     VitePWA({
       // A new version is downloaded in the background and waits until the page is
@@ -87,8 +96,7 @@ export default defineConfig({
 
         // Runtime caching for cross-origin sample CDNs (smplr): serve fresh when online,
         // fall back to cache when offline so the on-screen piano still works.
-        // Hosts: gleitz (Soundfont), smpldsnds (SplendidGrandPiano + ElectricPiano in 0.20+),
-        // danigb (legacy, kept for older smplr versions).
+        // Hosts: gleitz (Soundfont), smpldsnds (SplendidGrandPiano + ElectricPiano).
         runtimeCaching: [
           // Listening to recordings: the model, and what runs it
           {
@@ -99,7 +107,7 @@ export default defineConfig({
             options: { cacheName: "listening", expiration: { maxEntries: 10 } },
           },
           {
-            urlPattern: /^https:\/\/(smpldsnds|gleitz|danigb)\.github\.io\//,
+            urlPattern: /^https:\/\/(smpldsnds|gleitz)\.github\.io\//,
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "smplr-samples",

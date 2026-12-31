@@ -5,8 +5,8 @@
 #   docker compose up          # build + start
 #   open http://localhost:5173
 #
-# To enable PDF import via Audiveris, drop audiveris.jar into ./backend/bin/
-# before bringing the stack up, it gets mounted into the backend container.
+# To read PDFs and photos, set WITH_AUDIVERIS=true in .env and build again
+# (or put your own audiveris.jar in ./backend/bin/).
 #
 # This compose file is for end users who want to RUN the app. For active
 # development with hot reload, use `pnpm dev` directly on your host.
@@ -28,9 +28,13 @@ services:
       - BACKEND_API_KEY=${BACKEND_API_KEY:-}
       - REQUIRE_AUTH=${REQUIRE_AUTH:-}
       - RATE_LIMIT_PER_MIN=${RATE_LIMIT_PER_MIN:-60}
+      - HEAVY_RATE_LIMIT_PER_MIN=${HEAVY_RATE_LIMIT_PER_MIN:-10}
+      # Only the frontend's nginx can reach this container: it says who's asking
+      - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-*}
       - MUSIC21_TIMEOUT_S=${MUSIC21_TIMEOUT_S:-60}
+      - AUDIVERIS_TIMEOUT_S=${AUDIVERIS_TIMEOUT_S:-120}
     volumes:
-      # Mount audiveris.jar from host (optional - PDF import is disabled if absent)
+      # Your own audiveris.jar, if you use one instead of WITH_AUDIVERIS
       - ./backend/bin:/app/bin:ro
 
   frontend:

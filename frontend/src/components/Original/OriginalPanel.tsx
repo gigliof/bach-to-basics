@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import type { OriginalSource } from "@bach-to-basics/shared";
+import { PDF, safeType } from "../../utils/originalFile";
 import { BarButton } from "./BarButton";
 
 const ZOOMS = [100, 150, 200, 300];
@@ -19,11 +20,11 @@ export function OriginalPanel({
   onClose: () => void;
 }) {
   const url = useMemo(
-    () => URL.createObjectURL(new Blob([original.data], { type: original.type })),
+    () => URL.createObjectURL(new Blob([original.data], { type: safeType(original) })),
     [original]
   );
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  const isPdf = original.type === "application/pdf" || /\.pdf$/i.test(original.name);
+  const isPdf = safeType(original) === PDF;
   const [zoom, setZoom] = useState(100);
   const step = (dir: 1 | -1) =>
     setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + dir))]);

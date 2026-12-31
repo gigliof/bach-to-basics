@@ -27,7 +27,7 @@ def prepare_scan_image(data: bytes) -> bytes:
     Raises ValueError when the bytes are not a readable image.
     """
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        with Image.open(io.BytesIO(data), formats=("PNG", "JPEG", "TIFF")) as probe:
             if probe.width * probe.height > MAX_PIXELS:
                 raise ValueError("Image is too large")
             img = ImageOps.exif_transpose(probe)

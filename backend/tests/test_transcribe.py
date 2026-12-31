@@ -131,3 +131,53 @@ def test_upload_size_cap(client, monkeypatch):
     monkeypatch.setattr(transcribe._read_with_limit, "__defaults__", (10,))
     r = to_midi(client, SCALE.encode(), "big.xml")
     assert r.status_code == 413
+
+
+def test_a_conversion_that_never_ends_frees_its_worker(client, monkeypatch):
+    import asyncio
+    import time
+
+    from services import music21_svc
+
+    async def two_stuck_files():
+        # As many as there are workers
+        return await asyncio.gather(
+            *(music21_svc._run_in_music21_pool(time.sleep, 60) for _ in range(2)),
+            return_exceptions=True,
+        )
+
+    monkeypatch.setattr(music21_svc, "_MUSIC21_TIMEOUT", 1)
+    stuck = music21_svc._music21_executor
+    results = asyncio.run(two_stuck_files())
+    assert all(isinstance(r, RuntimeError) for r in results)
+    monkeypatch.setattr(music21_svc, "_MUSIC21_TIMEOUT", 60)
+    assert music21_svc._music21_executor is not stuck
+    started = time.monotonic()
+    assert to_midi(client, SCALE.encode(), "after.xml").status_code == 200
+    assert time.monotonic() - started < 30
+
+
+def test_a_zip_bomb_is_refused(client):
+    import io
+    import time
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("META-INF/container.xml", "<container/>")
+        with zf.open("score.xml", "w", force_zip64=True) as f:
+            for _ in range(60):
+                f.write(b" " * 1024 * 1024)
+    for name in ("bomb.mxl", "bomb.xml"):
+        started = time.monotonic()
+        assert to_midi(client, buf.getvalue(), name).status_code == 500
+        assert time.monotonic() - started < 10
+
+
+def test_no_copy_of_the_score_is_left_behind(client):
+    from music21 import environment
+
+    kept = lambda: set(environment.Environment().getRootTempDir().glob("*.p.gz"))  # noqa: E731
+    before = kept()
+    assert to_midi(client, SCALE.encode(), "mine.xml").status_code == 200
+    assert kept() == before

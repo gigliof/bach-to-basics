@@ -4,12 +4,15 @@ import {
   backupFileName,
   backupFromJson,
   backupToJson,
+  withoutThumbnail,
   decodeBinary,
   encodeBinary,
   mergeBestScores,
   mergePracticeLogs,
   type Backup,
 } from "../store/backup";
+import type { SongEntry } from "../store/library";
+import { safeType } from "../utils/originalFile";
 
 describe("binary data in a backup", () => {
   it("survives the trip through JSON, nested anywhere", () => {
@@ -81,5 +84,19 @@ describe("merging with what's already here", () => {
       "2026-12-05": { a: 900 },
     });
     expect(mergePracticeLogs(here, here)).toEqual(here);
+  });
+});
+
+describe("a backup made by someone else", () => {
+  it("can't bring markup into the Library", () => {
+    const entry = { title: "Minuet", thumbnail: '<img src=x onerror="alert(1)">' } as SongEntry;
+    expect(withoutThumbnail(entry)).not.toHaveProperty("thumbnail");
+    expect(withoutThumbnail(entry).title).toBe(entry.title);
+  });
+
+  it("can't have a web page opened as the original", () => {
+    expect(safeType({ name: "score.pdf", type: "text/html" })).toBe("application/pdf");
+    expect(safeType({ name: "photo.jpg", type: "image/svg+xml" })).toBe("image/png");
+    expect(safeType({ name: "photo.jpg", type: "image/jpeg" })).toBe("image/jpeg");
   });
 });

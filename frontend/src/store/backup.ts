@@ -170,12 +170,21 @@ export function backupFromJson(text: string): Backup {
   return decodeBinary(b) as Backup;
 }
 
+/**
+ * The Library shows a thumbnail as markup, so one from a file could bring code
+ * along. It's left out: the Library draws it again from the sheet music.
+ */
+export function withoutThumbnail(entry: SongEntry): SongEntry {
+  const { thumbnail: _, ...rest } = entry;
+  return rest;
+}
+
 /** Put a backup's contents on this device (the caller reloads the app after) */
 export async function restoreBackup(backup: Backup): Promise<void> {
   const s = backup.storage ?? {};
   // Settings and theme: the backup's
   for (const key of [SETTINGS_KEY, THEME_KEY]) {
-    if (s[key] !== undefined) localStorage.setItem(key, s[key]);
+    if (typeof s[key] === "string") localStorage.setItem(key, s[key]);
   }
   // The MIDI keyboard: only when this device has none chosen
   if (s[DEVICE_KEY] && !localStorage.getItem(DEVICE_KEY))
@@ -192,7 +201,7 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     LOG_KEY,
     JSON.stringify({ version: 1, days: mergePracticeLogs(hereLog, backupLog) })
   );
-  for (const { entry, doc } of backup.songs) await saveSong(entry, doc);
+  for (const { entry, doc } of backup.songs) await saveSong(withoutThumbnail(entry), doc);
   if (backup.lastSongId && !(await getLastSongId())) await setLastSongId(backup.lastSongId);
 }
 

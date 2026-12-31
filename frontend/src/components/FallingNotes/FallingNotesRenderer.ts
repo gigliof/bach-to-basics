@@ -1,4 +1,6 @@
 import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
+// First: the page's policy (index.html) refuses the code PixiJS would write for itself
+import "pixi.js/unsafe-eval";
 import * as PIXI from "pixi.js";
 import { renderOnDemand } from "../../utils/renderOnDemand";
 import { isBlackKey, midiToNoteName, midiToPitch } from "@bach-to-basics/shared";

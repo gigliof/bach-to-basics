@@ -18,6 +18,11 @@ frontend/public/basic-pitch/
     (c) Spotify AB, Apache License 2.0; license in the same folder. Listens
     to audio recordings in the browser. Unmodified.
 
+frontend/src/fonts/
+    Patrick Hand, (c) 2010-2012 Patrick Wagesreiter, and Nunito Sans, (c) 2016
+    The Nunito Sans Project Authors. SIL Open Font License 1.1; licenses in the
+    same folder. Unmodified.
+
 frontend/public/demo.musicxml
     Minuet in G major, BWV Anh. 114 (Notebook for Anna Magdalena Bach, 1725;
     attributed to Christian Petzold). Public domain. Transcribed to MusicXML
@@ -68,7 +73,6 @@ Backend dependencies (selected - full list in backend/requirements.txt)
   music21                  - LGPL-3.0           (music theory + MusicXML)
   FastAPI                  - MIT
   defusedxml               - PSF-2.0
-  pdf2image                - MIT
 
 LGPL note (music21): used as a pure Python library import, unmodified.
 

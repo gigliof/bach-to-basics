@@ -139,10 +139,10 @@ def test_music_too_broken_to_play_gives_a_clear_message(client, monkeypatch):
 
     monkeypatch.setattr(audiveris, "_run_audiveris", lambda data, suffix: "<broken/>")
 
-    def boom(*_args):
-        raise ZeroDivisionError("float division by zero")
+    async def boom(*_args):
+        raise RuntimeError("ZeroDivisionError: float division by zero")
 
-    monkeypatch.setattr(m21, "_xml_to_midi", boom)
+    monkeypatch.setattr(m21, "musicxml_bytes_to_midi", boom)
     res = client.post("/omr/image2midi", files={"file": ("shot.png", PNG)})
     assert res.status_code == 422
     assert "No sheet music could be read" in res.json()["detail"]
@@ -167,3 +167,38 @@ def test_an_excerpt_cut_inside_a_repeat_still_plays():
 
     played = [n.pitch.midi for n in music21.converter.parseData(midi, format="midi").recurse().notes]
     assert played == [81, 74, 67]  # once through, no repeat
+
+
+# ── Keeping Audiveris in bounds ──────────────────────────────────────────────
+
+def test_too_many_readings_at_once_are_turned_away(client, monkeypatch):
+    import services.audiveris as audiveris
+
+    monkeypatch.setattr(audiveris, "_readings", audiveris._MAX_READINGS)
+    res = client.post("/omr/image2midi", files={"file": ("photo.png", PNG)})
+    assert res.status_code == 422
+    assert "busy" in res.json()["detail"]
+
+
+def test_a_finished_reading_makes_room_for_the_next(client, monkeypatch):
+    import services.audiveris as audiveris
+
+    monkeypatch.setattr(audiveris, "_run_audiveris", lambda data, suffix: "<x/>")
+    for _ in range(audiveris._MAX_READINGS + 2):
+        assert client.post("/omr/image", files={"file": ("photo.png", PNG)}).status_code == 200
+    assert audiveris._readings == 0
+
+
+def test_a_reading_that_takes_too_long_is_killed_with_what_it_started(tmp_path):
+    import os
+    import subprocess
+    import time
+
+    from services.audiveris import _run_with_timeout
+
+    child = tmp_path / "child"
+    with pytest.raises(subprocess.TimeoutExpired):
+        _run_with_timeout(["sh", "-c", f"sleep 60 & echo $! > {child}; wait"], 0.5)
+    time.sleep(0.3)
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(child.read_text()), 0)

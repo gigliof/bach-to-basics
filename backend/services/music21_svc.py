@@ -9,10 +9,12 @@ import concurrent.futures
 import multiprocessing
 from concurrent.futures.process import BrokenProcessPool
 import html
+import io
 import logging
 import os
 import re
 import tempfile
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -24,7 +26,7 @@ logger = logging.getLogger(__name__)
 #   Threads can't be forcibly killed when asyncio.wait_for fires; the
 #   timed-out thread keeps consuming CPU/memory until it naturally ends,
 #   occupying one of the two worker slots indefinitely.  A separate OS
-#   process can be terminated, so a timed-out worker actually frees its slot.
+#   process can be killed, and is (_replace_pool), so its slot is freed.
 #
 # max_workers=2 caps concurrency so pathologically complex scores can't
 # starve all other endpoints.  Functions must be module-level (picklable),
@@ -85,28 +87,49 @@ def _call_in_worker(fn: Callable, *args) -> object:
         raise RuntimeError(f"{type(e).__name__}: {e}") from None
 
 
+def _replace_pool(old: concurrent.futures.ProcessPoolExecutor) -> None:
+    """Start a new pool in place of `old`, and kill what `old` still runs.
+
+    A conversion can't be interrupted from inside: without this, two files that
+    never finish would keep both workers busy until the server restarts.
+    """
+    global _music21_executor
+    _music21_executor = _new_executor()
+    workers = list((getattr(old, "_processes", None) or {}).values())
+    old.shutdown(wait=False)
+    for worker in workers:
+        worker.kill()
+
+
 async def _run_in_music21_pool(fn: Callable, *args) -> object:
     """Run a blocking music21 function in the dedicated pool with a hard timeout."""
-    global _music21_executor
-    try:
-        return await asyncio.wait_for(
-            asyncio.get_running_loop().run_in_executor(
-                _music21_executor, _call_in_worker, fn, *args
-            ),
-            timeout=_MUSIC21_TIMEOUT,
-        )
-    except asyncio.TimeoutError:
-        raise RuntimeError(
-            "Processing timed out, the score may be too complex. "
-            "Try a simpler file or increase MUSIC21_TIMEOUT_S."
-        )
-    except BrokenProcessPool:
-        # A worker died (crash, OOM kill). Replace the pool so the next
-        # request works instead of failing until a restart.
-        logger.error("music21 process pool broke; starting a new one")
-        broken, _music21_executor = _music21_executor, _new_executor()
-        broken.shutdown(wait=False, cancel_futures=True)
-        raise RuntimeError("Processing failed, please try again.")
+    retried = False
+    while True:
+        pool = _music21_executor
+        job = None
+        try:
+            job = pool.submit(_call_in_worker, fn, *args)
+            return await asyncio.wait_for(asyncio.wrap_future(job), timeout=_MUSIC21_TIMEOUT)
+        except asyncio.TimeoutError:
+            # (cancelled: it was still waiting for a worker, so none is stuck on it)
+            if not job.cancelled() and pool is _music21_executor:
+                logger.warning("A conversion took too long; its worker was stopped")
+                _replace_pool(pool)
+            raise RuntimeError(
+                "Processing timed out, the score may be too complex. "
+                "Try a simpler file or increase MUSIC21_TIMEOUT_S."
+            )
+        except BrokenProcessPool:
+            if pool is not _music21_executor and not retried:
+                # Stopped because of another request's file: again, in the new pool
+                retried = True
+                continue
+            # A worker died (crash, OOM kill). Replace the pool so the next
+            # request works instead of failing until a restart.
+            if pool is _music21_executor:
+                logger.error("music21 process pool broke; starting a new one")
+                _replace_pool(pool)
+            raise RuntimeError("Processing failed, please try again.")
 
 
 async def midi_bytes_to_musicxml(midi_bytes: bytes, title: str = "") -> str:
@@ -126,7 +149,8 @@ def _convert(midi_bytes: bytes, title: str = "") -> str:  # noqa: C901
             f.write(midi_bytes)
             midi_path = f.name
 
-        score = music21.converter.parse(midi_path)
+        # forceSource: music21 would otherwise keep a copy of the score in the temp folder
+        score = music21.converter.parse(midi_path, forceSource=True)
 
         # Quantize to 16th-note grid + triplets - eliminates exotic tuplets
         try:
@@ -372,9 +396,26 @@ async def musicxml_bytes_to_midi(xml_bytes: bytes, filename: str = "score.xml") 
     return await _run_in_music21_pool(_xml_to_midi, xml_bytes, filename)
 
 
+# The largest a compressed score (.mxl) may become; real ones are under 5 MB
+MAX_UNZIPPED_BYTES = 50 * 1024 * 1024
+
+
+def _check_unzipped_size(mxl: bytes) -> None:
+    """Refuse a small .mxl that would unzip into gigabytes.
+
+    A size in the zip's own list can lie, but Python never reads past it.
+    """
+    with zipfile.ZipFile(io.BytesIO(mxl)) as zf:
+        if sum(entry.file_size for entry in zf.infolist()) > MAX_UNZIPPED_BYTES:
+            raise ValueError("The .mxl file is too large once unzipped")
+
+
 def _xml_to_midi(xml_bytes: bytes, filename: str) -> bytes:
     import music21
 
+    # (music21 looks inside: a zip named .xml is one too)
+    if zipfile.is_zipfile(io.BytesIO(xml_bytes)):
+        _check_unzipped_size(xml_bytes)
     suffix = ".mxl" if filename.lower().endswith(".mxl") else ".xml"
     xml_path = None
     midi_tmp_name = None
@@ -383,7 +424,7 @@ def _xml_to_midi(xml_bytes: bytes, filename: str) -> bytes:
             f.write(xml_bytes)
             xml_path = f.name
 
-        score = music21.converter.parse(xml_path)
+        score = music21.converter.parse(xml_path, forceSource=True)
         _strip_chord_symbols(score)
 
         midi_tmp = tempfile.NamedTemporaryFile(suffix=".mid", delete=False)

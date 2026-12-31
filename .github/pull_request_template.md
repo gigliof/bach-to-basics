@@ -4,8 +4,8 @@
 
 ## Test plan
 
-- [ ] `pnpm vitest run` passes (67+ tests)
-- [ ] `pnpm lint --max-warnings 0` passes
+- [ ] `pnpm test` passes
+- [ ] `pnpm lint` passes
 - [ ] Tested in browser locally (`pnpm dev`)
 
 ## Notes

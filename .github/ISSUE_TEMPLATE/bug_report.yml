@@ -19,7 +19,7 @@ body:
         - MIDI input (hardware keyboard)
         - File import (MIDI)
         - File import (MusicXML / MXL)
-        - File import (PDF)
+        - File import (PDF / photo)
         - Practice tools (loop, speed trainer, wait mode, metronome)
         - Settings / UI
         - Other
@@ -57,6 +57,7 @@ body:
     attributes:
       label: How are you running the app?
       options:
+        - Online (gigliof.github.io)
         - pnpm dev (local)
         - Docker
         - Other

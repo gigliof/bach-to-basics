@@ -1,5 +1,7 @@
 import { KEY_LOOKS, type PianoTheme } from "./keyLooks";
 import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";
+// First: the page's policy (index.html) refuses the code PixiJS would write for itself
+import "pixi.js/unsafe-eval";
 import * as PIXI from "pixi.js";
 import { isBlackKey, midiToPitch, midiToNoteName } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";

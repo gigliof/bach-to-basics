@@ -88,7 +88,7 @@ From Pre-Grade to Grade 5:
 - **MIDI keyboards** over USB or Bluetooth, and five sampled instruments, with the sustain pedal.
 - **Export** to MIDI, MusicXML, PDF, MP3 or WAV, or **print** the sheet with your drawings.
 - **Installable** as an app, usable offline once loaded, and laid out for phones too.
-- **Private**: your songs and scores stay on your device, and nothing is collected. Files leave the browser only to be converted by your own copy of the app's server; online there isn't one. YouTube is contacted only when you open a video. **Clear all data** erases everything.
+- **Private**: your songs and scores stay on your device, and nothing is collected. Files leave the browser only to be converted by your own copy of the app's server; online there isn't one. The piano sounds come from `github.io` the first time, and YouTube is contacted only when you open a video. **Clear all data** erases everything.
 
 ## Getting started
 
@@ -136,26 +136,24 @@ Any modern browser runs the app. A **MIDI keyboard** needs Web MIDI: Chrome, Edg
 
 ## Hosting your own copy publicly
 
-Web MIDI needs **HTTPS** outside `localhost`. Before exposing the backend, set:
+Web MIDI needs **HTTPS** outside `localhost`. The app has no sign-in, so anyone who can open it can use your server to read PDFs and photos. Put it behind a reverse proxy that asks for a password, and set:
 
-- **`BACKEND_API_KEY`**: a long random value; requests must send `X-API-Key`.
-- **`REQUIRE_AUTH=1`**: refuse to start without that key.
 - **`ALLOWED_ORIGINS`**: your exact frontend URL, not `*`.
-
-Otherwise the expensive endpoints (PDF and photo import) are open to anyone.
+- **`BACKEND_API_KEY`**, if the backend can be reached on its own: a long random value. The app doesn't send it, so have your proxy add it as `X-API-Key` to `/api/` requests.
+- **`REQUIRE_AUTH=1`**, with that key: refuse to start without it.
 
 All backend settings are environment variables (copy `.env.example` to `.env`):
 
-| Variable                   | Default                 | What it does                                       |
-| -------------------------- | ----------------------- | -------------------------------------------------- |
-| `ALLOWED_ORIGINS`          | `http://localhost:5173` | Allowed CORS origins, comma-separated              |
-| `BACKEND_API_KEY`          | _(unset = open)_        | Require `X-API-Key: <value>` on every request      |
-| `REQUIRE_AUTH`             | _(unset)_               | `1` refuses to start without `BACKEND_API_KEY`     |
-| `RATE_LIMIT_PER_MIN`       | `60`                    | Requests per IP per minute (`0` disables)          |
-| `HEAVY_RATE_LIMIT_PER_MIN` | `10`                    | Same, for the expensive `/omr/` endpoints          |
-| `TRUSTED_PROXY_IPS`        | _(unset)_               | Reverse proxies whose `X-Forwarded-For` is trusted |
-| `MUSIC21_TIMEOUT_S`        | `60`                    | Time limit for MIDI ⇄ MusicXML conversion          |
-| `AUDIVERIS_TIMEOUT_S`      | `120`                   | Time limit for reading a PDF or photo              |
+| Variable                   | Default                 | What it does                                                     |
+| -------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| `ALLOWED_ORIGINS`          | `http://localhost:5173` | Allowed CORS origins, comma-separated                            |
+| `BACKEND_API_KEY`          | _(unset = open)_        | Require `X-API-Key: <value>` on every request                    |
+| `REQUIRE_AUTH`             | _(unset)_               | `1` refuses to start without `BACKEND_API_KEY`                   |
+| `RATE_LIMIT_PER_MIN`       | `60`                    | Requests per IP per minute (`0` disables)                        |
+| `HEAVY_RATE_LIMIT_PER_MIN` | `10`                    | Same, for the expensive `/omr/` endpoints                        |
+| `TRUSTED_PROXY_IPS`        | _(unset)_               | Reverse proxies whose `X-Forwarded-For` is trusted (Docker: `*`) |
+| `MUSIC21_TIMEOUT_S`        | `60`                    | Time limit for MIDI ⇄ MusicXML conversion                        |
+| `AUDIVERIS_TIMEOUT_S`      | `120`                   | Time limit for reading a PDF or photo                            |
 
 ## Troubleshooting
 

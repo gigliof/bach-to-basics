@@ -33,6 +33,16 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      # One PR for all of them
+      backend:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

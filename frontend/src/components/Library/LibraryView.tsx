@@ -661,7 +661,7 @@ function SheetThumb({ svg }: { svg: string | null }) {
           ? "transparent"
           : "repeating-linear-gradient(to bottom, transparent 0 6px, var(--color-border) 6px 7px) 0 16px / 100% 35px no-repeat",
       }}
-      // Made by alphaTab from the song's own sheet music (sanitised on import)
+      // Always made here, by alphaTab: never taken from a file (store/backup.ts)
       dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
     />
   );
