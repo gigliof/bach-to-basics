@@ -37,15 +37,7 @@ export const MenuHeading = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-export function MenuItem({
-  label,
-  sublabel,
-  enabled,
-  onClick,
-  disabledReason,
-  title,
-  on,
-}: {
+export interface MenuItemProps {
   label: string;
   sublabel: string;
   enabled: boolean;
@@ -55,7 +47,17 @@ export function MenuItem({
   title?: string;
   /** For what stays on until chosen again: whether it is */
   on?: boolean;
-}) {
+}
+
+export function MenuItem({
+  label,
+  sublabel,
+  enabled,
+  onClick,
+  disabledReason,
+  title,
+  on,
+}: MenuItemProps) {
   return (
     <button
       role={on === undefined ? "menuitem" : "menuitemcheckbox"}

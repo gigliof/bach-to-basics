@@ -18,7 +18,7 @@ import { FallingNotesView } from "../components/FallingNotes/FallingNotesView";
 import { PianoKeyboardView } from "../components/PianoKeyboard/PianoKeyboardView";
 import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
-import type { Beside } from "../components/Transport/ToolsMenu";
+import type { Beside } from "../components/Transport/toolItems";
 import { SettingsPanel } from "../components/Settings/SettingsPanel";
 import { DialogButton } from "../components/Dialog/Dialog";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
@@ -26,11 +26,12 @@ import { PractiseBar } from "../components/Test/PractiseBar";
 import { TestDialogs } from "../components/Test/TestDialogs";
 import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";
 import { ScorePill } from "../components/ScorePill/ScorePill";
+import { openFile } from "../store/openFile";
 import { usePractiseBars } from "../store/practiseBars";
 import { COLOR_PRESET_VALUES, useAppState, useAppStore } from "../store/useAppStore";
 import type { LayoutMode } from "../store/useAppStore";
 import { syncEngine } from "../engine/SyncEngine";
-import { FILE_ACCEPT, fileKind, unsupportedFileMessage } from "../utils/fileKinds";
+import { FILE_ACCEPT } from "../utils/fileKinds";
 import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
@@ -127,10 +128,6 @@ export function PracticeView() {
   const [video, setVideo] = useState<{ song: string; from: LayoutMode } | null>(null);
 
   const {
-    loadMidiFile,
-    loadMusicXmlFile,
-    openScanFile,
-    loadAudioFile,
     settings,
     updateSettings,
     status,
@@ -148,10 +145,6 @@ export function PracticeView() {
     appMode,
     setAppMode,
   } = useAppState(
-    "loadMidiFile",
-    "loadMusicXmlFile",
-    "openScanFile",
-    "loadAudioFile",
     "settings",
     "updateSettings",
     "status",
@@ -271,19 +264,6 @@ export function PracticeView() {
     return () => window.removeEventListener("keydown", handler);
   }, [seek]);
 
-  const loadFile = useCallback(
-    (file: File) => {
-      const kind = fileKind(file.name);
-      if (kind === "midi") void loadMidiFile(file);
-      else if (kind === "musicxml") void loadMusicXmlFile(file);
-      else if (kind === "abc") void useAppStore.getState().loadAbcFile(file);
-      else if (kind === "scan") openScanFile(file);
-      else if (kind === "audio") void loadAudioFile(file);
-      else useAppStore.setState({ loadError: unsupportedFileMessage(file.name) });
-    },
-    [loadMidiFile, loadMusicXmlFile, openScanFile, loadAudioFile]
-  );
-
   // Pasting ABC or MusicXML text anywhere (not into a text field) opens it
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -292,20 +272,17 @@ export function PracticeView() {
       const pasted = scoreFromText(e.clipboardData?.getData("text") ?? "");
       if (!pasted) return;
       e.preventDefault();
-      loadFile(new File([pasted.text], pasted.fileName, { type: "text/plain" }));
+      openFile(new File([pasted.text], pasted.fileName, { type: "text/plain" }));
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [loadFile]);
+  }, []);
 
-  const handleDrop = useCallback(
-    (e: React.DragEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const file = e.dataTransfer.files[0];
-      if (file) loadFile(file);
-    },
-    [loadFile]
-  );
+  const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) openFile(file);
+  }, []);
 
   const { layoutMode } = settings;
   // Not from memory: it's the sheet itself
@@ -594,13 +571,13 @@ export function PracticeView() {
         {/* Not while a song is opening, which takes a moment; reading a photo or a
             recording takes longer, and says so there */}
         {!doc && !starting && (!isLoadingDocument || loadingMessage) && (
-          <EmptyState onImport={loadFile} />
+          <EmptyState onImport={openFile} />
         )}
       </main>
 
       {/* ── Library, Exercises and Stats (full screen under the header) ──────────────── */}
       {appMode === "library" && (
-        <LibraryView onImport={loadFile} onDemo={() => void openDemo(loadFile)} />
+        <LibraryView onImport={openFile} onDemo={() => void openDemo(openFile)} />
       )}
       {appMode === "exercises" && <ExercisesView />}
       {appMode === "stats" && <StatsView />}
@@ -639,7 +616,7 @@ export function PracticeView() {
       {/* ── Test Mode setup / results ──────────────────────────────────────── */}
       <TestDialogs />
       <ScanCropDialog />
-      <PasteScoreDialog onImport={loadFile} />
+      <PasteScoreDialog onImport={openFile} />
       <ChooseTuneDialog />
     </div>
   );

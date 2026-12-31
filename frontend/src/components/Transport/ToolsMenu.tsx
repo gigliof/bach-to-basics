@@ -1,3 +1,4 @@
+import type { MusicDocument } from "@bach-to-basics/shared";
 import { usePopover } from "../../hooks/usePopover";
 import { usePractiseBars } from "../../store/practiseBars";
 import { useScoreFix } from "../../store/scoreFix";
@@ -5,9 +6,18 @@ import { useAppState } from "../../store/useAppStore";
 import { isExerciseId } from "../../utils/exerciseId";
 import { ChipBtn } from "./ChipBtn";
 import { Menu, MenuItem, MenuLine } from "./Menu";
-
-/** What can sit next to the sheet music */
-export type Beside = "video" | "original" | null;
+import {
+  drawLine,
+  fixLine,
+  focusLine,
+  memoryLine,
+  originalLine,
+  testLine,
+  toolInUse,
+  videoLine,
+  type Beside,
+  type ToolFacts,
+} from "./toolItems";
 
 export interface ToolsMenuProps {
   beside: Beside;
@@ -19,201 +29,101 @@ export interface ToolsMenuProps {
 export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
   const {
     document: doc,
-    settings,
-    updateSettings,
-    videoOn,
-    testState,
     openTestSetup,
     cancelTest,
-    inkMode,
     setInkMode,
-    fromMemory,
-  } = useAppState(
-    "document",
-    "settings",
-    "updateSettings",
-    "videoOn",
-    "testState",
-    "openTestSetup",
-    "cancelTest",
-    "inkMode",
-    "setInkMode",
-    "fromMemory"
-  );
-  const { fixing, setFixing } = useScoreFix();
-  const {
-    ref: menuRef,
-    open: menuOpen,
-    place: menuPlace,
-    toggle: toggleMenu,
-    close: closeMenu,
-  } = usePopover("right");
+    updateSettings,
+  } = useAppState("document", "openTestSetup", "cancelTest", "setInkMode", "updateSettings");
+  const setFixing = useScoreFix((s) => s.setFixing);
+  const { ref, open, place, toggle, close } = usePopover("right");
+  const facts = useToolFacts(beside);
+  const inUse = toolInUse(facts);
+  const { sheetShown, testing, drawing, fixing, fromMemory } = facts;
 
-  const hasSheet = !!(doc?.musicXml || doc?.mxlBuffer);
-  const sheetShown = hasSheet && settings.layoutMode !== "falling";
-  const testing = testState?.phase === "running";
-  const drawing = inkMode && sheetShown;
-  const exercise = !!doc && isExerciseId(doc.id);
-  // (Not before its notes are in: they'd come without what was fixed)
-  const canFix = !!doc?.musicXml && doc.notes.length > 0 && !exercise && !doc.version && !testing;
-  const canTest = !!doc?.notes.length && !videoOn;
-
-  /** Close the menu and do it; what works on the sheet brings the sheet up */
-  const choose =
-    (action: () => void, onSheet = false) =>
-    () => {
-      closeMenu();
-      if (onSheet && !sheetShown) updateSettings({ layoutMode: "sheet" });
-      action();
-    };
-
-  const on = testing
-    ? { icon: <TestIcon />, label: "Testing" }
-    : drawing
-      ? { icon: <PenIcon />, label: "Draw" }
-      : fixing
-        ? { icon: <FixIcon />, label: "Fix" }
-        : beside === "video"
-          ? { icon: null, label: "Video" }
-          : beside === "original"
-            ? { icon: null, label: "Original" }
-            : null;
+  /** Close the menu and do it */
+  const choose = (action: () => void) => () => {
+    close();
+    action();
+  };
+  const draw = () => {
+    if (!sheetShown) updateSettings({ layoutMode: "sheet" });
+    setInkMode(!drawing);
+  };
+  const playFromMemory = () => {
+    const { end, setChoosing } = usePractiseBars.getState();
+    if (fromMemory) end();
+    else setChoosing(true);
+  };
+  const show = (what: Beside) => () => onBeside(beside === what ? null : what);
 
   return (
-    <div ref={menuRef} className="shrink-0">
+    <div ref={ref} className="shrink-0">
       <ChipBtn
         testId="tools-menu"
-        active={!!on || menuOpen}
-        onClick={toggleMenu}
+        active={!!inUse || open}
+        onClick={toggle}
         title="Draw, fix notes, take a test, play with a video, full screen"
-        aria-label={on ? `Tools: ${on.label}` : "Tools"}
+        aria-label={inUse ? `Tools: ${inUse}` : "Tools"}
         aria-haspopup="menu"
-        aria-expanded={menuOpen}
+        aria-expanded={open}
       >
-        {on?.icon}
-        {on?.label ?? "Tools"}
+        {inUse === "Testing" && <TestIcon />}
+        {inUse === "Draw" && <PenIcon />}
+        {inUse === "Fix" && <FixIcon />}
+        {inUse ?? "Tools"}
       </ChipBtn>
-      {menuPlace && (
-        <Menu place={menuPlace}>
-          <MenuItem
-            label="Draw on the score"
-            sublabel={drawing ? "on" : hasSheet ? "" : "needs sheet music"}
-            on={drawing}
-            enabled={hasSheet}
-            title="Draw on the score with the Pencil or the mouse"
-            disabledReason="There's no sheet music to draw on"
-            onClick={choose(() => setInkMode(!drawing), true)}
-          />
-          <MenuItem
-            label="Fix notes"
-            sublabel={
-              fixing
-                ? "on"
-                : canFix
-                  ? ""
-                  : testing
-                    ? "not during a test"
-                    : exercise
-                      ? "not in exercises"
-                      : doc?.version
-                        ? "in Original only"
-                        : "needs sheet music"
-            }
-            on={fixing}
-            enabled={canFix}
-            title={
-              sheetShown
-                ? "Fix notes on the score that were read or written wrong"
-                : "Change which hand plays a note. Sheet and Both can fix the rest of it"
-            }
-            disabledReason={
-              exercise
-                ? "Notes can be fixed in your own songs, not in the app's exercises"
-                : doc?.version
-                  ? "Fix the original: the easier versions follow. Or save this one as a new song"
-                  : "Notes can't be fixed yet: the score isn't ready to play, or a test is running"
-            }
-            onClick={choose(() => setFixing(!fixing))}
-          />
+      {place && (
+        <Menu place={place}>
+          <MenuItem {...drawLine(facts)} onClick={choose(draw)} />
+          <MenuItem {...fixLine(facts)} onClick={choose(() => setFixing(!fixing))} />
           {/* A test is played straight through: Wait is switched off for the run
               and restored afterwards */}
-          <MenuItem
-            label={testing ? "Cancel the test" : "Take a test"}
-            sublabel={videoOn ? "hide the video first" : ""}
-            enabled={testing || canTest}
-            title={testing ? "Stop the test" : "Play the piece once and get a score"}
-            disabledReason={
-              videoOn ? "Hide the video to take a test" : "There are no notes to play"
-            }
-            onClick={choose(testing ? cancelTest : openTestSetup)}
-          />
-          <MenuItem
-            label="Play from memory"
-            sublabel={
-              fromMemory
-                ? "on"
-                : !hasSheet
-                  ? "needs sheet music"
-                  : videoOn
-                    ? "hide the video first"
-                    : testing
-                      ? "not during a test"
-                      : ""
-            }
-            on={fromMemory}
-            enabled={fromMemory || (hasSheet && canTest && !testing)}
-            title={
-              fromMemory
-                ? "Stop playing from memory"
-                : "Learn the piece by heart: its bars are covered as you go"
-            }
-            disabledReason={
-              !hasSheet
-                ? "There's no sheet music to learn"
-                : videoOn
-                  ? "Hide the video to play from memory"
-                  : "Not now: a test is running, or there are no notes to play"
-            }
-            onClick={choose(() => {
-              const { end, setChoosing } = usePractiseBars.getState();
-              if (fromMemory) end();
-              else setChoosing(true);
-            })}
-          />
+          <MenuItem {...testLine(facts)} onClick={choose(testing ? cancelTest : openTestSetup)} />
+          <MenuItem {...memoryLine(facts)} onClick={choose(playFromMemory)} />
           <MenuLine />
-          <MenuItem
-            label="Play with a video"
-            sublabel={beside === "video" ? "on" : testing ? "not during a test" : "YouTube"}
-            on={beside === "video"}
-            enabled={hasSheet && !testing}
-            title="Play along with a YouTube video, next to the sheet music"
-            disabledReason={testing ? "Not during a test" : "A video needs sheet music to go with"}
-            onClick={choose(() => onBeside(beside === "video" ? null : "video"))}
-          />
+          <MenuItem {...videoLine(facts)} onClick={choose(show("video"))} />
           {doc?.original && (
-            <MenuItem
-              label="Show the original"
-              sublabel={beside === "original" ? "on" : "photo or PDF"}
-              on={beside === "original"}
-              enabled={!fromMemory}
-              disabledReason="Not while playing from memory"
-              title="The photo or PDF this was read from, next to the sheet music"
-              onClick={choose(() => onBeside(beside === "original" ? null : "original"))}
-            />
+            <MenuItem {...originalLine(facts)} onClick={choose(show("original"))} />
           )}
-          <MenuItem
-            label="Focus: only the music"
-            sublabel="F"
-            enabled={!!doc}
-            title="Only the music, full screen (F)"
-            disabledReason="Open a song first"
-            onClick={choose(onFocus)}
-          />
+          <MenuItem {...focusLine(facts)} onClick={choose(onFocus)} />
         </Menu>
       )}
     </div>
   );
 }
+
+function useToolFacts(beside: Beside): ToolFacts {
+  const { document, settings, videoOn, testState, inkMode, fromMemory } = useAppState(
+    "document",
+    "settings",
+    "videoOn",
+    "testState",
+    "inkMode",
+    "fromMemory"
+  );
+  const fixing = useScoreFix((s) => s.fixing);
+  const song = document && songFacts(document);
+  const sheetShown = !!song?.hasSheet && settings.layoutMode !== "falling";
+  return {
+    song,
+    sheetShown,
+    beside,
+    videoOn,
+    testing: testState?.phase === "running",
+    drawing: inkMode && sheetShown,
+    fixing,
+    fromMemory,
+  };
+}
+
+const songFacts = (doc: MusicDocument): ToolFacts["song"] => ({
+  hasSheet: !!(doc.musicXml || doc.mxlBuffer),
+  // (Not before its notes are in: they'd come without what was fixed)
+  fixable: !!doc.musicXml && doc.notes.length > 0,
+  hasNotes: doc.notes.length > 0,
+  exercise: isExerciseId(doc.id),
+  easier: !!doc.version,
+});
 
 /** A note with an arrow up and one down */
 const FixIcon = () => (
