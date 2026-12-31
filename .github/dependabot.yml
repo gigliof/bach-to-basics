@@ -43,6 +43,22 @@ updates:
       backend:
         patterns: ["*"]
 
+  # The base images are pinned to an exact build: these bring their security fixes
+  - package-ecosystem: docker
+    directories: ["/backend", "/frontend"]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      images:
+        patterns: ["*"]
+    ignore:
+      # New Python and Node versions are moved to by hand, with CI's
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

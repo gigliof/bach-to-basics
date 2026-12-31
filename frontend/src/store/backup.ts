@@ -12,6 +12,7 @@
  * scores, and merges practice time without counting a day twice.
  */
 import type { MusicDocument } from "@bach-to-basics/shared";
+import { checkedBest, checkedDays, checkedSong } from "./backupCheck";
 import {
   getLastSongId,
   listSongs,
@@ -38,6 +39,8 @@ export interface Backup {
   storage: Record<string, string>;
   songs: { entry: SongEntry; doc: MusicDocument }[];
   lastSongId: string | null;
+  /** Songs of the file that can't be used, left out (absent: none) */
+  damaged?: number;
 }
 
 // ── Binary data in JSON ───────────────────────────────────────────────────────
@@ -167,16 +170,10 @@ export function backupFromJson(text: string): Backup {
   if (b.version > BACKUP_VERSION) {
     throw new Error("This backup is from a newer version of the app. Update the app first.");
   }
-  return decodeBinary(b) as Backup;
-}
-
-/**
- * The Library shows a thumbnail as markup, so one from a file could bring code
- * along. It's left out: the Library draws it again from the sheet music.
- */
-export function withoutThumbnail(entry: SongEntry): SongEntry {
-  const { thumbnail: _, ...rest } = entry;
-  return rest;
+  const read = decodeBinary(b) as Backup;
+  const songs = read.songs.map(checkedSong).filter((s) => s !== null);
+  const damaged = read.songs.length - songs.length;
+  return { ...read, songs, ...(damaged > 0 && { damaged }) };
 }
 
 /** Put a backup's contents on this device (the caller reloads the app after) */
@@ -187,22 +184,26 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     if (typeof s[key] === "string") localStorage.setItem(key, s[key]);
   }
   // The MIDI keyboard: only when this device has none chosen
-  if (s[DEVICE_KEY] && !localStorage.getItem(DEVICE_KEY))
+  if (typeof s[DEVICE_KEY] === "string" && !localStorage.getItem(DEVICE_KEY))
     localStorage.setItem(DEVICE_KEY, s[DEVICE_KEY]);
   localStorage.setItem(
     BEST_KEY,
     JSON.stringify(
-      mergeBestScores(parse(localStorage.getItem(BEST_KEY), {}), parse(s[BEST_KEY], {}))
+      mergeBestScores(
+        parse(localStorage.getItem(BEST_KEY), {}),
+        checkedBest(parse(s[BEST_KEY], {}))
+      )
     )
   );
   const hereLog = parse<{ days?: Log }>(localStorage.getItem(LOG_KEY), {}).days ?? {};
-  const backupLog = parse<{ days?: Log }>(s[LOG_KEY], {}).days ?? {};
+  const backupLog = checkedDays(parse<{ days?: Log }>(s[LOG_KEY], {})?.days ?? {});
   localStorage.setItem(
     LOG_KEY,
     JSON.stringify({ version: 1, days: mergePracticeLogs(hereLog, backupLog) })
   );
-  for (const { entry, doc } of backup.songs) await saveSong(withoutThumbnail(entry), doc);
-  if (backup.lastSongId && !(await getLastSongId())) await setLastSongId(backup.lastSongId);
+  for (const { entry, doc } of backup.songs) await saveSong(entry, doc);
+  if (backup.songs.some((x) => x.entry.id === backup.lastSongId) && !(await getLastSongId()))
+    await setLastSongId(backup.lastSongId);
 }
 
 /** "Bach to Basics backup 2026-12-07.json" */

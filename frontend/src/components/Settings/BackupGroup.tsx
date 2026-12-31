@@ -125,6 +125,8 @@ export function BackupGroup() {
           {new Date(pending.exportedAt).toLocaleDateString()}? They&apos;re added to the library
           here (a song already here is replaced), and your settings are replaced. Stats and best
           scores are merged.
+          {pending.damaged &&
+            ` ${pending.damaged} damaged ${pending.damaged === 1 ? "song is" : "songs are"} left out.`}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
             <DialogButton onClick={() => setPending(null)}>Cancel</DialogButton>
             <DialogButton

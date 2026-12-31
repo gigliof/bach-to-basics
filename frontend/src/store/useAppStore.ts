@@ -20,6 +20,7 @@ import type { Mp3Answer, Mp3Request } from "../workers/mp3.worker";
 import type { RenderResult } from "smplr";
 import { askServer, NO_SERVER, UNUSUAL_SCORE } from "../utils/askServer";
 import { HAS_SERVER } from "../utils/site";
+import { openError, scoreText, tameScore } from "../utils/openedFile";
 import { isRestorable, loadSettings, saveSettings } from "./persistence";
 import {
   DEFAULT_PRACTICE,
@@ -641,7 +642,7 @@ export const useAppStore = create<AppState>((set, get) => {
         // may manage (non-blocking), using the copy
         if (!doc.musicXml) void fetchMusicXml(bufferForXml, doc);
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: openError(err) });
       } finally {
         set({ isLoadingDocument: false });
       }
@@ -671,13 +672,14 @@ export const useAppStore = create<AppState>((set, get) => {
         // always end up with a plain XML string.  This is more reliable than
         // relying on AlphaTab's internal ZIP reader (errors are swallowed there
         // and produce a silent blank sheet view).
-        let musicXml: string | null;
+        let musicXml: string;
         if (file.name.toLowerCase().endsWith(".mxl")) {
           const { extractXmlFromMxl } = await import("../utils/mxlExtract");
           musicXml = await extractXmlFromMxl(xmlBytes);
         } else {
-          musicXml = new TextDecoder().decode(xmlBytes);
+          musicXml = scoreText(xmlBytes);
         }
+        musicXml = tameScore(musicXml);
 
         // Stub document - sheet music renders immediately via musicXml string
         const doc: import("@bach-to-basics/shared").MusicDocument = {
@@ -714,7 +716,7 @@ export const useAppStore = create<AppState>((set, get) => {
           : file.name;
         fetchMidiFromXml(xmlBytesForBackend, filenameForBackend, doc, id).catch(console.warn);
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: openError(err) });
       } finally {
         set({ isLoadingDocument: false });
       }
@@ -964,7 +966,7 @@ export const useAppStore = create<AppState>((set, get) => {
           syncEngine.updateDocumentNotes(updatedNotes);
         }
       } catch (err) {
-        set({ loadError: String(err) });
+        set({ loadError: openError(err) });
       } finally {
         set({ isGeneratingFingering: false });
       }
@@ -1557,11 +1559,44 @@ export async function restoreLastDocument(): Promise<void> {
   }
 }
 
+/** The song being reopened as the app starts, until it's seen to work */
+const REOPENING_KEY = "b2b-reopening";
+
+/**
+ * A song that freezes the app would freeze it again on every visit, as it's
+ * reopened by itself. So one that didn't get through the last start isn't.
+ */
+function startedBadly(id: string): boolean {
+  try {
+    const failed = localStorage.getItem(REOPENING_KEY) === id;
+    if (failed) {
+      localStorage.removeItem(REOPENING_KEY);
+      return true;
+    }
+    localStorage.setItem(REOPENING_KEY, id);
+    // Neither comes while the app is frozen
+    const works = () => localStorage.removeItem(REOPENING_KEY);
+    setTimeout(works, 6000);
+    window.addEventListener("pagehide", works, { once: true });
+  } catch {
+    /* storage unavailable: then no song is reopened either */
+  }
+  return false;
+}
+
 async function reopenLast(): Promise<void> {
   await useAppStore.getState().refreshLibrary();
   const id = await getLastSongId();
   const { document: open, library } = useAppStore.getState();
-  if (!id || open || !library.some((e) => e.id === id)) return;
+  const last = library.find((e) => e.id === id);
+  if (!id || open || !last) return;
+  if (startedBadly(id)) {
+    await setLastSongId(null);
+    useAppStore.setState({
+      loadError: `"${last.title}" stopped the app last time, so it wasn't opened again. It's still in your library.`,
+    });
+    return;
+  }
   await useAppStore.getState().openSong(id);
 }
 

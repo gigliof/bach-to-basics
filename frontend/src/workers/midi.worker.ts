@@ -16,6 +16,9 @@ import { heardScore } from "../utils/heardScore";
 import { withSheet } from "../utils/midiScore";
 import { minorTonicFromMajorName } from "../utils/keyNames";
 
+/** Several times the longest piano pieces; far more would freeze the app */
+const MAX_NOTES = 100_000;
+
 interface Request {
   buffer: ArrayBuffer;
   id: string;
@@ -35,6 +38,8 @@ self.onmessage = (e: MessageEvent<Request>) => {
 
   try {
     const midi = new Midi(buffer);
+    const count = midi.tracks.reduce((sum, t) => sum + t.notes.length, 0);
+    if (count > MAX_NOTES) throw new Error("This file has too many notes to practise.");
     const ppq = midi.header.ppq;
 
     // ── Tempo map ────────────────────────────────────────────────────────────

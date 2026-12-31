@@ -17,6 +17,8 @@
  * XML string that takes the battle-tested string path in SheetMusicView.
  */
 
+import { scoreText } from "./openedFile";
+
 const SIG_LOCAL = 0x04034b50; // PK\x03\x04
 const SIG_CENTRAL = 0x02014b50; // PK\x01\x02
 const SIG_EOCD = 0x06054b50; // PK\x05\x06
@@ -43,7 +45,7 @@ function findEocd(bytes: Uint8Array): number {
 /** Read central-directory entries to build a name→localOffset map. */
 function readCentralDirectory(view: DataView, bytes: Uint8Array): ZipEntry[] {
   const eocd = findEocd(bytes);
-  if (eocd === -1) throw new Error("Not a ZIP archive");
+  if (eocd === -1) throw new Error("This isn't a compressed MusicXML (.mxl) file.");
 
   if (view.getUint32(eocd, true) !== SIG_EOCD) throw new Error("Bad EOCD signature");
 
@@ -102,8 +104,9 @@ async function readLocalEntry(
   const writer = ds.writable.getWriter();
   const reader = ds.readable.getReader();
 
-  writer.write(compressed);
-  writer.close();
+  // Damaged data is told by the reader below
+  writer.write(compressed).catch(() => {});
+  writer.close().catch(() => {});
 
   const chunks: Uint8Array[] = [];
   let totalDecompressed = 0;
@@ -112,7 +115,7 @@ async function readLocalEntry(
     if (done) break;
     totalDecompressed += value.length;
     if (totalDecompressed > MAX_DECOMPRESSED) {
-      throw new Error("Decompressed MusicXML exceeds 50 MB - possible ZIP bomb");
+      throw new Error("This .mxl file is too large once unzipped.");
     }
     chunks.push(value);
   }
@@ -140,7 +143,7 @@ export async function extractXmlFromMxl(buffer: ArrayBuffer): Promise<string> {
 
   // 1. Read META-INF/container.xml
   const containerEntry = find("META-INF/container.xml");
-  if (!containerEntry) throw new Error("Not a valid .mxl file: missing META-INF/container.xml");
+  if (!containerEntry) throw new Error("This .mxl file has no score in it.");
 
   const containerBytes = await readLocalEntry(view, bytes, containerEntry);
   const containerXml = new TextDecoder("utf-8").decode(containerBytes);
@@ -152,8 +155,8 @@ export async function extractXmlFromMxl(buffer: ArrayBuffer): Promise<string> {
 
   // 3. Read the root MusicXML entry
   const rootEntry = find(rootPath);
-  if (!rootEntry) throw new Error(`Root file "${rootPath}" not found in .mxl archive`);
+  if (!rootEntry) throw new Error("This .mxl file has no score in it.");
 
   const xmlBytes = await readLocalEntry(view, bytes, rootEntry);
-  return new TextDecoder("utf-8").decode(xmlBytes);
+  return scoreText(xmlBytes.slice().buffer);
 }
