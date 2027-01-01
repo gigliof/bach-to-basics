@@ -3,7 +3,6 @@
  * (utils/routine.ts). Start goes through it step by step in Practice, under
  * RoutineBar; the same list, with what's been done, is where it ends.
  */
-import { Bach } from "../Bach/Bach";
 import { useEffect, useState } from "react";
 import { flushPracticeLog } from "../../hooks/usePracticeTracker";
 import {
@@ -20,6 +19,7 @@ import { bestForSong } from "../../utils/bestScores";
 import { allDone, stepAfter, type RoutineHands, type RoutineStep } from "../../utils/routine";
 import { DialogButton } from "../Dialog/Dialog";
 import { Pill } from "../Library/LibraryView";
+import { CheckIcon, StepList, StepRow, StepsHead } from "./StepRow";
 
 export function Today({ level, hands }: { level: number; hands: RoutineHands }) {
   const { routine, prepare, swap, begin, renew } = useRoutine();
@@ -60,24 +60,11 @@ export function Today({ level, hands }: { level: number; hands: RoutineHands }) 
 
   return (
     <section aria-label="Today's practice">
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          marginBottom: 8,
-        }}
+      <StepsHead
+        happy={done}
+        title={done ? "Done for today" : "Today's practice"}
+        detail={facts.join(" · ") || "Made from what you've been playing"}
       >
-        {done && <Bach size={44} mood="happy" />}
-        <div style={{ flex: 1 }}>
-          <h2 className="title-hand" style={{ fontSize: 22 }}>
-            {done ? "Done for today" : "Today's practice"}
-          </h2>
-          <p style={{ minHeight: 17, fontSize: 11, color: "var(--color-text-muted)" }}>
-            {facts.join(" · ") || "Made from what you've been playing"}
-          </p>
-        </div>
         {done ? (
           <DialogButton
             onClick={() => {
@@ -92,12 +79,9 @@ export function Today({ level, hands }: { level: number; hands: RoutineHands }) 
             {started ? "Continue" : "Start"}
           </DialogButton>
         )}
-      </div>
+      </StepsHead>
 
-      <ol
-        aria-label="Steps"
-        style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}
-      >
+      <StepList>
         {steps.map((step, i) => (
           <Step
             key={step.slot}
@@ -108,7 +92,7 @@ export function Today({ level, hands }: { level: number; hands: RoutineHands }) 
             onSwap={() => swap(i)}
           />
         ))}
-      </ol>
+      </StepList>
     </section>
   );
 }
@@ -136,126 +120,59 @@ function Step({
   onOpen: () => void;
   onSwap: () => void;
 }) {
-  const [hover, setHover] = useState(false);
   return (
-    <li
-      data-testid="routine-step"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        paddingRight: 10,
-        background: "var(--color-surface)",
-        border: `1.5px solid ${hover ? "var(--color-accent)" : "var(--color-line)"}`,
-        borderRadius: 12,
-        boxShadow: hover
-          ? "0 4px 16px color-mix(in srgb, var(--color-accent) 12%, transparent)"
-          : "none",
-        transition: "border-color 0.12s, box-shadow 0.12s",
-      }}
-    >
-      <button
-        onClick={onOpen}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          padding: "12px 10px 12px 14px",
-          border: "none",
-          borderRadius: 12,
-          background: "transparent",
-          fontFamily: "inherit",
-          textAlign: "left",
-          cursor: "pointer",
-        }}
-      >
-        <span
-          style={{
-            width: 26,
-            height: 26,
-            flexShrink: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: 10,
-            fontSize: 12,
-            fontWeight: 600,
-            background: step.done ? "var(--color-success-subtle)" : "var(--color-accent-subtle)",
-            color: step.done ? "var(--color-success-text)" : "var(--color-accent-text)",
-          }}
-        >
-          {step.done ? <CheckIcon /> : number}
-        </span>
-        <span style={{ flex: 1, minWidth: 0 }}>
+    <StepRow
+      testId="routine-step"
+      mark={step.done ? <CheckIcon /> : number}
+      done={step.done}
+      title={step.title}
+      detail={step.detail}
+      onOpen={onOpen}
+      aside={
+        <>
+          {best !== null && (
+            <Pill tone="muted" title="Best Test Mode score, made today">
+              Best {best}%
+            </Pill>
+          )}
           <span
-            className="title-hand"
             style={{
-              display: "block",
-              fontSize: 18,
+              fontSize: 12,
+              color: "var(--color-text-muted)",
               whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
-            {step.title}
+            {step.seconds > 0 && <span className="sr-only">Practised </span>}
+            {step.seconds > 0 ? formatPracticeTime(step.seconds) : `${step.minutes} min`}
           </span>
-          <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{step.detail}</span>
-        </span>
-        {best !== null && (
-          <Pill tone="muted" title="Best Test Mode score, made today">
-            Best {best}%
-          </Pill>
-        )}
-        <span
+        </>
+      }
+      // Started steps stay: disabled, not gone, so the row keeps its shape
+      button={
+        <button
+          onClick={onSwap}
+          disabled={step.seconds > 0}
+          title="Something else"
+          aria-label={`Something else instead of ${step.title}`}
+          className="flex items-center justify-center shrink-0 touch-hit hit-icon"
           style={{
-            fontSize: 12,
+            width: 30,
+            height: 30,
+            borderRadius: 10,
+            border: "1.5px solid var(--color-line)",
+            background: "var(--color-surface-2)",
             color: "var(--color-text-muted)",
-            whiteSpace: "nowrap",
-            fontVariantNumeric: "tabular-nums",
+            opacity: step.seconds > 0 ? 0.4 : 1,
+            cursor: step.seconds > 0 ? "default" : "pointer",
           }}
         >
-          {step.seconds > 0 && <span className="sr-only">Practised </span>}
-          {step.seconds > 0 ? formatPracticeTime(step.seconds) : `${step.minutes} min`}
-        </span>
-      </button>
-      {/* Started steps stay: disabled, not gone, so the row keeps its shape */}
-      <button
-        onClick={onSwap}
-        disabled={step.seconds > 0}
-        title="Something else"
-        aria-label={`Something else instead of ${step.title}`}
-        className="flex items-center justify-center shrink-0 touch-hit hit-icon"
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: 10,
-          border: "1.5px solid var(--color-line)",
-          background: "var(--color-surface-2)",
-          color: "var(--color-text-muted)",
-          opacity: step.seconds > 0 ? 0.4 : 1,
-          cursor: step.seconds > 0 ? "default" : "pointer",
-        }}
-      >
-        <SwapIcon />
-      </button>
-    </li>
+          <SwapIcon />
+        </button>
+      }
+    />
   );
 }
-
-const CheckIcon = () => (
-  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" role="img" aria-label="Done">
-    <path
-      d="M3 8.5l3.2 3.2L13 5"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 const SwapIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

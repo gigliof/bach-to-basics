@@ -5,6 +5,7 @@ import { Buttons, Dialog, DialogButton, Segmented } from "../Dialog/Dialog";
 import { usePractiseBars, type PractiseSession } from "../../store/practiseBars";
 import { useAppState, useAppStore } from "../../store/useAppStore";
 import { nextPiece, useSkipped } from "../../store/nextPiece";
+import { activeStep, useCourse } from "../../store/course";
 import { useRoutine } from "../../store/routine";
 import { sightFromId } from "../../utils/sightReading";
 import type { TestHand } from "../../engine/TestScorer";
@@ -163,6 +164,7 @@ function TestResults() {
     document: doc,
   } = useAppState("startTest", "closeTest", "openExercise", "document");
   const { routine } = useRoutine();
+  const course = useCourse();
   const review = useAppStore((s) => s.testReview);
   const hardest = useMemo(
     () => (doc && review?.docId === doc.id ? hardBars(review.result, doc)[0] : undefined),
@@ -170,11 +172,13 @@ function TestResults() {
   );
   if (testState?.phase !== "results") return null;
   const { result, hands, tempoPct, section, previousBest, isNewBest } = testState;
-  // Reading at sight goes on with another piece; in today's routine, its bar
-  // says what's next
-  const inRoutine =
-    !!routine && routine.active !== null && routine.steps[routine.active]?.id === doc?.id;
-  const sight = doc && !inRoutine ? sightFromId(doc.id) : null;
+  // Reading at sight goes on with another piece; in today's routine or the
+  // course, the bar says what's next
+  const inSteps =
+    !!doc &&
+    ((routine && routine.active !== null && routine.steps[routine.active]?.id === doc.id) ||
+      activeStep(course)?.key === doc.id);
+  const sight = doc && !inSteps ? sightFromId(doc.id) : null;
   const again = () => startTest(handsFor(choiceFor(hands)));
   const openNext = () => {
     if (!sight) return;

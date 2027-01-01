@@ -46,11 +46,24 @@ interface Round {
 
 const READY: Round = { phase: "ready", card: null, answers: [], wrong: [], isBest: false };
 
-export function NoteReading({ level, clefs }: { level: number; clefs: ClefChoice }) {
+export function NoteReading({
+  level,
+  clefs,
+  onRound,
+}: {
+  level: number;
+  clefs: ClefChoice;
+  /** A round is over, with so many right at the first try */
+  onRound?: (right: number) => void;
+}) {
   const [cards] = useState(() => readingCards(level, clefs));
   const [round, setRound] = useState<Round>(READY);
   // Keys arrive outside React, sometimes several in one go: this is the round now
   const now = useRef<Round>(READY);
+  const finished = useRef(onRound);
+  useEffect(() => {
+    finished.current = onRound;
+  });
   const shownAt = useRef(0);
   const timer = useRef(0);
   const update = useCallback((next: Round) => {
@@ -78,7 +91,9 @@ export function NoteReading({ level, clefs }: { level: number; clefs: ClefChoice
       update({ ...r, answers, phase: "right" });
       timer.current = window.setTimeout(() => {
         if (answers.length >= ROUND) {
-          const isBest = saveRound(level, clefs, roundResult(answers));
+          const result = roundResult(answers);
+          const isBest = saveRound(level, clefs, result);
+          finished.current?.(result.right);
           return update({ ...READY, phase: "done", answers, isBest });
         }
         shownAt.current = performance.now();

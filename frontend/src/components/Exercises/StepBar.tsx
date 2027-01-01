@@ -61,6 +61,7 @@ export function StepBar({
             flex: 1,
             minWidth: 0,
             fontSize: 18,
+            lineHeight: 1.4, // room for the tails of g and p, which the ellipsis cuts
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",

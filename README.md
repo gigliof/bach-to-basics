@@ -73,6 +73,7 @@ Your songs stay in the browser you use, whichever way you choose, so each addres
 From Pre-Grade to Grade 5:
 
 - **Today**: a session of 10, 20 or 30 minutes, planned from what you've been playing.
+- **Course**: six units for each grade, each with a scale, a pattern or chords, something to read, ear training and a study. A Test passes a step, or tick it yourself.
 - **Scales**, arpeggios, **chords** and Hanon-style **patterns**, in every key, with fingering.
 - **65 studies** by Bach, Beyer, Burgmüller, Czerny, Duvernoy, Gurlitt, Heller and Lemoine, in five levels.
 - **Sight-reading** pieces, as many as you like, **note reading** and **ear** training.

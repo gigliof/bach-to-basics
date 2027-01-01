@@ -36,6 +36,7 @@ import { keyboardHeightFor } from "../utils/keyboardSize";
 import { LibraryView } from "../components/Library/LibraryView";
 import { ImportFileButton } from "../components/ImportFileButton/ImportFileButton";
 import { ExercisesView } from "../components/Exercises/ExercisesView";
+import { CourseBar } from "../components/Exercises/CourseBar";
 import { RoutineBar } from "../components/Exercises/RoutineBar";
 import { StatsView } from "../components/Stats/StatsView";
 import { usePracticeTracker } from "../hooks/usePracticeTracker";
@@ -491,8 +492,16 @@ export function PracticeView() {
         </div>
       </header>
 
-      {/* The hardest bars being practised, or the step of today's routine */}
-      {!focus && (practising ? <PractiseBar /> : <RoutineBar />)}
+      {/* The hardest bars being practised, or the step of today's routine or of the course */}
+      {!focus &&
+        (practising ? (
+          <PractiseBar />
+        ) : (
+          <>
+            <RoutineBar />
+            <CourseBar />
+          </>
+        ))}
 
       {/* ── Main content - layout-aware ──────────────────────────────────────
           Single vertical column. The piano keyboard is a SINGLETON pinned at the

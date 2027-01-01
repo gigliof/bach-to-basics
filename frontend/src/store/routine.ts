@@ -27,6 +27,8 @@ interface RoutineState {
   begin: (index: number) => Promise<void>;
   /** On to the next step, or back to the list after the last */
   next: () => Promise<void>;
+  /** The step being practised is over, or left for later */
+  leave: () => void;
   /** Back to the list, leaving the rest for later */
   end: () => void;
   /** Another session today, with other things in it */
@@ -112,10 +114,13 @@ export const useRoutine = create<RoutineState>((set, get) => {
       else await get().begin(following);
     },
 
-    end: () => {
+    leave: () => {
       const { routine } = get();
-      if (!routine) return;
-      keep(leaveStep(routine));
+      if (routine && routine.active !== null) keep(leaveStep(routine));
+    },
+
+    end: () => {
+      get().leave();
       backToList();
     },
 
@@ -133,7 +138,8 @@ export const useRoutine = create<RoutineState>((set, get) => {
   };
 });
 
-function backToList() {
+/** From a step back to the steps, in Exercises */
+export function backToList() {
   const app = useAppStore.getState();
   app.pause();
   app.setAppMode("exercises");

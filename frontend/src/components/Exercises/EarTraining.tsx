@@ -87,10 +87,23 @@ const READY: Round = {
   isBest: false,
 };
 
-export function EarTraining({ kind, level }: { kind: EarKind; level: number }) {
+export function EarTraining({
+  kind,
+  level,
+  onRound,
+}: {
+  kind: EarKind;
+  level: number;
+  /** A round is over, with so many right at the first try */
+  onRound?: (right: number) => void;
+}) {
   const [round, setRound] = useState<Round>(READY);
   // Keys arrive outside React, sometimes several in one go: this is the round now
   const now = useRef<Round>(READY);
+  const finished = useRef(onRound);
+  useEffect(() => {
+    finished.current = onRound;
+  });
   const timer = useRef(0);
   /** When the notes of a rhythm were played, in ms */
   const times = useRef<number[]>([]);
@@ -147,7 +160,9 @@ export function EarTraining({ kind, level }: { kind: EarKind; level: number }) {
       timer.current = window.setTimeout(
         () => {
           if (answers.length < EAR_ROUND) return ask(answers);
-          const isBest = saveEarRound(kind, level, answers.filter((a) => a.right).length);
+          const right = answers.filter((a) => a.right).length;
+          const isBest = saveEarRound(kind, level, right);
+          finished.current?.(right);
           update({ ...READY, phase: "done", answers, isBest });
         },
         found ? NEXT_AFTER_MS : 2 * NEXT_AFTER_MS

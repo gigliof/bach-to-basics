@@ -5,13 +5,15 @@
  *
  * The file is JSON: the library (each song in full, with its MIDI, MusicXML,
  * the photo or PDF it was read from, finger edits and annotations), the
- * settings, the best Test scores and the practice log. Binary data is base64.
+ * settings, the best Test scores, the course's progress
+ * and the practice log. Binary data is base64.
  *
  * Restoring adds the songs (a song already here is replaced by the backup's
  * copy), replaces the settings and theme, keeps the better of two best
  * scores, and merges practice time without counting a day twice.
  */
 import type { MusicDocument } from "@bach-to-basics/shared";
+import { checkedProgress, COURSE_KEY, mergeProgress } from "../utils/course";
 import { checkedBest, checkedDays, checkedSong } from "./backupCheck";
 import {
   getLastSongId,
@@ -201,6 +203,14 @@ export async function restoreBackup(backup: Backup): Promise<void> {
   localStorage.setItem(
     LOG_KEY,
     JSON.stringify({ version: 1, days: mergePracticeLogs(hereLog, backupLog) })
+  );
+  const course = parse<object>(localStorage.getItem(COURSE_KEY), {});
+  localStorage.setItem(
+    COURSE_KEY,
+    JSON.stringify({
+      ...course, // where you are in it stays as it is here
+      ...mergeProgress(checkedProgress(course), checkedProgress(parse(s[COURSE_KEY], {}))),
+    })
   );
   for (const { entry, doc } of backup.songs) await saveSong(entry, doc);
   if (backup.songs.some((x) => x.entry.id === backup.lastSongId) && !(await getLastSongId()))

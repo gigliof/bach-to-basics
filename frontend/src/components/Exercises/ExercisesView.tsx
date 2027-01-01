@@ -1,5 +1,5 @@
 /**
- * Exercises, by level: today's routine (Today.tsx), scales, arpeggios, chords
+ * Exercises, by level: today's routine (Today.tsx), the course (Course.tsx), scales, arpeggios, chords
  * and finger patterns made by the app (utils/exercises.ts), studies by the composers who
  * taught with them (utils/studies.ts), pieces to play at sight
  * (utils/sightReading.ts), note reading cards (NoteReading.tsx) and ear
@@ -29,7 +29,9 @@ import {
   type Octaves,
 } from "../../utils/exercises";
 import { nextPiece, useSkipped } from "../../store/nextPiece";
+import { activeStep, stepState, useCourse } from "../../store/course";
 import { DEFAULT_LENGTH, useRoutine } from "../../store/routine";
+import { COURSE, unitToDo } from "../../utils/course";
 import { activeEar, type RoutineLength } from "../../utils/routine";
 import { EAR_KINDS, type EarKind } from "../../utils/earTraining";
 import type { ClefChoice } from "../../utils/noteReading";
@@ -45,13 +47,15 @@ import type { Mode } from "../../utils/musicTheory";
 import { DialogButton } from "../Dialog/Dialog";
 import { Pill } from "../Library/LibraryView";
 import { ChoiceMenu } from "./ChoiceMenu";
+import { Course } from "./Course";
 import { EarTraining } from "./EarTraining";
 import { NoteReading } from "./NoteReading";
 import { PillGroup } from "./PillGroup";
 import { ROUTINE_BAR_HEIGHT } from "./routineBarHeight";
 import { Today } from "./Today";
 
-type Kind = "today" | "scales" | "chords" | "patterns" | "studies" | "sight" | "notes" | "ear";
+type Kind =
+  "today" | "course" | "scales" | "chords" | "patterns" | "studies" | "sight" | "notes" | "ear";
 
 interface Choices {
   kind: Kind;
@@ -82,6 +86,7 @@ const DEFAULT_CHOICES: Choices = {
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: "today", label: "Today" },
+  { value: "course", label: "Course" },
   { value: "scales", label: "Scales" },
   { value: "chords", label: "Chords" },
   { value: "patterns", label: "Patterns" },
@@ -156,6 +161,7 @@ export function ExercisesView() {
   } = useAppState("library", "setAppMode", "openExercise", "document");
   const [choices, setChoices] = useState(loadChoices);
   const { routine, prepare } = useRoutine();
+  const course = useCourse();
   const choose = (patch: Partial<Choices>) => {
     const next = { ...choices, ...patch };
     setChoices(next);
@@ -178,6 +184,18 @@ export function ExercisesView() {
   const { kind, level, clefs, ear, studyLevel } = choices;
   /** Today's routine is on ear training: only that, under its bar */
   const routineEar = activeEar(routine);
+  // And so are the rounds of the course
+  const courseStep = activeStep(course);
+  const round =
+    courseStep?.spec.kind === "ear" || courseStep?.spec.kind === "notes" ? courseStep.spec : null;
+  const keepRound = (right: number) => courseStep && course.record(courseStep, right);
+  /** The course's own grade, at the unit to go on with */
+  const chooseGrade = (grade: number) => {
+    const finished = COURSE[grade].units.map((u) =>
+      u.steps.every((s) => stepState(s, course, library).done)
+    );
+    course.choose(grade, unitToDo(finished) ?? 0);
+  };
   // Only scales go in contrary motion, up to two octaves and not in the
   // melodic minor; chords and patterns go up to two octaves. The choice made for the
   // others is kept.
@@ -235,9 +253,10 @@ export function ExercisesView() {
       data-testid="exercises"
       style={{
         position: "fixed",
-        top: routineEar
-          ? `calc(var(--header-height) + ${ROUTINE_BAR_HEIGHT}px)`
-          : "var(--header-height)",
+        top:
+          routineEar || round
+            ? `calc(var(--header-height) + ${ROUTINE_BAR_HEIGHT}px)`
+            : "var(--header-height)",
         left: 0,
         right: 0,
         bottom: 0,
@@ -251,6 +270,20 @@ export function ExercisesView() {
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 20px 40px" }}>
         {routineEar ? (
           <EarTraining key={routineEar.ear} level={routineEar.level} kind={routineEar.ear} />
+        ) : round?.kind === "ear" ? (
+          <EarTraining
+            key={courseStep?.key}
+            level={round.level}
+            kind={round.ear}
+            onRound={keepRound}
+          />
+        ) : round ? (
+          <NoteReading
+            key={courseStep?.key}
+            level={round.level}
+            clefs={round.clefs}
+            onRound={keepRound}
+          />
         ) : (
           <>
             {/* What to practise, and how: the settings show only what's chosen */}
@@ -286,6 +319,14 @@ export function ExercisesView() {
                     value={choices.patternKey}
                     onChange={(patternKey) => choose({ patternKey })}
                   />
+                ) : kind === "course" ? (
+                  <ChoiceMenu
+                    label="Grade"
+                    align="right"
+                    options={LEVELS}
+                    value={course.grade}
+                    onChange={chooseGrade}
+                  />
                 ) : (
                   <ChoiceMenu
                     label="Grade"
@@ -295,7 +336,7 @@ export function ExercisesView() {
                     onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
                   />
                 )}
-                {kind === "studies" ? null : kind === "notes" ? (
+                {kind === "studies" || kind === "course" ? null : kind === "notes" ? (
                   <ChoiceMenu
                     label="Clef"
                     align="right"
@@ -342,6 +383,8 @@ export function ExercisesView() {
             </div>
 
             {kind === "today" && <Today level={level} hands={oneOrBoth} />}
+
+            {kind === "course" && <Course />}
 
             {/* A new round for each grade and clef */}
             {kind === "notes" && (

@@ -864,6 +864,79 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
 }
 
+/* ── The course ────────────────────────────────────────────────────────────── */
+/* A grade's units along a dotted path. On a phone it slides sideways. */
+.course-path {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: -8px 0 22px;
+}
+.course-path > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 84px;
+  pointer-events: none;
+}
+.course-path > button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0 2px 4px;
+  font-family: inherit;
+  text-align: center;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.course-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-line);
+  border-radius: 50%;
+  transition: border-color 0.12s;
+}
+[data-done="true"] > .course-circle {
+  color: var(--color-success-text);
+  background: color-mix(in srgb, var(--color-success) 22%, var(--color-surface));
+}
+[aria-pressed="true"] > .course-circle {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+@media (hover: hover) {
+  .course-path > button:hover > .course-circle {
+    border-color: var(--color-accent);
+  }
+}
+@media (max-width: 640px) {
+  .course-path {
+    grid-template-columns: repeat(6, 92px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .course-path > svg {
+    width: 552px;
+  }
+  /* The bar over the practice says it too */
+  .course-goal {
+    display: none;
+  }
+}
+
 /* ── Paste music ───────────────────────────────────────────────────────────── */
 .paste-text {
   width: 100%;
