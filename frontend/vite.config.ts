@@ -40,7 +40,7 @@ export default defineConfig({
         theme_color: "#8360cc", // matches the purple accent
         background_color: "#0a0a0a",
         display: "standalone",
-        orientation: "landscape-primary",
+        orientation: "any",
         // (it starts, and stays, in the folder the app is built for)
         icons: [
           // The logo on a white square; the maskable one leaves room for the
