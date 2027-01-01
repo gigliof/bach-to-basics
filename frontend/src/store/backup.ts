@@ -5,16 +5,18 @@
  *
  * The file is JSON: the library (each song in full, with its MIDI, MusicXML,
  * the photo or PDF it was read from, finger edits and annotations), the
- * settings, the best Test scores, the course's progress
- * and the practice log. Binary data is base64.
+ * settings, the best Test scores, the best rounds of note reading and ear
+ * training, the course's progress and the practice log. Binary data is base64.
  *
  * Restoring adds the songs (a song already here is replaced by the backup's
  * copy), replaces the settings and theme, keeps the better of two best
- * scores, and merges practice time without counting a day twice.
+ * scores or rounds, and merges practice time without counting a day twice.
  */
 import type { MusicDocument } from "@bach-to-basics/shared";
 import { checkedProgress, COURSE_KEY, mergeProgress } from "../utils/course";
-import { checkedBest, checkedDays, checkedSong } from "./backupCheck";
+import { EAR_KEY } from "../utils/earTraining";
+import { isBetterRound, READING_KEY } from "../utils/noteReading";
+import { checkedBest, checkedDays, checkedEar, checkedReading, checkedSong } from "./backupCheck";
 import {
   getLastSongId,
   listSongs,
@@ -97,14 +99,23 @@ export function decodeBinary(value: unknown): unknown {
 
 type Best = Record<string, { score: number; tempoPct: number; date: string }>;
 
-/** Best scores from both, keeping the higher score of each */
-export function mergeBestScores(here: Best, backup: Best): Best {
+/** Everything from both, keeping the better of what's in each */
+function mergeBests<T>(
+  here: Record<string, T>,
+  backup: Record<string, T>,
+  isBetter: (a: T, b: T) => boolean
+): Record<string, T> {
   const out = { ...here };
   for (const [k, v] of Object.entries(backup)) {
-    if (!out[k] || v.score > out[k].score) out[k] = v;
+    const own = out[k];
+    if (own === undefined || isBetter(v, own)) out[k] = v;
   }
   return out;
 }
+
+/** Best scores from both, keeping the higher score of each */
+export const mergeBestScores = (here: Best, backup: Best): Best =>
+  mergeBests(here, backup, (a, b) => a.score > b.score);
 
 type Log = Record<string, Record<string, number>>;
 
@@ -196,6 +207,24 @@ export async function restoreBackup(backup: Backup): Promise<void> {
         parse(localStorage.getItem(BEST_KEY), {}),
         checkedBest(parse(s[BEST_KEY], {}))
       )
+    )
+  );
+  const kept = (key: string) => parse<unknown>(localStorage.getItem(key), {});
+  const saved = (key: string) => parse<unknown>(s[key], {});
+  localStorage.setItem(
+    READING_KEY,
+    JSON.stringify(
+      mergeBests(
+        checkedReading(kept(READING_KEY)),
+        checkedReading(saved(READING_KEY)),
+        isBetterRound
+      )
+    )
+  );
+  localStorage.setItem(
+    EAR_KEY,
+    JSON.stringify(
+      mergeBests(checkedEar(kept(EAR_KEY)), checkedEar(saved(EAR_KEY)), (a, b) => a > b)
     )
   );
   const hereLog = parse<{ days?: Log }>(localStorage.getItem(LOG_KEY), {}).days ?? {};

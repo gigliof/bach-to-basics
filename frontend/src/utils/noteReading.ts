@@ -106,12 +106,12 @@ export const missedCards = (answers: Answer[]): ReadingCard[] =>
 
 // ── Best rounds, on this device ───────────────────────────────────────────────
 
-const STORAGE_KEY = "b2b-note-reading";
+export const READING_KEY = "b2b-note-reading";
 const bestKey = (level: number, clefs: ClefChoice) => `${level}:${clefs}`;
 
 function loadBests(): Record<string, RoundResult> {
   try {
-    const all = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as unknown;
+    const all = JSON.parse(localStorage.getItem(READING_KEY) ?? "{}") as unknown;
     return all && typeof all === "object" ? (all as Record<string, RoundResult>) : {};
   } catch {
     return {};
@@ -130,7 +130,7 @@ export function saveRound(level: number, clefs: ClefChoice, result: RoundResult)
   const all = loadBests();
   if (!result.right || !isBetterRound(result, all[bestKey(level, clefs)] ?? null)) return false;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...all, [bestKey(level, clefs)]: result }));
+    localStorage.setItem(READING_KEY, JSON.stringify({ ...all, [bestKey(level, clefs)]: result }));
   } catch {
     /* storage unavailable: just not remembered */
   }

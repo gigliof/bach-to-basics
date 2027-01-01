@@ -425,12 +425,12 @@ export function tapMessage({ taps, notes, right }: TapResult): string {
 
 // ── Best rounds, on this device ───────────────────────────────────────────────
 
-const STORAGE_KEY = "b2b-ear-training";
+export const EAR_KEY = "b2b-ear-training";
 const bestKey = (kind: EarKind, level: number) => `${kind}:${level}`;
 
 function loadBests(): Record<string, number> {
   try {
-    const all = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as unknown;
+    const all = JSON.parse(localStorage.getItem(EAR_KEY) ?? "{}") as unknown;
     return all && typeof all === "object" ? (all as Record<string, number>) : {};
   } catch {
     return {};
@@ -446,7 +446,7 @@ export function saveEarRound(kind: EarKind, level: number, right: number): boole
   const all = loadBests();
   if (right <= (all[bestKey(kind, level)] ?? 0)) return false;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...all, [bestKey(kind, level)]: right }));
+    localStorage.setItem(EAR_KEY, JSON.stringify({ ...all, [bestKey(kind, level)]: right }));
   } catch {
     /* storage unavailable: just not remembered */
   }

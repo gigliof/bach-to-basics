@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BACKUP_APP,
   backupFileName,
@@ -8,10 +8,13 @@ import {
   encodeBinary,
   mergeBestScores,
   mergePracticeLogs,
+  restoreBackup,
   type Backup,
 } from "../store/backup";
 import { checkedBest, checkedDays } from "../store/backupCheck";
 import DEMO from "../../public/demo.musicxml?raw";
+import { bestEarRound, saveEarRound } from "../utils/earTraining";
+import { bestRound, saveRound } from "../utils/noteReading";
 import { buildExercise, EXERCISE_LEVELS, levelExercises } from "../utils/exercises";
 import { playScore } from "../utils/scoreDocument";
 import { fixScore } from "../utils/scoreFix";
@@ -89,6 +92,68 @@ describe("merging with what's already here", () => {
       "2026-12-05": { a: 900 },
     });
     expect(mergePracticeLogs(here, here)).toEqual(here);
+  });
+});
+
+describe("the best rounds of note reading and ear training", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const device = () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+    });
+    return kept;
+  };
+  const restore = (storage: Record<string, string>) =>
+    restoreBackup({
+      app: BACKUP_APP,
+      version: 1,
+      exportedAt: "2027-01-01T10:00:00Z",
+      storage,
+      songs: [],
+      lastSongId: null,
+    });
+
+  it("come back on a new device", async () => {
+    const old = device();
+    saveRound(0, "treble", { right: 18, total: 20, ms: 1400 });
+    saveEarRound("intervals", 2, 9);
+    device();
+    expect(bestRound(0, "treble")).toBeNull();
+    await restore(Object.fromEntries(old));
+    expect(bestRound(0, "treble")).toEqual({ right: 18, total: 20, ms: 1400 });
+    expect(bestEarRound("intervals", 2)).toBe(9);
+  });
+
+  it("don't replace better ones, and damaged ones stay out", async () => {
+    device();
+    saveRound(0, "treble", { right: 18, total: 20, ms: 1400 });
+    saveRound(1, "treble", { right: 18, total: 20, ms: 1400 });
+    saveEarRound("intervals", 2, 9);
+    await restore({
+      "b2b-note-reading": JSON.stringify({
+        "0:treble": { right: 18, total: 20, ms: 2000 },
+        "1:treble": { right: 18, total: 20, ms: 1000 },
+        "2:treble": { right: 30, total: 20, ms: 1 },
+        "3:treble": "x",
+      }),
+      "b2b-ear-training": JSON.stringify({ "intervals:2": 7, "intervals:3": 99, "chords:0": 4 }),
+    });
+    expect(bestRound(0, "treble")?.ms).toBe(1400);
+    expect(bestRound(1, "treble")?.ms).toBe(1000);
+    expect(bestRound(2, "treble")).toBeNull();
+    expect(bestRound(3, "treble")).toBeNull();
+    expect(bestEarRound("intervals", 2)).toBe(9);
+    expect(bestEarRound("intervals", 3)).toBeNull();
+    expect(bestEarRound("chords", 0)).toBe(4);
+  });
+
+  it("stay as they are with a backup that has none", async () => {
+    device();
+    saveEarRound("intervals", 2, 9);
+    await restore({ "b2b-note-reading": "not json" });
+    expect(bestEarRound("intervals", 2)).toBe(9);
   });
 });
 

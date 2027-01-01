@@ -4,6 +4,8 @@
  * left out, and so is any part of a song that it can do without.
  */
 import type { MusicDocument, VersionPart } from "@bach-to-basics/shared";
+import { EAR_ROUND } from "../utils/earTraining";
+import type { RoundResult } from "../utils/noteReading";
 import { tameScore } from "../utils/openedFile";
 import { videoIdFrom, type SongVideo } from "../utils/videoSync";
 import { DEFAULT_PRACTICE, type SongEntry, type SongPractice } from "./library";
@@ -177,6 +179,23 @@ export const checkedBest = <T>(value: T): T =>
     value,
     (v) => isObject(v) && isNumber(v.score) && isNumber(v.tempoPct) && isDate(v.date)
   );
+
+/** Best rounds of note reading: how many notes were right, and the time to find one */
+export const checkedReading = (value: unknown) =>
+  onlyFields(
+    value,
+    (v) =>
+      isObject(v) &&
+      isNumber(v.right) &&
+      isNumber(v.total) &&
+      v.right > 0 &&
+      v.right <= v.total &&
+      (v.ms === null || (isNumber(v.ms) && v.ms >= 0))
+  ) as Record<string, RoundResult>;
+
+/** Best rounds of ear training: how many questions were right */
+export const checkedEar = (value: unknown) =>
+  onlyFields(value, (v) => isNumber(v) && v > 0 && v <= EAR_ROUND) as Record<string, number>;
 
 /** Seconds of practice, by day and song */
 export const checkedDays = <T>(value: T): T => {
