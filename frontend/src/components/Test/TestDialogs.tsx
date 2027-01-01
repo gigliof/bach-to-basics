@@ -6,6 +6,7 @@ import { usePractiseBars, type PractiseSession } from "../../store/practiseBars"
 import { useAppState, useAppStore } from "../../store/useAppStore";
 import { nextPiece, useSkipped } from "../../store/nextPiece";
 import { activeStep, useCourse } from "../../store/course";
+import { stepHands, testLacks } from "../../utils/course";
 import { useRoutine } from "../../store/routine";
 import { sightFromId } from "../../utils/sightReading";
 import type { TestHand } from "../../engine/TestScorer";
@@ -38,6 +39,13 @@ export function TestDialogs() {
       <PractiseDone session={session} />
     );
   return null;
+}
+
+/** The step of the course being practised, if it's the open piece */
+function useCourseStep() {
+  const step = activeStep(useCourse());
+  const openId = useAppStore((s) => s.document?.id);
+  return step?.key === openId ? step : null;
 }
 
 /** Opens the sheet with the last Test's mistakes marked on it */
@@ -78,8 +86,15 @@ function TestSetup() {
     "tempoMultiplier",
     "settings"
   );
-  const [choice, setChoice] = useState<HandChoice>(lastChoice);
+  const courseStep = useCourseStep();
+  // A step of the course says which hands
+  const [choice, setChoice] = useState<HandChoice>(() =>
+    courseStep ? choiceFor(stepHands(courseStep)) : lastChoice
+  );
   const isLoop = loopStart !== null && loopEnd !== null && loopEnd > loopStart;
+  const tempoPct = Math.round(tempoMultiplier * 100);
+  const lacks =
+    courseStep && testLacks(courseStep, { hands: handsFor(choice), tempoPct, whole: !isLoop });
 
   const start = () => {
     lastChoice = choice;
@@ -113,12 +128,14 @@ function TestSetup() {
       </div>
 
       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--color-text-muted)" }}>
-        <li>Tempo: {Math.round(tempoMultiplier * 100)}%</li>
+        <li>Tempo: {tempoPct}%</li>
         <li>
           {Math.max(1, settings.countInBars)} bar{settings.countInBars > 1 ? "s" : ""} of count-in
         </li>
         <li>Pausing, stopping or seeking cancels the test.</li>
       </ul>
+
+      {lacks && <div style={{ fontSize: 12, color: "var(--color-warning-text)" }}>{lacks}</div>}
 
       {!midiEnabled && (
         <div style={{ fontSize: 12, color: "var(--color-warning-text)" }}>
@@ -164,7 +181,7 @@ function TestResults() {
     document: doc,
   } = useAppState("startTest", "closeTest", "openExercise", "document");
   const { routine } = useRoutine();
-  const course = useCourse();
+  const courseStep = useCourseStep();
   const review = useAppStore((s) => s.testReview);
   const hardest = useMemo(
     () => (doc && review?.docId === doc.id ? hardBars(review.result, doc)[0] : undefined),
@@ -175,9 +192,8 @@ function TestResults() {
   // Reading at sight goes on with another piece; in today's routine or the
   // course, the bar says what's next
   const inSteps =
-    !!doc &&
-    ((routine && routine.active !== null && routine.steps[routine.active]?.id === doc.id) ||
-      activeStep(course)?.key === doc.id);
+    !!courseStep ||
+    (!!routine && routine.active !== null && routine.steps[routine.active]?.id === doc?.id);
   const sight = doc && !inSteps ? sightFromId(doc.id) : null;
   const again = () => startTest(handsFor(choiceFor(hands)));
   const openNext = () => {
@@ -187,6 +203,8 @@ function TestResults() {
       nextPiece(sight, useAppStore.getState().library, useSkipped.getState().skipped)
     );
   };
+  const lacks =
+    courseStep && testLacks(courseStep, { hands, tempoPct, whole: section === "piece" });
   const beaten = isNewBest && previousBest !== null;
   const handLabel =
     hands.length === 2 ? "Both hands" : `${hands[0] === "left" ? "Left" : "Right"} hand`;
@@ -244,6 +262,12 @@ function TestResults() {
       <div style={{ fontSize: 12, color: "var(--color-text-muted)", textAlign: "center" }}>
         {handLabel} · {section === "loop" ? "A-B section" : "Whole piece"} · {tempoPct}% tempo
       </div>
+
+      {lacks && (
+        <div style={{ fontSize: 12, color: "var(--color-warning-text)", textAlign: "center" }}>
+          {lacks}
+        </div>
+      )}
 
       {hardest && !sight && (
         <div style={{ textAlign: "center" }}>

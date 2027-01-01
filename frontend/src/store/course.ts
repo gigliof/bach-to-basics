@@ -153,7 +153,12 @@ export function stepState(
     if (spec.kind === "ear") return bestEarRound(spec.ear, spec.level);
     if (spec.kind === "notes") return bestRound(spec.level, spec.clefs)?.right ?? null;
     const entry = library.find((e) => e.id === key);
-    return (entry && bestForSong(entry.fingerprint, undefined, stepHands(step))?.score) ?? null;
+    return (
+      (entry &&
+        bestForSong(entry.fingerprint, undefined, { hands: stepHands(step), tempoPct: step.speed })
+          ?.score) ??
+      null
+    );
   })();
   const kept = scores[key] ?? null;
   const best = kept === null ? before : Math.max(kept, before ?? 0);
@@ -168,8 +173,8 @@ export const activeStep = ({ active }: Pick<Kept, "active">): CourseStep | null 
 // A finished Test of a step's piece counts, wherever it was started from
 useAppStore.subscribe(({ testState, document }, before) => {
   if (testState === before.testState || testState?.phase !== "results" || !document) return;
-  if (testState.section !== "piece") return;
-  const step = testedStep(document.id, testState.hands);
+  const { hands, tempoPct, section } = testState;
+  const step = testedStep(document.id, { hands, tempoPct, whole: section === "piece" });
   if (step) useCourse.getState().record(step, testState.result.score);
 });
 

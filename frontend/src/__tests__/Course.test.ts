@@ -33,6 +33,7 @@ import {
   stepHands,
   stepToDo,
   testedStep,
+  testLacks,
   unitToDo,
 } from "../utils/course";
 import { saveEarRound } from "../utils/earTraining";
@@ -91,11 +92,26 @@ describe("the course", () => {
     }
   });
 
-  it("has harder studies in later grades", () => {
-    const levels = COURSE.map((g) =>
-      g.units.map((u) => (u.steps[4].spec.kind === "study" ? u.steps[4].spec.level : 0))
-    );
-    expect(levels.map((l) => [...new Set(l)])).toEqual([[1], [2], [2], [3], [3], [4]]);
+  it("has its studies in the order of the boards that list them", () => {
+    const at = (file: string) =>
+      all.find(({ step: { spec } }) => spec.kind === "study" && spec.file === file)?.grade;
+    // Royal Conservatory 2022, levels 3, 4, 5, 7 and 8; the Avalanche, the
+    // Ballade and the eighth invention are in ABRSM's Grades 4, 4 and 5
+    expect(["lemoine-op37-17", "burgmuller-op100-02"].map(at)).toEqual([2, 2]);
+    expect(["burgmuller-op100-15", "heller-op45-02", "burgmuller-op100-21"].map(at)).toEqual([
+      4, 4, 4,
+    ]);
+    expect([1, 4, 8, 13].map((n) => at(`bach-invention-${String(n).padStart(2, "0")}`))).toEqual([
+      5, 5, 5, 5,
+    ]);
+  });
+
+  it("asks for faster scales in later grades, as exams do", () => {
+    const speeds = (unit: number) => COURSE.map((g) => g.units[unit].steps[0].speed);
+    expect(speeds(0)).toEqual([80, 80, 90, 105, 135, 160]);
+    expect(speeds(5)).toEqual([80, 80, 85, 95, 105, 115]);
+    expect(COURSE[4].units[0].steps[0].detail).toBe("Warm-up · 2 octaves, both hands, 135% speed");
+    expect(COURSE[4].units[0].steps[4].speed).toBe(80);
   });
 
   it("finds what's next, and what was left behind", () => {
@@ -107,13 +123,18 @@ describe("the course", () => {
     expect(unitToDo([true, true])).toBeNull();
   });
 
-  it("is passed with the whole piece and all its hands", () => {
+  it("is passed with the whole piece, all its hands and not too slowly", () => {
     const [scale] = COURSE[0].units[0].steps;
     const [together] = COURSE[0].units[2].steps;
-    expect(testedStep(scale.key, ["right"])).toBe(scale);
-    expect(testedStep(together.key, ["right"])).toBeNull();
-    expect(testedStep(together.key, ["left", "right"])).toBe(together);
-    expect(testedStep("a song", ["left", "right"])).toBeNull();
+    const run = { hands: ["left", "right"], tempoPct: 80, whole: true };
+    expect(testedStep(scale.key, { ...run, hands: ["right"] })).toBe(scale);
+    expect(testedStep(together.key, run)).toBe(together);
+    expect(testedStep("a song", run)).toBeNull();
+    expect(testLacks(together, run)).toBeNull();
+    expect(testLacks(together, { ...run, hands: ["right"] })).toMatch(/both hands/);
+    expect(testLacks(scale, { ...run, hands: ["left"] })).toMatch(/the right hand/);
+    expect(testLacks(together, { ...run, tempoPct: 79 })).toMatch(/80% speed or more/);
+    expect(testLacks(together, { ...run, whole: false })).toMatch(/whole piece/);
     expect(passes(scale, 79)).toBe(false);
     expect(passes(scale, 80)).toBe(true);
     expect(passes(scale, null)).toBe(false);
@@ -150,8 +171,9 @@ describe("its progress", () => {
       setItem: () => {},
     };
     expect(bestForSong("f", store)?.score).toBe(95);
-    expect(bestForSong("f", store, ["right", "left"])?.score).toBe(70);
-    expect(bestForSong("f", store, ["left"])?.score).toBe(70);
+    expect(bestForSong("f", store, { hands: ["right", "left"] })?.score).toBe(70);
+    expect(bestForSong("f", store, { hands: ["left"] })?.score).toBe(70);
+    expect(bestForSong("f", store, { tempoPct: 110 })).toBeNull();
   });
 });
 
@@ -161,9 +183,15 @@ describe("going through it", () => {
     useAppStore.setState({ document: { id: step?.key } as MusicDocument, appMode: "practice" });
     return Promise.resolve();
   });
-  const finishTest = (score: number, hands: string[], section = "piece") => {
+  const finishTest = (score: number, hands: string[], section = "piece", tempoPct = 100) => {
     useAppStore.setState({
-      testState: { phase: "results", result: { score }, hands, section } as unknown as TestState,
+      testState: {
+        phase: "results",
+        result: { score },
+        hands,
+        section,
+        tempoPct,
+      } as unknown as TestState,
     });
     useAppStore.setState({ testState: null });
   };
@@ -192,6 +220,7 @@ describe("going through it", () => {
     finishTest(70, ["right"]);
     expect(state(0)).toEqual({ best: 70, passed: false, done: false });
     finishTest(92, ["right"], "loop");
+    finishTest(95, ["right"], "piece", 60);
     expect(state(0).best).toBe(70);
     finishTest(85, ["right"]);
     finishTest(60, ["right"]);

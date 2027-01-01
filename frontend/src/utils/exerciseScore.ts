@@ -12,7 +12,7 @@ import type { Mode, Pitch } from "./musicTheory";
 const PPQ = 480;
 const EIGHTH = PPQ / 2;
 /** Quarter notes a minute at 100%: the Speed control changes it */
-const BPM = 60;
+export const EXERCISE_BPM = 60;
 
 /** One written note; without a finger where the player is to find it */
 export interface ExerciseNote extends Pitch {
@@ -104,7 +104,7 @@ function buildMusicXml(score: ExerciseScore): string {
   const title = score.title.replaceAll("♯", " sharp").replaceAll("♭", " flat");
   // The beat in 6/8 is a dotted quarter
   const beat = compound ? "<beat-unit-dot/>" : "";
-  const beatsPerMinute = compound ? BPM / 1.5 : BPM;
+  const beatsPerMinute = compound ? EXERCISE_BPM / 1.5 : EXERCISE_BPM;
 
   const eventXml = (e: Placed, p: number, beam: string) => {
     const rest = `<voice>${p * 4 + 1}</voice>${TYPES[e.length]}<staff>${p + 1}</staff>`;
@@ -144,7 +144,7 @@ function buildMusicXml(score: ExerciseScore): string {
     });
     let xml = attributes.length ? `<attributes>${attributes.join("")}</attributes>` : "";
     if (b === 0)
-      xml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${beat}<per-minute>${beatsPerMinute}</per-minute></metronome></direction-type><sound tempo="${BPM}"/></direction>`;
+      xml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${beat}<per-minute>${beatsPerMinute}</per-minute></metronome></direction-type><sound tempo="${EXERCISE_BPM}"/></direction>`;
     parts.forEach((_, p) => {
       if (p > 0) xml += `<backup><duration>${eighths}</duration></backup>`;
       const joined = beams(bars[p][b], compound ? 3 : 2);
@@ -166,7 +166,7 @@ function buildMusicXml(score: ExerciseScore): string {
 /** The exercise as a piece, ready to open */
 export function buildScore(score: ExerciseScore): MusicDocument {
   const { numerator, denominator, key, parts, title } = score;
-  const secondsPerTick = 60 / (BPM * PPQ);
+  const secondsPerTick = 60 / (EXERCISE_BPM * PPQ);
 
   const notes: NoteEvent[] = parts
     .flatMap(({ hand, events }) => {
@@ -197,7 +197,7 @@ export function buildScore(score: ExerciseScore): MusicDocument {
   const keySignature: KeySignature | null = key && { key: key.tonic, scale: key.mode };
   const timing = {
     ppq: PPQ,
-    tempoMap: [{ tick: 0, bpm: BPM }],
+    tempoMap: [{ tick: 0, bpm: EXERCISE_BPM }],
     timeSignatures: [{ tick: 0, numerator, denominator }],
     keySignature,
   };

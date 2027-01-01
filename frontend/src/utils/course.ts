@@ -7,6 +7,7 @@
 import { EAR_KINDS, EAR_ROUND, type EarKind } from "./earTraining";
 import { EXERCISE_LEVELS, exerciseName, handsOf, keyLabel, type ExerciseSpec } from "./exercises";
 import type { Mode } from "./musicTheory";
+import { EXERCISE_BPM } from "./exerciseScore";
 import { ROUND, type Clef } from "./noteReading";
 import type { EarSpec } from "./routine";
 import { practiceId, sightSummary, type PracticeSpec, type SightSpec } from "./sightReading";
@@ -28,6 +29,8 @@ export interface CourseStep {
   spec: PracticeSpec | Study | EarSpec | NotesSpec;
   /** Right answers to pass, of how many; absent: a Test, in percent */
   round?: { pass: number; of: number };
+  /** The slowest a Test of it may be, in percent of its tempo */
+  speed: number;
   /** The same round as an earlier unit's: that one's result doesn't pass it */
   again: boolean;
 }
@@ -46,17 +49,30 @@ export interface CourseGrade {
 /** Where the progress is kept */
 export const COURSE_KEY = "b2b-course";
 
-/** What passes a Test */
+/**
+ * What passes a Test: what ABRSM calls a merit, 120 of 150. And at this speed
+ * at least, in percent: slower than that is the speed of the grade before.
+ */
 export const TEST_PASS = 80;
+const TEST_SPEED = 80;
+
+/** ABRSM's guide to the speed of scales and arpeggios in each grade, in quarter notes a minute */
+const EXAM_BPM = { scale: [54, 60, 66, 80, 100, 120], arpeggio: [52, 58, 63, 72, 80, 88] };
+/** The app's own exercises go at the same speed in every grade */
+const warmUpSpeed = (kind: "scale" | "arpeggio", grade: number) =>
+  Math.max(TEST_SPEED, 5 * Math.round((EXAM_BPM[kind][grade] * TEST_SPEED) / EXERCISE_BPM / 5));
 const NOTES_PASS = 16;
 const EAR_PASS = 8;
 
 type Row = [key: string, study: string];
 
 /**
- * The units' keys are the grade's, and some come back. The studies go roughly
- * from easier to harder; few were written in the later keys, so there the
- * study is in a neighbouring key, or in another one altogether.
+ * The units' keys are the grade's, and some come back. Each study is in the
+ * grade where the exam boards and publishers that list it have it (the Royal
+ * Conservatory's 2022 syllabus, ABRSM's for 2025 and 2026, Henle's levels); the
+ * others, by their notes a second, chords and hands, next to those. Few were
+ * written in the later keys, so there the study is in another key, near when
+ * it can be.
  */
 const PLAN: Row[][] = [
   [
@@ -64,48 +80,48 @@ const PLAN: Row[][] = [
     ["C major", "czerny-recreations-02"],
     ["G major", "beyer-op101-38"],
     ["F major", "gurlitt-op82-f-major"],
-    ["A minor", "czerny-op139-01"],
-    ["C major", "czerny-recreations-03"],
+    ["A minor", "czerny-recreations-03"],
+    ["C major", "czerny-op139-01"],
   ],
   [
+    ["D major", "duvernoy-op176-10"],
+    ["Bb major", "duvernoy-op176-02"],
+    ["E minor", "duvernoy-op176-06"],
+    ["D minor", "duvernoy-op176-07"],
     ["D major", "duvernoy-op176-09"],
     ["Bb major", "duvernoy-op176-19"],
-    ["E minor", "duvernoy-op176-06"],
-    ["D minor", "lemoine-op37-18"],
-    ["D major", "duvernoy-op176-10"],
-    ["Bb major", "gurlitt-op82-a-minor"],
   ],
   [
+    ["A major", "gurlitt-op82-a-minor"],
+    ["Eb major", "lemoine-op37-18"],
+    ["B minor", "duvernoy-op176-11"],
+    ["G minor", "burgmuller-op100-03"],
     ["A major", "lemoine-op37-17"],
-    ["Eb major", "duvernoy-op176-07"],
-    ["B minor", "lemoine-op37-07"],
-    ["G minor", "lemoine-op37-29"],
-    ["A major", "duvernoy-op176-11"],
-    ["Eb major", "lemoine-op37-27"],
+    ["Eb major", "burgmuller-op100-02"],
   ],
   [
+    ["E major", "burgmuller-op100-07"],
+    ["Ab major", "lemoine-op37-29"],
+    ["F# minor", "lemoine-op37-27"],
+    ["C minor", "burgmuller-op100-04"],
     ["E major", "lemoine-op37-39"],
     ["Ab major", "lemoine-op37-50"],
-    ["F# minor", "burgmuller-op100-02"],
-    ["C minor", "burgmuller-op100-15"],
-    ["E major", "burgmuller-op100-18"],
-    ["Ab major", "burgmuller-op100-03"],
   ],
   [
     ["B major", "czerny-op599-63"],
-    ["Db major", "burgmuller-op100-04"],
-    ["C# minor", "burgmuller-op100-21"],
-    ["F minor", "lemoine-op37-25"],
-    ["B major", "burgmuller-op100-07"],
-    ["Db major", "heller-op45-02"],
+    ["Db major", "lemoine-op37-25"],
+    ["C# minor", "burgmuller-op100-18"],
+    ["F minor", "burgmuller-op100-15"],
+    ["B major", "heller-op45-02"],
+    ["Db major", "burgmuller-op100-21"],
   ],
   [
     ["F# major", "bach-invention-01"],
     ["G# minor", "bach-invention-04"],
-    ["Bb minor", "bach-invention-08"],
-    ["Eb minor", "bach-invention-13"],
-    ["F# major", "czerny-op299-01"],
-    ["G# minor", "heller-op45-19"],
+    ["Bb minor", "heller-op45-19"],
+    ["Eb minor", "czerny-op299-01"],
+    ["F# major", "bach-invention-08"],
+    ["G# minor", "bach-invention-13"],
   ],
 ];
 
@@ -118,6 +134,7 @@ const played = (spec: PracticeSpec | Study, title: string, detail: string): Cour
   title,
   detail,
   spec,
+  speed: TEST_SPEED,
   again: false,
 });
 
@@ -142,6 +159,8 @@ function unit(grade: number, index: number): CourseUnit {
     );
 
   const warmUp = exercise(back ? "arpeggio" : mode === "major" ? "major" : "harmonic");
+  const warmUpStep = show("Warm-up", warmUp);
+  const speed = warmUpSpeed(back ? "arpeggio" : "scale", grade);
   // Chords and patterns go up to two octaves; the sevenths start at Grade 3
   const narrower = { octaves: octaves === 3 ? 2 : octaves } as const;
   const chords = exercise(!back ? "broken" : grade < 3 ? "triad" : "seventh", narrower);
@@ -160,7 +179,11 @@ function unit(grade: number, index: number): CourseUnit {
   return {
     name: name + (back ? ", again" : hands === "both" ? "" : `, ${HANDS[hands]}`),
     steps: [
-      show("Warm-up", warmUp),
+      {
+        ...warmUpStep,
+        speed,
+        detail: warmUpStep.detail + (speed > TEST_SPEED ? `, ${speed}% speed` : ""),
+      },
       index % 2 ? show("Chords", chords) : show("Finger pattern", pattern),
       hands === "both"
         ? played(sight, `Sight-reading, piece ${index + 1}`, `Reading · ${sightSummary(sight)}`)
@@ -170,6 +193,7 @@ function unit(grade: number, index: number): CourseUnit {
             detail: `Reading · ${index ? "Bass" : "Treble"} clef, ${ROUND} notes`,
             spec: { kind: "notes", clefs, level: grade },
             round: { pass: NOTES_PASS, of: ROUND },
+            speed: 0,
             again: false,
           },
       {
@@ -178,6 +202,7 @@ function unit(grade: number, index: number): CourseUnit {
         detail: `Ear training · ${label}`,
         spec: { kind: "ear", ear, level: grade },
         round: { pass: EAR_PASS, of: EAR_ROUND },
+        speed: 0,
         again: earAgain,
       },
       played(
@@ -202,19 +227,38 @@ const BY_KEY = new Map(
 export const stepHands = ({ spec }: CourseStep): ("right" | "left")[] =>
   "hands" in spec ? handsOf(spec.hands) : ["right", "left"];
 
-/** The step a Test of this piece counts for, if it was played with all its hands */
-export function testedStep(id: string, hands: readonly string[]): CourseStep | null {
+/** What was played in a Test, or is about to be */
+export interface TestedRun {
+  hands: readonly string[];
+  /** In percent of the piece's tempo */
+  tempoPct: number;
+  /** Not only the part between A and B */
+  whole: boolean;
+}
+
+/** What a Test lacks to count for this step; null: nothing */
+export function testLacks(step: CourseStep, { hands, tempoPct, whole }: TestedRun): string | null {
+  if (!whole) return "The course asks for the whole piece.";
+  const needed = stepHands(step);
+  if (!needed.every((h) => hands.includes(h)))
+    return `The course asks for ${needed.length > 1 ? "both hands" : `the ${needed[0]} hand`}.`;
+  if (tempoPct < step.speed) return `The course asks for ${step.speed}% speed or more.`;
+  return null;
+}
+
+/** The step a Test of this piece counts for */
+export function testedStep(id: string, run: TestedRun): CourseStep | null {
   const step = BY_KEY.get(id);
-  return step && !step.round && stepHands(step).every((h) => hands.includes(h)) ? step : null;
+  return step && !step.round && !testLacks(step, run) ? step : null;
 }
 
 /** "Test: 80%", "Pass: 8 of 10" */
 export const goalLabel = ({ round }: CourseStep) =>
   round ? `Pass: ${round.pass} of ${round.of}` : `Test: ${TEST_PASS}%`;
-export const goalHint = ({ round }: CourseStep) =>
+export const goalHint = ({ round, speed }: CourseStep) =>
   round
     ? `${round.pass} of ${round.of} right at the first try, in one round`
-    : `${TEST_PASS}% or more in a Test of the whole piece`;
+    : `${TEST_PASS}% or more in a Test of the whole piece, at ${speed}% speed or more`;
 
 /** "Best 95%", "Best 9 of 10" */
 export const bestLabel = ({ round }: CourseStep, best: number) =>
