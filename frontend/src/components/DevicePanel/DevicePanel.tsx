@@ -1,6 +1,7 @@
 import { DialogButton } from "../Dialog/Dialog";
 import { useEffect, useRef, useState } from "react";
 import { WebMidi } from "webmidi";
+import { channelFor, MidiOut, outputFor } from "../../engine/MidiOut";
 import { syncEngine } from "../../engine/SyncEngine";
 import { useAppState, useAppStore } from "../../store/useAppStore";
 import bus from "../../engine/EventBus";
@@ -62,6 +63,7 @@ export function DevicePanel() {
           // so a `midiDeviceName` captured here would go stale.
           if (e.port.name === useAppStore.getState().midiDeviceName) {
             syncEngine.resetLiveInput();
+            syncEngine.audio.setMidiOut(null);
             setMidiDevice(null);
           }
         });
@@ -150,7 +152,9 @@ export function DevicePanel() {
     input.addListener("controlchange", (e) =>
       syncEngine.onControlChange(e.controller.number, e.rawValue ?? 0)
     );
-    setMidiDevice(name);
+    const output = outputFor(name, WebMidi.outputs);
+    syncEngine.audio.setMidiOut(output && new MidiOut(output, channelFor(output)));
+    setMidiDevice(name, !!output);
     rememberDevice(name);
     setOpen(false);
   };
@@ -165,6 +169,7 @@ export function DevicePanel() {
       } catch {}
     }
     syncEngine.resetLiveInput();
+    syncEngine.audio.setMidiOut(null);
     setMidiDevice(null);
     rememberDevice(null); // chosen by the user: don't reconnect by itself
     setOpen(false);

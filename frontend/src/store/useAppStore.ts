@@ -122,6 +122,8 @@ export interface AppState {
 
   // ── MIDI device ──────────────────────────────────────────────────────────
   midiDeviceName: string | null;
+  /** It can play the app's notes, not only send its own */
+  midiCanPlay: boolean;
   midiEnabled: boolean;
   /** Why there's no MIDI at all: the browser has none, or blocked access */
   midiProblem: MidiProblem | null;
@@ -184,7 +186,7 @@ export interface AppState {
   setMetronome: (on: boolean) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   resetSettings: () => void;
-  setMidiDevice: (name: string | null) => void;
+  setMidiDevice: (name: string | null, canPlay?: boolean) => void;
   setMidiProblem: (problem: MidiProblem | null) => void;
   clearLoadError: () => void;
   clearNotice: () => void;
@@ -236,6 +238,7 @@ function applySettingsToEngine(st: AppSettings) {
   syncEngine.setTrillFromAbove(st.trillFromAbove);
   syncEngine.setPlayFilePedal(st.playFilePedal);
   syncEngine.setInstrument(st.instrument).catch(console.warn);
+  syncEngine.audio.setOnPiano(st.soundOnPiano);
   syncEngine.setRenderOffset(st.renderOffset);
   // Metronome is applied on play(): turning it on creates a Tone synth, which
   // must not happen before a user gesture.
@@ -322,6 +325,7 @@ export const useAppStore = create<AppState>((set, get) => {
     videoOn: false,
     settings: knownLayout(loadSettings(DEFAULT_SETTINGS)),
     midiDeviceName: null,
+    midiCanPlay: false,
     midiEnabled: false,
     midiProblem: null,
     testState: null,
@@ -845,6 +849,8 @@ export const useAppStore = create<AppState>((set, get) => {
         syncEngine.setHandVolume(patch.handVolume);
       if ("instrument" in patch && patch.instrument !== undefined)
         syncEngine.setInstrument(patch.instrument).catch(console.warn);
+      if ("soundOnPiano" in patch && patch.soundOnPiano !== undefined)
+        syncEngine.audio.setOnPiano(patch.soundOnPiano);
       if ("waitForHand" in patch && patch.waitForHand !== undefined)
         syncEngine.setWaitForHand(patch.waitForHand);
       if ("waitRequireHeld" in patch && patch.waitRequireHeld !== undefined)
@@ -878,7 +884,8 @@ export const useAppStore = create<AppState>((set, get) => {
       syncEngine.setMetronome(DEFAULT_SETTINGS.metronomeEnabled);
     },
 
-    setMidiDevice: (name) => set({ midiDeviceName: name, midiEnabled: name !== null }),
+    setMidiDevice: (name, canPlay = false) =>
+      set({ midiDeviceName: name, midiEnabled: name !== null, midiCanPlay: canPlay }),
     setMidiProblem: (problem) => set({ midiProblem: problem }),
 
     clearLoadError: () => set({ loadError: null }),

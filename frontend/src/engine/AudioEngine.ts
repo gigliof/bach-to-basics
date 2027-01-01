@@ -1,4 +1,5 @@
 import type { NoteEvent } from "@bach-to-basics/shared";
+import type { MidiOut } from "./MidiOut";
 import { withSampleFallback } from "../utils/sampleStorage";
 
 /** smplr's note scheduler (type only: smplr itself is loaded lazily) */
@@ -93,9 +94,32 @@ export class AudioEngine {
   private _loaded = false;
   // Dedup: all callers await the same promise so we never create two AudioContexts
   private _loadPromise: Promise<void> | null = null;
+  /** The MIDI piano connected, if it can play, and whether it's to play for the app */
+  private midiOut: MidiOut | null = null;
+  private onPiano = false;
+
+  /** The piano that plays the notes now; null: the app's own instrument does */
+  private get piano() {
+    return this.onPiano ? this.midiOut : null;
+  }
+
+  setMidiOut(out: MidiOut | null) {
+    this.changeSound(() => (this.midiOut = out));
+  }
+
+  setOnPiano(on: boolean) {
+    if (on !== this.onPiano) this.changeSound(() => (this.onPiano = on));
+  }
+
+  private changeSound(change: () => void) {
+    this.stopAll(); // nothing is left ringing on the one before
+    change();
+    // Back to the app's instrument, perhaps in the middle of a song
+    if (!this.piano && this.ctx) this.load().catch(() => {});
+  }
 
   async load() {
-    if (this._loaded) return;
+    if (this._loaded || this.piano) return;
     if (this._loadPromise) return this._loadPromise;
     this._loadPromise = (async () => {
       try {
@@ -150,6 +174,7 @@ export class AudioEngine {
    */
   /** Pause the audio context (saves battery while nothing plays); wake() resumes it. */
   async suspend() {
+    this.piano?.stopAll(); // (it has no end of its own, as a sampled note has)
     if (this.ctx?.state === "running") {
       try {
         await this.ctx.suspend();
@@ -177,6 +202,7 @@ export class AudioEngine {
   }
 
   playNote(note: NoteEvent) {
+    if (this.piano) return this.piano.start(note.id, note.midi, note.velocity);
     if (!this.player || !this._loaded) return;
     // Resume in case the AudioContext was created before a user gesture (browser
     // autoplay policy starts it suspended). Fire-and-forget, resolves quickly.
@@ -189,12 +215,14 @@ export class AudioEngine {
 
   /** Release one scheduled note started by playNote(). */
   stopScheduledNote(note: NoteEvent) {
+    if (this.piano) return this.piano.stop(note.id);
     if (!this.player || !this._loaded) return;
     this.player.stop({ stopId: note.id });
   }
 
   /** Play a single MIDI note by number - for virtual keyboard clicks. */
   playMidi(midi: number, velocity = 90) {
+    if (this.piano) return this.piano.start(`key-${midi}`, midi, velocity);
     if (!this.player || !this._loaded) return;
     // Resume in case the AudioContext was created before a user gesture.
     this.ctx?.resume().catch(() => {});
@@ -203,6 +231,7 @@ export class AudioEngine {
 
   /** Notes to hear, `at` and `duration` in seconds from now. stopPhrase() cancels the rest */
   playPhrase(notes: PhraseNote[]) {
+    if (this.piano) return this.piano.playPhrase(notes);
     if (!this.player || !this._loaded || !this.ctx) return;
     const now = this.ctx.currentTime;
     for (const { midi, at, duration } of notes)
@@ -210,15 +239,18 @@ export class AudioEngine {
   }
 
   stopPhrase() {
+    if (this.piano) return this.piano.stopPhrase();
     this.player?.stop({ stopId: "phrase" });
   }
 
   stopNote(midi: number) {
+    if (this.piano) return this.piano.stop(`key-${midi}`);
     if (!this.player || !this._loaded) return;
     this.player.stop({ stopId: midi });
   }
 
   stopAll() {
+    this.piano?.stopAll();
     try {
       this.player?.stop?.();
     } catch {

@@ -124,6 +124,8 @@ export interface AppSettings {
   handVolume: { left: number; right: number };
   /** Active instrument for audio playback */
   instrument: InstrumentId;
+  /** The connected MIDI piano plays the app's notes, with its own sound */
+  soundOnPiano: boolean;
   /** Playback follows the sustain pedal written in the file */
   playFilePedal: boolean;
   /** Which hand(s) trigger wait-mode pauses ("both" = default, all hands) */
@@ -252,6 +254,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   handVolume: { left: 1, right: 1 },
   // ── "Consider later" additions ────────────────────────────────────────────
   instrument: "grand",
+  soundOnPiano: false,
   waitForHand: "both",
   waitRequireHeld: false,
   trillFromAbove: false,

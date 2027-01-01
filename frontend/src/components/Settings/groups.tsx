@@ -718,11 +718,25 @@ export const SheetMusic = () => (
 
 // ── Sound ─────────────────────────────────────────────────────────────────────
 
+function SoundOnPiano() {
+  const canPlay = useAppStore((s) => s.midiCanPlay);
+  return (
+    <SwitchRow
+      setting="soundOnPiano"
+      label="Play on your piano"
+      hint={canPlay ? "with its sound, over MIDI" : "needs a MIDI piano connected"}
+      title="Your MIDI piano plays the app's notes with its own sound, in place of the instrument above. The metronome still comes from this device."
+      disabled={!canPlay}
+    />
+  );
+}
+
 export function Sound() {
   const volume = useSetting("handVolume");
   return (
     <>
       <Instrument />
+      <SoundOnPiano />
       <Transpose />
       {(["left", "right"] as const).map((hand) => (
         <SliderRow
