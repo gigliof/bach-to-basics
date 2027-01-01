@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { syncEngine } from "../../engine/SyncEngine";
 import { useAppStore } from "../../store/useAppStore";
+import { useTakes } from "../../store/takes";
 import { COLOR_PRESET_VALUES } from "../../store/settings";
 import { midiToNoteName, midiToPitch, isBlackKey } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
@@ -295,6 +296,10 @@ export default function Keyboard3DView({ onFail }: { onFail: () => void }) {
     relight,
     updateFaces,
   ]);
+
+  // They know the song, not what was played in a take
+  const listening = useTakes((s) => !!s.listening);
+  useEffect(() => sceneRef.current?.setHandsAway(listening), [listening]);
 
   // ── What the hands do: planned in a worker whenever the notes change ──────
   const notes = useMemo<HandNote[]>(

@@ -23,33 +23,50 @@ export interface ToolFacts {
   drawing: boolean;
   fixing: boolean;
   fromMemory: boolean;
+  /** A take is being listened to */
+  listening: boolean;
+  /** How many takes there are of the song */
+  takes: number;
 }
 
 type Line = Omit<MenuItemProps, "onClick">;
 
 /** The tool in use, for the menu's button */
-export function toolInUse(f: ToolFacts): "Testing" | "Draw" | "Fix" | "Video" | "Original" | null {
+export function toolInUse(
+  f: ToolFacts
+): "Testing" | "Take" | "Draw" | "Fix" | "Video" | "Original" | null {
   if (f.testing) return "Testing";
+  if (f.listening) return "Take";
   if (f.drawing) return "Draw";
   if (f.fixing) return "Fix";
   if (f.beside === "video") return "Video";
   return f.beside === "original" ? "Original" : null;
 }
 
-export function drawLine({ song, drawing }: ToolFacts): Line {
+/** Said of what can't be done with a take open */
+const TAKE_OPEN = {
+  short: "close the take first",
+  full: "Close the take you're listening to first",
+};
+
+export function drawLine({ song, drawing, listening }: ToolFacts): Line {
   const hasSheet = !!song?.hasSheet;
   return {
     label: "Draw on the score",
-    sublabel: drawing ? "on" : hasSheet ? "" : "needs sheet music",
+    sublabel: drawing ? "on" : !hasSheet ? "needs sheet music" : listening ? TAKE_OPEN.short : "",
     on: drawing,
-    enabled: hasSheet,
+    enabled: hasSheet && !listening,
     title: "Draw on the score with the Pencil or the mouse",
-    disabledReason: "There's no sheet music to draw on",
+    disabledReason: hasSheet ? TAKE_OPEN.full : "There's no sheet music to draw on",
   };
 }
 
 /** Why the notes can't be fixed now, in short and in full; null if they can */
-function whyNotFix({ song, testing }: ToolFacts): { short: string; full: string } | null {
+function whyNotFix({
+  song,
+  testing,
+  listening,
+}: ToolFacts): { short: string; full: string } | null {
   const notYet = "Notes can't be fixed yet: the score isn't ready to play, or a test is running";
   const full = song?.exercise
     ? "Notes can be fixed in your own songs, not in the app's exercises"
@@ -59,7 +76,8 @@ function whyNotFix({ song, testing }: ToolFacts): { short: string; full: string 
   if (testing) return { short: "not during a test", full };
   if (song?.exercise) return { short: "not in exercises", full };
   if (song?.easier) return { short: "in Original only", full };
-  return song?.fixable ? null : { short: "needs sheet music", full };
+  if (!song?.fixable) return { short: "needs sheet music", full };
+  return listening ? TAKE_OPEN : null;
 }
 
 export function fixLine(f: ToolFacts): Line {
@@ -76,16 +94,41 @@ export function fixLine(f: ToolFacts): Line {
   };
 }
 
-const canTest = ({ song, videoOn }: ToolFacts) => !!song?.hasNotes && !videoOn;
+const canTest = ({ song, videoOn, listening }: ToolFacts) =>
+  !!song?.hasNotes && !videoOn && !listening;
 
 export function testLine(f: ToolFacts): Line {
-  const { testing, videoOn } = f;
+  const { testing, videoOn, listening } = f;
   return {
     label: testing ? "Cancel the test" : "Take a test",
-    sublabel: videoOn ? "hide the video first" : "",
+    sublabel: videoOn ? "hide the video first" : listening ? TAKE_OPEN.short : "",
     enabled: testing || canTest(f),
     title: testing ? "Stop the test" : "Play the piece once and get a score",
-    disabledReason: videoOn ? "Hide the video to take a test" : "There are no notes to play",
+    disabledReason: videoOn
+      ? "Hide the video to take a test"
+      : listening
+        ? TAKE_OPEN.full
+        : "There are no notes to play",
+  };
+}
+
+export function takesLine({ song, videoOn, testing, takes }: ToolFacts): Line {
+  return {
+    label: "Your takes",
+    sublabel: videoOn
+      ? "hide the video first"
+      : testing
+        ? "not during a test"
+        : takes
+          ? String(takes)
+          : "none yet",
+    enabled: !!song?.hasNotes && !videoOn && !testing,
+    title: "Listen to what you played, keep it and compare it",
+    disabledReason: videoOn
+      ? "Hide the video to listen to your takes"
+      : testing
+        ? "Not during a test"
+        : "There are no notes to play",
   };
 }
 
@@ -94,10 +137,12 @@ export function memoryLine(f: ToolFacts): Line {
     ? { short: "needs sheet music", full: "There's no sheet music to learn" }
     : f.videoOn
       ? { short: "hide the video first", full: "Hide the video to play from memory" }
-      : {
-          short: f.testing ? "not during a test" : "",
-          full: "Not now: a test is running, or there are no notes to play",
-        };
+      : f.listening
+        ? TAKE_OPEN
+        : {
+            short: f.testing ? "not during a test" : "",
+            full: "Not now: a test is running, or there are no notes to play",
+          };
   return {
     label: "Play from memory",
     sublabel: f.fromMemory ? "on" : no.short,
@@ -110,15 +155,19 @@ export function memoryLine(f: ToolFacts): Line {
   };
 }
 
-export function videoLine({ song, beside, testing }: ToolFacts): Line {
+export function videoLine({ song, beside, testing, listening }: ToolFacts): Line {
   const on = beside === "video";
   return {
     label: "Play with a video",
-    sublabel: on ? "on" : testing ? "not during a test" : "YouTube",
+    sublabel: on ? "on" : testing ? "not during a test" : listening ? TAKE_OPEN.short : "YouTube",
     on,
-    enabled: !!song?.hasSheet && !testing,
+    enabled: !!song?.hasSheet && !testing && !listening,
     title: "Play along with a YouTube video, next to the sheet music",
-    disabledReason: testing ? "Not during a test" : "A video needs sheet music to go with",
+    disabledReason: testing
+      ? "Not during a test"
+      : listening
+        ? TAKE_OPEN.full
+        : "A video needs sheet music to go with",
   };
 }
 

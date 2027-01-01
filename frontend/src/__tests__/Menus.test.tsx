@@ -24,6 +24,7 @@ vi.mock("../components/Transport/Menu", async (original) => {
 const { useAppStore } = await import("../store/useAppStore");
 const { useScoreFix } = await import("../store/scoreFix");
 const { usePractiseBars } = await import("../store/practiseBars");
+const { useTakes } = await import("../store/takes");
 const { openFile } = await import("../store/openFile");
 const { SongMenu } = await import("../components/Transport/SongMenu");
 const { ToolsMenu } = await import("../components/Transport/ToolsMenu");
@@ -78,6 +79,7 @@ describe("the Tools menu", () => {
       "Draw on the score",
       "Fix notes",
       "Take a test",
+      "Your takes",
       "Play from memory",
       "Play with a video",
       "Focus: only the music",
@@ -91,7 +93,7 @@ describe("the Tools menu", () => {
     expect(why("Fix notes")).toBe("in Original only");
     state({ document: { ...song, musicXml: undefined } });
     tools();
-    expect(enabled()).toEqual(["Take a test", "Focus: only the music"]);
+    expect(enabled()).toEqual(["Take a test", "Your takes", "Focus: only the music"]);
     expect(why("Draw on the score")).toBe("needs sheet music");
     state({ document: song, videoOn: true });
     tools({ beside: "video" });
@@ -107,6 +109,18 @@ describe("the Tools menu", () => {
     choose("Cancel the test");
     expect(cancelTest).toHaveBeenCalled();
     expect(close).toHaveBeenCalled();
+  });
+
+  it("counts the takes, and leaves the rest alone while one is listened to", () => {
+    const start = useTakes.getInitialState();
+    const was = { ...start };
+    Object.assign(start, { kept: [{}, {}], last: {}, listening: {} });
+    state({ document: song });
+    expect(tools()).toContain('aria-label="Tools: Take"');
+    Object.assign(start, was);
+    expect(shown.get("Your takes")!.sublabel).toBe("3");
+    expect(enabled()).toEqual(["Your takes", "Focus: only the music"]);
+    expect(shown.get("Take a test")!.sublabel).toBe("close the take first");
   });
 
   it("brings the sheet up to draw on it", () => {

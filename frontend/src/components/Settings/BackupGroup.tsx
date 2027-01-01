@@ -168,7 +168,7 @@ export function BackupGroup() {
       <Row
         label="Clear all data"
         hint="everything the app keeps on this device"
-        title="Forget everything this app keeps on this device: your library with its finger edits and annotations, settings, theme, best scores, stats and the MIDI device. Then reload."
+        title="Forget everything this app keeps on this device: your library with its finger edits, annotations and takes, settings, theme, best scores, stats and the MIDI device. Then reload."
       >
         <ConfirmButton
           testId="clear-all-data"

@@ -10,6 +10,7 @@ import type {
   OrnamentNote,
   PlaybackStatus,
   PlayedNote,
+  SustainRange,
 } from "@bach-to-basics/shared";
 import { countInAt, metronomeClicks, type Click } from "../utils/metronome";
 import { ornamentsOf } from "../utils/ornaments";
@@ -95,6 +96,8 @@ class SyncEngine {
   /** What the notes with a trill, mordent or turn play (see utils/ornaments) */
   private ornaments = new Map<string, OrnamentNote[]>();
   private trillFromAbove = false;
+  /** Notes played in place of the song's (a take being listened to); null: the song's */
+  private instead: { notes: NoteEvent[]; releases: Map<string, number> } | null = null;
   private noteIndex = 0;
   private activeNotes = new Set<string>();
 
@@ -187,6 +190,7 @@ class SyncEngine {
 
   async loadDocument(doc: MusicDocument) {
     this.stop();
+    this.instead = null;
     this.doc = doc;
     this.clicks = metronomeClicks(doc);
     this.clickIndex = 0;
@@ -272,6 +276,29 @@ class SyncEngine {
     this.doc = { ...this.doc, notes };
     this.pedalReleases = pedalReleaseTimes(notes, this.doc.sustainRanges);
     this.findOrnaments();
+  }
+
+  /** The notes to play now */
+  private get notes(): NoteEvent[] {
+    return this.instead?.notes ?? this.doc?.notes ?? [];
+  }
+
+  /**
+   * Play these notes in place of the song's, from where it is; null: the song's
+   * again. Their own pedal holds them, whatever is done with the file's.
+   */
+  playInstead(notes: NoteEvent[] | null, pedal: SustainRange[] = []) {
+    this.instead = notes && { notes, releases: pedalReleaseTimes(notes, pedal) };
+    this.rescheduleIfActive();
+    if (this._state.status === "paused") this.seekTo(this._state.currentSeconds);
+  }
+
+  /** When the pedal lets a note's sound go, if it holds it */
+  private pedalEnd({ id }: NoteEvent): number | undefined {
+    return (
+      this.instead?.releases.get(id) ??
+      (this.playFilePedal ? this.pedalReleases.get(id) : undefined)
+    );
   }
 
   private findOrnaments() {
@@ -673,7 +700,7 @@ class SyncEngine {
       const note = notes[this.noteIndex]!;
       if (note.hand !== "unknown" && !this._state.activeHands.has(note.hand)) continue;
       const played = this.transposeNote(note);
-      const pedalEnd = this.playFilePedal ? this.pedalReleases.get(note.id) : undefined;
+      const pedalEnd = this.pedalEnd(note);
       this.videoNotes.push({
         note: played,
         step: 0,
@@ -857,8 +884,8 @@ class SyncEngine {
     this.waitingMidis.clear();
     this.recentInputs.clear();
     this.pendingHolds.clear();
-    this.noteIndex = this.doc.notes.findIndex((n) => n.startSeconds >= seconds);
-    if (this.noteIndex === -1) this.noteIndex = this.doc.notes.length;
+    this.noteIndex = this.notes.findIndex((n) => n.startSeconds >= seconds);
+    if (this.noteIndex === -1) this.noteIndex = this.notes.length;
     this.activeNotes.clear();
     this.clickIndex = this.clicks.findIndex((c) => c.at >= seconds - 0.01);
     if (this.clickIndex === -1) this.clickIndex = this.clicks.length;
@@ -1040,7 +1067,7 @@ class SyncEngine {
     // Notes sharing an onset form one wait group (a chord = one wait target).
     // Notes with equal startSeconds are always scheduled in the same tick.
     const waitGroups = new Map<number, { note: NoteEvent; tNote: NoteEvent }[]>();
-    const notes = this.doc.notes;
+    const { notes } = this;
     while (this.noteIndex < notes.length) {
       const note = notes[this.noteIndex]!;
 
@@ -1063,7 +1090,7 @@ class SyncEngine {
       const onDelay = Math.max(0, (note.startSeconds - docSeconds) / tempoMultiplier - offsetSec);
       const offDelay = Math.max(0, (note.endSeconds - docSeconds) / tempoMultiplier - offsetSec);
       // The file's pedal keeps the sound going after the key is let go
-      const pedalEnd = this.playFilePedal ? this.pedalReleases.get(note.id) : undefined;
+      const pedalEnd = this.pedalEnd(note);
       const soundOffDelay =
         pedalEnd === undefined
           ? offDelay

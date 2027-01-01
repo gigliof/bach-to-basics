@@ -1,4 +1,5 @@
 import { useAppState, useAppStore } from "../../store/useAppStore";
+import { useTakes } from "../../store/takes";
 import { syncEngine } from "../../engine/SyncEngine";
 import { usePopover } from "../../hooks/usePopover";
 import { ChipBtn } from "./ChipBtn";
@@ -54,6 +55,7 @@ export function TransportControls(tools: ToolsMenuProps) {
     "settings",
     "testState"
   );
+  const listening = useTakes((s) => !!s.listening);
   const testRunning = testState?.phase === "running";
 
   const {
@@ -217,13 +219,15 @@ export function TransportControls(tools: ToolsMenuProps) {
             <ChipBtn
               active={waitMode && !videoOn}
               onClick={() => setWaitMode(!waitMode)}
-              disabled={testRunning || videoOn}
+              disabled={testRunning || videoOn || listening}
               title={
                 testRunning
                   ? "Wait is off during a test"
-                  : videoOn
-                    ? "A video can't wait for you: hide it to use Wait"
-                    : "Pause until you play the correct note"
+                  : listening
+                    ? "Wait is for playing, not for listening to a take"
+                    : videoOn
+                      ? "A video can't wait for you: hide it to use Wait"
+                      : "Pause until you play the correct note"
               }
               aria-label="Wait mode"
               aria-pressed={waitMode && !videoOn}

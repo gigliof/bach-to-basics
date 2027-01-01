@@ -16,6 +16,7 @@ import type { SustainRange } from "@bach-to-basics/shared";
 import { isFlat } from "../../utils/noteSpelling";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
 import { ImpactEffects } from "./impactEffects";
+import { drawWritten } from "./writtenNotes";
 import { BeatLines, MeasureNumbers, PedalMarks, type Moment } from "./guides";
 import { NoteBar, PEN_ROUNDER, makeGradient, noteColor } from "./noteBar";
 import { ALL_KEYS, keyWindowAt, type KeyWindow } from "../../utils/keyWindow";
@@ -28,6 +29,8 @@ const POOL_SIZE = 1200;
 const GONE = 60;
 /** How long a note the pedal holds is shown at most (seconds) */
 const SUSTAINED = 3;
+/** A key of a take that matched nothing (the soft red of the legend) */
+export const WRONG_KEY = 0xe08a8a;
 
 function isWhite(midi: number) {
   return !isBlackKey(midi);
@@ -110,6 +113,12 @@ export class FallingNotesRenderer {
   private chosen: ReadonlySet<string> = new Set();
   private chosenColor = "#8360cc";
 
+  private noteLayer!: PIXI.Container;
+  /** While a take is listened to: what was written, as outlines over what was played */
+  private writtenLayer!: PIXI.Graphics;
+  private written: NoteEvent[] = [];
+  private wrong: ReadonlySet<string> = new Set();
+
   private whiteW = 0;
   private blackW = 0;
   /** The part of the keyboard the canvas spans */
@@ -162,6 +171,7 @@ export class FallingNotesRenderer {
     this.computeLayout();
 
     const noteLayer = new PIXI.Container();
+    this.noteLayer = noteLayer;
     for (let i = 0; i < POOL_SIZE; i++) {
       const bar = new NoteBar();
       this.pool.push(bar);
@@ -177,6 +187,7 @@ export class FallingNotesRenderer {
     this.pedalMarks = new PedalMarks();
     this.sustainedNoteLayer = new PIXI.Graphics();
     this.chosenLayer = new PIXI.Graphics();
+    this.writtenLayer = new PIXI.Graphics();
 
     this.effects = new ImpactEffects((midi) => {
       const width = this.barWidth(midi);
@@ -191,6 +202,7 @@ export class FallingNotesRenderer {
       this.beatLines.layer,
       this.effects.behind,
       noteLayer,
+      this.writtenLayer,
       this.chosenLayer,
       this.sustainedNoteLayer,
       this.measureNumbers.layer,
@@ -344,9 +356,11 @@ export class FallingNotesRenderer {
     const bar = this.pool.pop();
     if (!bar) return; // pool exhausted (> POOL_SIZE notes visible at once)
 
-    const base = this.opts.pitchPalette
-      ? pitchColorNum(note.midi, this.opts.pitchPalette === "dark")
-      : noteColor(note, this.opts.showHandColors, this.opts.colorTheme, this.opts.customColors);
+    const base = this.wrong.has(note.id)
+      ? WRONG_KEY
+      : this.opts.pitchPalette
+        ? pitchColorNum(note.midi, this.opts.pitchPalette === "dark")
+        : noteColor(note, this.opts.showHandColors, this.opts.colorTheme, this.opts.customColors);
     bar.configure(
       note,
       this.noteX(note.midi) + 1,
@@ -394,6 +408,32 @@ export class FallingNotesRenderer {
       this.effects.takeBack(id);
     }
     this.effects.releaseAll(performance.now());
+  }
+
+  /** What was written, to go over the notes of a take, and which of those were wrong */
+  setWritten(notes: NoteEvent[], wrong: ReadonlySet<string>) {
+    this.written = notes;
+    this.wrong = wrong;
+    this.wake();
+  }
+
+  /** The notes of a take that isn't being heard stand back */
+  setFaint(faint: boolean) {
+    if (!this._initialized) return;
+    this.noteLayer.alpha = faint ? 0.35 : 1;
+    this.wake();
+  }
+
+  private drawWrittenNotes(seconds: number) {
+    const g = this.writtenLayer;
+    g.clear();
+    for (const note of this.written) {
+      if (note.startSeconds > seconds + this.opts.viewportSeconds) break; // in order
+      if (note.endSeconds < seconds || !this.passesFilter(note)) continue;
+      const h = this.barHeight(note);
+      const box = { x: this.noteX(note.midi) + 1, y: this.barY(note, h, seconds) };
+      drawWritten(g, { ...box, w: this.barWidth(note.midi), h }, this.opts.darkMode !== false);
+    }
   }
 
   /** The notes to put a ring around, by id */
@@ -456,6 +496,7 @@ export class FallingNotesRenderer {
     const now = performance.now();
     const pedalDown = !!this.opts.showSustainedNotes && this.isSustainActive(currentSeconds);
     for (const [id, bar] of this.active) this.moveBar(id, bar, currentSeconds, now, pedalDown);
+    this.drawWrittenNotes(currentSeconds);
     this.drawChosen();
     this.drawSustained(currentSeconds, pedalDown);
     this.drawGuides(currentSeconds);

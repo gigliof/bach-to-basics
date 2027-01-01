@@ -1,12 +1,13 @@
 /**
  * The song library: every piece imported on this device, kept in IndexedDB.
  *
- * Two object stores:
+ * Three object stores:
  *  - "library": one small SongEntry per song (what a card shows, plus the
  *    song's practice settings), so the library opens fast however many songs
  *    there are.
  *  - "songs": the full MusicDocument (MIDI, MusicXML, notes, fingering edits,
  *    annotations), read only when a song is opened.
+ *  - "takes": what you played along with each song and kept (utils/takes.ts).
  * The "session" store keeps the id of the song that was open last.
  *
  * Everything is best-effort, like the rest of persistence: private mode, full
@@ -16,13 +17,15 @@ import type { KeySignature, MusicDocument, SourceType } from "@bach-to-basics/sh
 import { songFingerprint } from "../utils/bestScores";
 import { isExerciseId } from "../utils/exerciseId";
 import { originalOf } from "../utils/versions";
+import type { Take } from "../utils/takes";
 import type { SongVideo } from "../utils/videoSync";
 import { DB_NAME, isRestorable } from "./persistence";
 
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const SESSION_STORE = "session";
 const SONGS_STORE = "songs";
 const LIBRARY_STORE = "library";
+const TAKES_STORE = "takes";
 const LAST_SONG_KEY = "lastSongId";
 /** Version 1 kept only the last song, under this key of the session store */
 const V1_LAST_DOCUMENT_KEY = "lastDocument";
@@ -246,6 +249,7 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(SESSION_STORE)) db.createObjectStore(SESSION_STORE);
       if (!db.objectStoreNames.contains(SONGS_STORE)) db.createObjectStore(SONGS_STORE);
       if (!db.objectStoreNames.contains(LIBRARY_STORE)) db.createObjectStore(LIBRARY_STORE);
+      if (!db.objectStoreNames.contains(TAKES_STORE)) db.createObjectStore(TAKES_STORE);
       const session = tx.objectStore(SESSION_STORE);
       const old = session.get(V1_LAST_DOCUMENT_KEY);
       old.onsuccess = () => {
@@ -329,7 +333,9 @@ export async function saveSong(entry: SongEntry, doc?: MusicDocument): Promise<v
 
 export async function deleteSong(id: string): Promise<void> {
   try {
-    await run([LIBRARY_STORE, SONGS_STORE, SESSION_STORE], "readwrite", async (tx) => {
+    const stores = [LIBRARY_STORE, SONGS_STORE, TAKES_STORE, SESSION_STORE];
+    await run(stores, "readwrite", async (tx) => {
+      tx.objectStore(TAKES_STORE).delete(id);
       tx.objectStore(LIBRARY_STORE).delete(id);
       tx.objectStore(SONGS_STORE).delete(id);
       const session = tx.objectStore(SESSION_STORE);
@@ -339,6 +345,44 @@ export async function deleteSong(id: string): Promise<void> {
     /* nothing to delete */
   }
 }
+
+/** The takes kept of a song, in the order they were played */
+export async function loadTakes(songId: string): Promise<Take[]> {
+  try {
+    if (typeof indexedDB === "undefined") return [];
+    const takes = await run([TAKES_STORE], "readonly", (tx) =>
+      request(tx.objectStore(TAKES_STORE).get(songId) as IDBRequest<Take[] | undefined>)
+    );
+    return takes ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Change the takes kept of a song; false if they couldn't be written */
+export async function changeTakes(
+  songId: string,
+  change: (kept: Take[]) => Take[]
+): Promise<boolean> {
+  try {
+    await run([TAKES_STORE], "readwrite", async (tx) => {
+      const store = tx.objectStore(TAKES_STORE);
+      const kept = (await request(store.get(songId))) as Take[] | undefined;
+      const next = change(kept ?? []);
+      if (next.length) store.put(next, songId);
+      else store.delete(songId);
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Takes from two places, each once, in the order they were played */
+export const mergeTakes = (here: Take[], more: Take[]): Take[] =>
+  [...new Map([...more, ...here].map((t) => [t.id, t])).values()].sort((a, b) =>
+    a.at.localeCompare(b.at)
+  );
 
 export async function getLastSongId(): Promise<string | null> {
   try {

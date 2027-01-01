@@ -41,7 +41,7 @@ const WEAK_BARS = 4;
 /** A right key at the wrong time weighs less than a wrong one */
 const OFF_TIME_WEIGHT = 0.5;
 /** A note rounded to just before its bar line belongs after it (seconds) */
-const NEAR_LINE = 0.02;
+export const NEAR_LINE = 0.02;
 
 /** The bars in the order they're played, by the score, or by the time signatures without one */
 export function playedBars(doc: Doc): PlayedBar[] {
@@ -190,7 +190,7 @@ function handsAlone(
 }
 
 /** A wrong key was most likely meant for the note nearest to it */
-function handNear(midi: number, seconds: number, notes: NoteEvent[]): NoteEvent["hand"] {
+export function handNear(midi: number, seconds: number, notes: NoteEvent[]): NoteEvent["hand"] {
   let best: NoteEvent | null = null;
   let least = Infinity;
   for (const n of notes) {

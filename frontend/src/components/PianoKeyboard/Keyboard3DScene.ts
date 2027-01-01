@@ -66,6 +66,7 @@ export class Keyboard3DScene {
   private readonly sun = new DirectionalLight("#ffffff", 1.38);
   private readonly keyboard = new KeyboardMesh();
   private hands: Record<Side, HandMesh> | null = null;
+  private handsAway = false;
   private readonly numbers = new Map<string, Sprite>();
   private numberColors: HandColors | null = null;
   private showNumbers = false;
@@ -124,6 +125,12 @@ export class Keyboard3DScene {
     );
   }
 
+  /** Leave the hands out for now; the keys in view stay as they are with them */
+  setHandsAway(away: boolean) {
+    this.handsAway = away;
+    this.render();
+  }
+
   /** Come closer and follow the hands, or show the whole keyboard without them */
   async setHands(on: boolean) {
     this.closeUp = on;
@@ -139,6 +146,10 @@ export class Keyboard3DScene {
     this.hands = { left, right };
     this.scene.add(left.group, right.group);
     this.render();
+  }
+
+  private get handsShown() {
+    return !!this.hands && this.closeUp && !this.handsAway;
   }
 
   setSize(width: number, height: number) {
@@ -257,13 +268,13 @@ export class Keyboard3DScene {
     for (const side of SIDES) {
       const frame = this.plan ? frameAt(this.plan, side, seconds) : null;
       if (this.hands) {
-        this.hands[side].group.visible = this.closeUp && !!frame;
+        this.hands[side].group.visible = this.handsShown && !!frame;
         if (frame) this.hands[side].pose(frame);
       }
       for (const f of FINGERS) {
         const sprite = this.numbers.get(side + f);
         if (!sprite) continue;
-        sprite.visible = this.showNumbers && this.closeUp && !!this.hands && !!frame;
+        sprite.visible = this.showNumbers && this.handsShown && !!frame;
         sprite.scale.setScalar(size);
         if (frame) {
           sprite.position.copy(frame.tips[f]).add(NUMBER_OFFSET);
@@ -292,7 +303,7 @@ export class Keyboard3DScene {
     let travel: number | null = null;
     const from = (this.struckAt.get(midi) ?? 0) - 0.3;
     for (const side of SIDES) {
-      const notes = this.hands && this.closeUp ? this.plan?.hands[side]?.notes : null;
+      const notes = this.handsShown ? this.plan?.hands[side]?.notes : null;
       if (!notes) continue;
       for (let i = after(notes, seconds + 0.3) - 1; i >= 0 && notes[i]!.down >= from; i--)
         if (notes[i]!.midi === midi) travel = Math.max(travel ?? 0, keyTravel(notes[i]!, seconds));
@@ -306,7 +317,7 @@ export class Keyboard3DScene {
     // Keys the hands play: they move with the finger
     const byHand = new Map<number, { note: PlannedNote; down: number; lit: number }>();
     for (const side of SIDES) {
-      const notes = this.hands && this.closeUp ? this.plan?.hands[side]?.notes : null;
+      const notes = this.handsShown ? this.plan?.hands[side]?.notes : null;
       if (!notes) continue;
       // Sorted by the moment they go down, give or take a rolled chord
       for (let i = after(notes, seconds + 0.3) - 1; i >= 0; i--) {

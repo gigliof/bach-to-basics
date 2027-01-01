@@ -133,9 +133,9 @@ export class TestScorer {
     });
   }
 
-  /** End of the run: settle everything still open. */
-  finish(): TestResult {
-    this.advance(Infinity);
+  /** End of the run: settle everything still open, or only what's over by `at` if it was cut short. */
+  finish(at = Infinity): TestResult {
+    this.advance(at);
     const { missedNotes, wrongKeys, offTime } = this;
     return {
       ...this.totals,

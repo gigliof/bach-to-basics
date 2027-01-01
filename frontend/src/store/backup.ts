@@ -4,8 +4,8 @@
  * browser keeps each address's data apart).
  *
  * The file is JSON: the library (each song in full, with its MIDI, MusicXML,
- * the photo or PDF it was read from, finger edits and annotations), the
- * settings, the best Test scores, the best rounds of note reading and ear
+ * the photo or PDF it was read from, finger edits and annotations, and the
+ * takes you kept of it), the settings, the best Test scores, the best rounds of note reading and ear
  * training, the course's progress and the practice log. Binary data is base64.
  *
  * Restoring adds the songs (a song already here is replaced by the backup's
@@ -13,14 +13,18 @@
  * scores or rounds, and merges practice time without counting a day twice.
  */
 import type { MusicDocument } from "@bach-to-basics/shared";
+import type { Take } from "../utils/takes";
 import { checkedProgress, COURSE_KEY, mergeProgress } from "../utils/course";
 import { EAR_KEY } from "../utils/earTraining";
 import { isBetterRound, READING_KEY } from "../utils/noteReading";
 import { checkedBest, checkedDays, checkedEar, checkedReading, checkedSong } from "./backupCheck";
 import {
+  changeTakes,
   getLastSongId,
   listSongs,
   loadSong,
+  loadTakes,
+  mergeTakes,
   saveSong,
   setLastSongId,
   type SongEntry,
@@ -41,7 +45,7 @@ export interface Backup {
   exportedAt: string;
   /** The app's own localStorage entries ("b2b-…"), as stored */
   storage: Record<string, string>;
-  songs: { entry: SongEntry; doc: MusicDocument }[];
+  songs: { entry: SongEntry; doc: MusicDocument; takes?: Take[] }[];
   lastSongId: string | null;
   /** Songs of the file that can't be used, left out (absent: none) */
   damaged?: number;
@@ -152,7 +156,8 @@ export async function makeBackup(now = new Date()): Promise<Backup> {
   const songs: Backup["songs"] = [];
   for (const entry of await listSongs()) {
     const doc = await loadSong(entry.id);
-    if (doc) songs.push({ entry, doc });
+    const takes = await loadTakes(entry.id);
+    if (doc) songs.push({ entry, doc, ...(takes.length > 0 && { takes }) });
   }
   return {
     app: BACKUP_APP,
@@ -241,7 +246,10 @@ export async function restoreBackup(backup: Backup): Promise<void> {
       ...mergeProgress(checkedProgress(course), checkedProgress(parse(s[COURSE_KEY], {}))),
     })
   );
-  for (const { entry, doc } of backup.songs) await saveSong(entry, doc);
+  for (const { entry, doc, takes } of backup.songs) {
+    await saveSong(entry, doc);
+    if (takes) await changeTakes(entry.id, (kept) => mergeTakes(kept, takes));
+  }
   if (backup.songs.some((x) => x.entry.id === backup.lastSongId) && !(await getLastSongId()))
     await setLastSongId(backup.lastSongId);
 }

@@ -8,11 +8,14 @@ import { TransportControls } from "../components/Transport/TransportControls";
 import type { Beside } from "../components/Transport/toolItems";
 import { SettingsPanel } from "../components/Settings/SettingsPanel";
 import { DevicePanel } from "../components/DevicePanel/DevicePanel";
+import { TakeBar } from "../components/Takes/TakeBar";
+import { TakesDialogs } from "../components/Takes/TakesDialogs";
 import { PractiseBar } from "../components/Test/PractiseBar";
 import { TestDialogs } from "../components/Test/TestDialogs";
 import { ScanCropDialog } from "../components/ScanCrop/ScanCropDialog";
 import { ScorePill } from "../components/ScorePill/ScorePill";
 import { openFile } from "../store/openFile";
+import { useTakes } from "../store/takes";
 import { usePractiseBars } from "../store/practiseBars";
 import { useAppState, useAppStore } from "../store/useAppStore";
 import { COLOR_PRESET_VALUES } from "../store/settings";
@@ -117,6 +120,7 @@ export function PracticeView() {
   const veryLow = useVeryLowWindow();
   const { ready: updated, dismiss: dismissUpdate } = useAppUpdate();
   const fromMemory = useAppStore((s) => s.fromMemory);
+  const listening = useTakes((s) => !!s.listening);
   const practising = usePractiseBars((s) => !!s.session && !s.session.done);
   // The photo / PDF a score was read from, next to it (Sheet view)
   const [originalShown, setOriginalShown] = useState(false);
@@ -488,9 +492,11 @@ export function PracticeView() {
         </div>
       </header>
 
-      {/* The hardest bars being practised, or the step of today's routine or of the course */}
+      {/* The take being listened to, the hardest bars being practised, or the step of today's routine or of the course */}
       {!focus &&
-        (practising ? (
+        (listening ? (
+          <TakeBar />
+        ) : practising ? (
           <PractiseBar />
         ) : (
           <>
@@ -620,6 +626,7 @@ export function PracticeView() {
 
       {/* ── Test Mode setup / results ──────────────────────────────────────── */}
       <TestDialogs />
+      <TakesDialogs />
       <ScanCropDialog />
       <PasteScoreDialog onImport={openFile} />
       <ChooseTuneDialog />

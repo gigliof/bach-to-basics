@@ -3,6 +3,8 @@ import bus from "../../engine/EventBus";
 import { FallingFix } from "./FallingFix";
 import { FallingNotesRenderer } from "./FallingNotesRenderer";
 import { useScoreFix } from "../../store/scoreFix";
+import { useTakes } from "../../store/takes";
+import { TakeLegend } from "../Takes/TakeLegend";
 import { useAppState, useAppStore } from "../../store/useAppStore";
 import { computeMeasureSeconds, computeBeatSeconds } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
@@ -14,6 +16,9 @@ import { mountCanvas } from "../../utils/mountCanvas";
 // Playing, or held by Wait mode until the right keys are pressed
 const running = (status: string) => status === "playing" || status === "waiting";
 
+const transposed = (n: NoteEvent, by: number): NoteEvent =>
+  by ? { ...n, midi: Math.max(21, Math.min(108, n.midi + by)) } : n;
+
 export function FallingNotesView() {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<FallingNotesRenderer | null>(null);
@@ -22,6 +27,7 @@ export function FallingNotesView() {
   const { settings, document: doc, seek } = useAppState("settings", "document", "seek");
   const flats = useFlatPitches();
   const fixing = useScoreFix((s) => s.fixing);
+  const listening = useTakes((s) => s.listening);
 
   const measureStarts = useMemo(
     () =>
@@ -82,9 +88,21 @@ export function FallingNotesView() {
       if (alive && !running(useAppStore.getState().status)) showStill(lastSecondsRef.current);
     });
 
-    const onUpcoming = (note: NoteEvent) => renderer.addNote(note, lastSecondsRef.current);
+    const onUpcoming = (note: NoteEvent) => {
+      // A take's notes are shown whichever are heard, so they don't come from here
+      if (!useTakes.getState().listening) renderer.addNote(note, lastSecondsRef.current);
+    };
+    /** The notes in view from a moment on, at the pitch they sound */
+    const inView = (notes: NoteEvent[], seconds: number) => {
+      const { viewportSeconds, transposeSemitones: shift } = useAppStore.getState().settings;
+      return notes
+        .filter((n) => n.startSeconds <= seconds + viewportSeconds && n.endSeconds >= seconds - 1)
+        .map((n) => transposed(n, shift));
+    };
     const onTick = ({ seconds }: { seconds: number; tick: number }) => {
       lastSecondsRef.current = seconds;
+      const take = useTakes.getState().listening;
+      if (take) for (const n of inView(take.notes, seconds)) renderer.addNote(n, seconds);
       renderer.tick(seconds);
     };
     // Not playing (stopped, paused, after a seek): a still frame of the notes
@@ -92,16 +110,12 @@ export function FallingNotesView() {
     // notes as they get near, and adds no copy of one already on the stage.
     // `status`: the one just announced, when the store may not have it yet
     const showStill = (seconds: number, status = useAppStore.getState().status) => {
-      const { document: d, settings: s } = useAppStore.getState();
+      const { document: d } = useAppStore.getState();
+      const take = useTakes.getState().listening;
       renderer.reset();
       lastSecondsRef.current = seconds;
       if (!d || running(status)) return;
-      const until = seconds + s.viewportSeconds;
-      const shift = s.transposeSemitones;
-      const notes = d.notes
-        .filter((n) => n.startSeconds <= until && n.endSeconds >= seconds - 1)
-        .map((n) => (shift ? { ...n, midi: Math.max(21, Math.min(108, n.midi + shift)) } : n));
-      renderer.showStill(notes, seconds);
+      renderer.showStill(inView(take?.notes ?? d.notes, seconds), seconds);
     };
     // Also while playing or waiting: the renderer was emptied, and playback
     // doesn't send again the notes it has already sent
@@ -211,12 +225,24 @@ export function FallingNotesView() {
     settings.theme,
   ]);
 
+  // A take being listened to, over what was written
+  const takeNotes = listening?.notes;
+  const wrong = listening?.wrong;
+  const { transposeSemitones } = settings;
+  useEffect(() => {
+    const written = takeNotes && doc ? doc.notes.map((n) => transposed(n, transposeSemitones)) : [];
+    rendererRef.current?.setWritten(written, wrong ?? new Set());
+  }, [takeNotes, wrong, doc, transposeSemitones]);
+  const faint = listening?.hear === "song";
+  useEffect(() => rendererRef.current?.setFaint(faint), [faint]);
+
   // A new song, or a change to which notes show, where and how, empties the
   // stage: draw what's in view again
   useEffect(() => {
     showStillRef.current?.();
   }, [
     doc,
+    takeNotes,
     settings.transposeSemitones,
     settings.viewportSeconds,
     settings.noteFilter,
@@ -269,6 +295,7 @@ export function FallingNotesView() {
           }}
         />
       )}
+      {listening && <TakeLegend />}
       {fixing && (
         <FallingFix
           containerRef={containerRef}

@@ -7,6 +7,7 @@ import type { MusicDocument, VersionPart } from "@bach-to-basics/shared";
 import { EAR_ROUND } from "../utils/earTraining";
 import type { RoundResult } from "../utils/noteReading";
 import { tameScore } from "../utils/openedFile";
+import type { Take } from "../utils/takes";
 import { videoIdFrom, type SongVideo } from "../utils/videoSync";
 import { DEFAULT_PRACTICE, type SongEntry, type SongPractice } from "./library";
 
@@ -141,8 +142,54 @@ function checkedPractice(value: unknown): SongPractice {
   };
 }
 
+const isHand = (h: unknown) => h === "left" || h === "right";
+const isRange = (r: Fields) =>
+  isNumber(r.startSeconds) && isNumber(r.endSeconds) && r.endSeconds >= r.startSeconds;
+const isShare = (c: unknown) => isObject(c) && isNumber(c.correct) && isNumber(c.total);
+
+const isTestResult = (r: unknown) =>
+  isObject(r) &&
+  [r.correct, r.missed, r.wrong, r.score].every(isNumber) &&
+  Array.isArray(r.missedNotes) &&
+  r.missedNotes.every(isText) &&
+  listOf(r.wrongKeys, (k) => isNumber(k.midi) && isNumber(k.seconds)) &&
+  listOf(r.offTime, (o) => isText(o.id) && isNumber(o.ms)) &&
+  isObject(r.byHand) &&
+  isShare(r.byHand.left) &&
+  isShare(r.byHand.right);
+
+const isTake = (t: Fields) =>
+  isText(t.id) &&
+  isDate(t.at) &&
+  ["original", "medium", "easy"].includes(t.version as string) &&
+  typeof t.test === "boolean" &&
+  Array.isArray(t.hands) &&
+  t.hands.length > 0 &&
+  t.hands.every(isHand) &&
+  isNumber(t.tempoPct) &&
+  t.tempoPct >= 25 &&
+  t.tempoPct <= 200 &&
+  isNumber(t.from) &&
+  isNumber(t.to) &&
+  listOf(
+    t.notes,
+    (n) =>
+      [n.midi, n.start, n.end, n.velocity].every(isNumber) &&
+      (n.midi as number) >= 0 &&
+      (n.midi as number) <= 127 &&
+      (n.end as number) >= (n.start as number)
+  ) &&
+  listOf(t.pedal, isRange) &&
+  isTestResult(t.result);
+
+/** The takes of a song that can be listened to */
+export const checkedTakes = (value: unknown): Take[] =>
+  (Array.isArray(value) ? value : []).filter((t): t is Take => isObject(t) && isTake(t));
+
 /** A song of a backup as the library keeps it; null if the app can't use it */
-export function checkedSong(song: unknown): { entry: SongEntry; doc: MusicDocument } | null {
+export function checkedSong(
+  song: unknown
+): { entry: SongEntry; doc: MusicDocument; takes?: Take[] } | null {
   if (!isObject(song) || !isObject(song.entry)) return null;
   const { entry } = song;
   if (!isText(entry.id) || !entry.id || !isText(entry.title)) return null;
@@ -152,8 +199,10 @@ export function checkedSong(song: unknown): { entry: SongEntry; doc: MusicDocume
   // along. It's left out: the Library draws it again from the sheet music.
   const { thumbnail: _, level, ...rest } = entry;
   const now = new Date().toISOString();
+  const takes = checkedTakes(song.takes);
   return {
     doc,
+    ...(takes.length > 0 && { takes }),
     entry: {
       ...rest,
       id: entry.id,

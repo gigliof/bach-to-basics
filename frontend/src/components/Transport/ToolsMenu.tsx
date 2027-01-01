@@ -2,6 +2,7 @@ import type { MusicDocument } from "@bach-to-basics/shared";
 import { usePopover } from "../../hooks/usePopover";
 import { usePractiseBars } from "../../store/practiseBars";
 import { useScoreFix } from "../../store/scoreFix";
+import { useTakes } from "../../store/takes";
 import { useAppState } from "../../store/useAppStore";
 import { isExerciseId } from "../../utils/exerciseId";
 import { ChipBtn } from "./ChipBtn";
@@ -12,6 +13,7 @@ import {
   focusLine,
   memoryLine,
   originalLine,
+  takesLine,
   testLine,
   toolInUse,
   videoLine,
@@ -35,6 +37,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
     updateSettings,
   } = useAppState("document", "openTestSetup", "cancelTest", "setInkMode", "updateSettings");
   const setFixing = useScoreFix((s) => s.setFixing);
+  const setListOpen = useTakes((s) => s.setListOpen);
   const { ref, open, place, toggle, close } = usePopover("right");
   const facts = useToolFacts(beside);
   const inUse = toolInUse(facts);
@@ -62,7 +65,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
         testId="tools-menu"
         active={!!inUse || open}
         onClick={toggle}
-        title="Draw, fix notes, take a test, play with a video, full screen"
+        title="Draw, fix notes, take a test, your takes, play with a video, full screen"
         aria-label={inUse ? `Tools: ${inUse}` : "Tools"}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -79,6 +82,7 @@ export function ToolsMenu({ beside, onBeside, onFocus }: ToolsMenuProps) {
           {/* A test is played straight through: Wait is switched off for the run
               and restored afterwards */}
           <MenuItem {...testLine(facts)} onClick={choose(testing ? cancelTest : openTestSetup)} />
+          <MenuItem {...takesLine(facts)} onClick={choose(() => setListOpen(true))} />
           <MenuItem {...memoryLine(facts)} onClick={choose(playFromMemory)} />
           <MenuLine />
           <MenuItem {...videoLine(facts)} onClick={choose(show("video"))} />
@@ -102,6 +106,8 @@ function useToolFacts(beside: Beside): ToolFacts {
     "fromMemory"
   );
   const fixing = useScoreFix((s) => s.fixing);
+  const listening = useTakes((s) => !!s.listening);
+  const takes = useTakes((s) => s.kept.length + (s.last ? 1 : 0));
   const song = document && songFacts(document);
   const sheetShown = !!song?.hasSheet && settings.layoutMode !== "falling";
   return {
@@ -113,6 +119,8 @@ function useToolFacts(beside: Beside): ToolFacts {
     drawing: inkMode && sheetShown,
     fixing,
     fromMemory,
+    listening,
+    takes,
   };
 }
 

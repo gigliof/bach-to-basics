@@ -62,6 +62,7 @@ Your songs stay in the browser you use, whichever way you choose, so each addres
 
 - **Wait mode** stops until you play the right notes, for either hand or both.
 - **Tests** score each hand, mark your mistakes on the sheet, and take the hardest bars from slow to full speed.
+- **Your takes**: the last time you played along is held for you. Listen to it over what's written, keep it, and compare it with an older one bar by bar (MIDI piano or on-screen keys).
 - **Play from memory**: the sheet disappears bar by bar as you learn it.
 - **Easier versions** and **easier keys**, with fewer black keys, for any piece.
 - **Loop**, **speed trainer**, tempo from 25 to 200%, transpose, count-in and metronome.

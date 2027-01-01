@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { usePractiseBars } from "../../store/practiseBars";
+import { useTakes } from "../../store/takes";
 import { useAppStore } from "../../store/useAppStore";
 import { barsLabel, hardBars } from "../../utils/hardBars";
 import type { SheetBarBox } from "../../utils/sheetEditing";
@@ -65,6 +66,9 @@ export function SheetReview({
   const videoOn = useAppStore((s) => s.videoOn);
   const setReviewOpen = useAppStore((s) => s.setReviewOpen);
 
+  /** A take has its own bar, over the sheet */
+  const listening = useTakes((s) => !!s.listening);
+
   const result = open && doc && last?.docId === doc.id ? last.result : null;
   const review = useMemo(
     () =>
@@ -86,11 +90,11 @@ export function SheetReview({
   }, [weakBar, areaRef, dockBelow]);
 
   useEffect(() => {
-    if (!result) return;
+    if (!result || listening) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setReviewOpen(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [result, setReviewOpen]);
+  }, [result, listening, setReviewOpen]);
 
   if (!result || !review) return null;
   const canPractise = !!weak && !videoOn;
@@ -189,54 +193,56 @@ export function SheetReview({
         </span>
       ))}
 
-      <SheetDock areaRef={areaRef} below={dockBelow}>
-        {(style) => (
-          <div
-            data-sheet-control
-            data-testid="review-toolbar"
-            role="toolbar"
-            aria-label="Mistakes in the last Test"
-            style={{
-              ...style,
-              ...TOOLBAR,
-              width: "max-content",
-              boxSizing: "border-box",
-              flexWrap: "wrap",
-              justifyContent: "center",
-            }}
-          >
-            <Count label="Missed" n={result.missed}>
-              <svg width="12" height="12" aria-hidden="true">
-                <circle cx="6" cy="6" r="4.5" fill="none" stroke={MISSED} strokeWidth="2" />
-              </svg>
-            </Count>
-            <Count label="Wrong" n={result.wrong}>
-              <Icon d={CROSS} color={WRONG} />
-            </Count>
-            <Count label="Early" n={offTimeCount(result, "early")}>
-              <Icon d={ARROW.early} color={OFF_TIME} />
-            </Count>
-            <Count label="Late" n={offTimeCount(result, "late")}>
-              <Icon d={ARROW.late} color={OFF_TIME} />
-            </Count>
-            <span style={{ display: "flex", marginLeft: 4 }}>
-              <DialogButton
-                testId="review-practise"
-                disabled={!canPractise}
-                title="Practise the bars with the most mistakes, step by step"
-                onClick={() => usePractiseBars.getState().begin()}
-              >
-                {weak ? `Practise ${barsLabel(weak.from, weak.to)}` : "Practise bars"}
-              </DialogButton>
-            </span>
-            <DoneButton
-              testId="review-done"
-              title="Hide the mistakes (Esc)"
-              onClick={() => setReviewOpen(false)}
-            />
-          </div>
-        )}
-      </SheetDock>
+      {!listening && (
+        <SheetDock areaRef={areaRef} below={dockBelow}>
+          {(style) => (
+            <div
+              data-sheet-control
+              data-testid="review-toolbar"
+              role="toolbar"
+              aria-label="Mistakes in the last Test"
+              style={{
+                ...style,
+                ...TOOLBAR,
+                width: "max-content",
+                boxSizing: "border-box",
+                flexWrap: "wrap",
+                justifyContent: "center",
+              }}
+            >
+              <Count label="Missed" n={result.missed}>
+                <svg width="12" height="12" aria-hidden="true">
+                  <circle cx="6" cy="6" r="4.5" fill="none" stroke={MISSED} strokeWidth="2" />
+                </svg>
+              </Count>
+              <Count label="Wrong" n={result.wrong}>
+                <Icon d={CROSS} color={WRONG} />
+              </Count>
+              <Count label="Early" n={offTimeCount(result, "early")}>
+                <Icon d={ARROW.early} color={OFF_TIME} />
+              </Count>
+              <Count label="Late" n={offTimeCount(result, "late")}>
+                <Icon d={ARROW.late} color={OFF_TIME} />
+              </Count>
+              <span style={{ display: "flex", marginLeft: 4 }}>
+                <DialogButton
+                  testId="review-practise"
+                  disabled={!canPractise}
+                  title="Practise the bars with the most mistakes, step by step"
+                  onClick={() => usePractiseBars.getState().begin()}
+                >
+                  {weak ? `Practise ${barsLabel(weak.from, weak.to)}` : "Practise bars"}
+                </DialogButton>
+              </span>
+              <DoneButton
+                testId="review-done"
+                title="Hide the mistakes (Esc)"
+                onClick={() => setReviewOpen(false)}
+              />
+            </div>
+          )}
+        </SheetDock>
+      )}
     </>
   );
 }
