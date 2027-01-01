@@ -25,7 +25,7 @@ const FILES = import.meta.glob<string>("../studies/*.mxl", {
   import: "default",
 });
 const xmlOf = async (s: Study) => {
-  const url = await FILES[`${FOLDER}/${s.file}.mxl`]();
+  const url = await FILES[`${FOLDER}/${s.file}.mxl`]!();
   return extractXmlFromMxl(await (await fetch(url)).arrayBuffer());
 };
 const find = (file: string) => STUDIES.find((s) => s.file === file)!;
@@ -41,7 +41,7 @@ describe("the studies", () => {
   it("are all in some level, under their collection", () => {
     const shown = STUDY_LEVELS.flatMap((l) => levelStudies(l).flatMap(([, studies]) => studies));
     expect(shown.length).toBe(STUDIES.length);
-    expect(levelStudies(3)[1][0]).toBe("Burgmüller, Op. 100");
+    expect(levelStudies(3)[1]![0]).toBe("Burgmüller, Op. 100");
     const arabesque = find("burgmuller-op100-02");
     expect(arabesque.name).toBe("No. 2, Arabesque");
     expect(arabesque.title).toBe("Arabesque, Op. 100 No. 2");
@@ -50,16 +50,16 @@ describe("the studies", () => {
 
   it.each(STUDIES.map((s) => [s.file, s] as const))("%s is what its card says", async (_, s) => {
     const xml = await xmlOf(s);
-    const bars = readScore(xml).parts[0];
+    const bars = readScore(xml).parts[0]!;
     expect(readScore(xml).parts.length).toBe(1);
     expect(/<work-title>([^<]*)</.exec(xml)?.[1]).toBe(s.title);
     // Two halves of a bar split by a repeat are one, and an upbeat is none
     const whole = bars.reduce((sum, b) => sum + b.length / nominal(b), 0);
-    const upbeat = bars[0].partial ? bars[0].length / nominal(bars[0]) : 0;
+    const upbeat = bars[0]!.partial ? bars[0]!.length / nominal(bars[0]!) : 0;
     expect(Math.ceil(whole - upbeat - 0.001)).toBe(s.bars);
-    expect(`${bars[0].time.beats}/${bars[0].time.type}`).toBe(s.metre);
+    expect(`${bars[0]!.time.beats}/${bars[0]!.time.type}`).toBe(s.metre);
     // (Beyer's No. 38 is in G and writes no sharp: it has no F)
-    if (s.file !== "beyer-op101-38") expect(bars[0].fifths[0]).toBe(keyFifths(s.tonic, s.mode));
+    if (s.file !== "beyer-op101-38") expect(bars[0]!.fifths[0]).toBe(keyFifths(s.tonic, s.mode));
   });
 
   it.each(STUDIES.map((s) => [s.file, s] as const))("%s plays like alphaTab", async (_, s) => {
@@ -77,7 +77,7 @@ describe("the studies", () => {
     const theirs = perform(plain).filter((n) => n.startTick <= end);
     expect([...new Set(mine.notes.map(key))].sort()).toEqual([...new Set(theirs.map(key))].sort());
     expect(new Set(doc.notes.map((n) => n.hand))).toEqual(new Set(["left", "right"]));
-    expect(doc.tempoMap[0].tick).toBe(0);
+    expect(doc.tempoMap[0]!.tick).toBe(0);
     expect(doc.notes.every((n) => n.endSeconds > n.startSeconds)).toBe(true);
     expect(doc.midiBuffer!.byteLength).toBeGreaterThan(0);
   });

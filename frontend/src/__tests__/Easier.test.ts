@@ -88,7 +88,7 @@ describe("the right hand", () => {
 describe("the left hand", () => {
   // An Alberti bass: C-G-E-G in eighths, two bars
   const alberti = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((i) =>
-    n([48, 55, 52, 55][i % 4], (i * Q) / 2, Q / 2, "left")
+    n([48, 55, 52, 55][i % 4]!, (i * Q) / 2, Q / 2, "left")
   );
 
   it("a bass note on each beat", () => {
@@ -178,16 +178,16 @@ describe("level, seconds and the MIDI file", () => {
     const midi = new Midi(buildEasierMidi(d, notes, "Test (easier)"));
     expect(midi.header.ppq).toBe(PPQ);
     expect(midi.header.name).toBe("Test (easier)");
-    expect(Math.round(midi.header.tempos[0].bpm)).toBe(120);
-    expect(midi.header.timeSignatures[0].timeSignature).toEqual([4, 4]);
+    expect(Math.round(midi.header.tempos[0]!.bpm)).toBe(120);
+    expect(midi.header.timeSignatures[0]!.timeSignature).toEqual([4, 4]);
     expect(midi.header.keySignatures[0]).toMatchObject({ key: "G", scale: "major" });
     const minor = new Midi(
       buildEasierMidi({ ...d, keySignature: { key: "D", scale: "minor" } }, notes, "x")
     );
     expect(minor.header.keySignatures[0]).toMatchObject({ key: "F", scale: "minor" });
     expect(midi.tracks.map((t) => t.name)).toEqual(["Right hand", "Left hand"]);
-    expect(midi.tracks[0].notes.length + midi.tracks[1].notes.length).toBe(notes.length);
-    expect(midi.tracks[0].notes[0].ticks).toBe(notes.find((x) => x.hand === "right")!.tick);
+    expect(midi.tracks[0]!.notes.length + midi.tracks[1]!.notes.length).toBe(notes.length);
+    expect(midi.tracks[0]!.notes[0]!.ticks).toBe(notes.find((x) => x.hand === "right")!.tick);
   });
 });
 

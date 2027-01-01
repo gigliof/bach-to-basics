@@ -244,7 +244,7 @@ export function SheetPencilTools({
       {/* Clear the loop: a small ✕ at the top-right corner of its last bar */}
       {loopBars.length > 0 &&
         (() => {
-          const last = loopBars[loopBars.length - 1];
+          const last = loopBars[loopBars.length - 1]!;
           return (
             <button
               type="button"

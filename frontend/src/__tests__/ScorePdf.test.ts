@@ -17,12 +17,13 @@ describe("layPages", () => {
     for (const page of pages)
       page.forEach((p, i) => {
         expect(p.y + p.height).toBeLessThanOrEqual(PAGE.height - 41.9);
-        if (i) expect(p.y).toBeGreaterThanOrEqual(page[i - 1].y + page[i - 1].height - 0.01);
+        if (i) expect(p.y).toBeGreaterThanOrEqual(page[i - 1]!.y + page[i - 1]!.height - 0.01);
       });
   });
 
   it("shrinks a system taller than a page", () => {
-    const [[only], ...more] = layPages([strip(4000)]);
+    const [first, ...more] = layPages([strip(4000)]);
+    const only = first![0]!;
     expect(more).toHaveLength(0);
     expect(only.height).toBeLessThanOrEqual(PAGE.height - 83.9);
     expect(only.width / only.height).toBeCloseTo(0.25);
@@ -60,7 +61,7 @@ describe("packGrey", () => {
     const back = new Uint8Array(9);
     for (let y = 0; y < 3; y++)
       for (let x = 0; x < 3; x++)
-        back[y * 3 + x] = rows[y * 4 + 1 + x] + (y ? back[(y - 1) * 3 + x] : 0);
+        back[y * 3 + x] = rows[y * 4 + 1 + x]! + (y ? back[(y - 1) * 3 + x]! : 0);
     expect(back).toEqual(grey);
   });
 });

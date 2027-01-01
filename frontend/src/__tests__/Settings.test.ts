@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import GROUPS_SOURCE from "../components/Settings/groups.tsx?raw";
 import { GROUPS } from "../components/Settings/groupList";
 import { SettingsPanel } from "../components/Settings/SettingsPanel";
-import { DEFAULT_SETTINGS } from "../store/useAppStore";
+import { DEFAULT_SETTINGS } from "../store/settings";
 
 /** Chosen elsewhere: in the header, the bar at the bottom or the pencil's tools */
 const ELSEWHERE = [

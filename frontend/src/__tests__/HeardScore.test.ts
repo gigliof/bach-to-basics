@@ -40,7 +40,7 @@ describe("hearRhythm", () => {
   it("finds the beat of an uneven performance", () => {
     const rhythm = hearRhythm(recording)!;
     expect(rhythm).toMatchObject({ perBar: 3, compound: false, pickup: 0 });
-    const lengths = rhythm.beats.slice(1).map((b, i) => b - rhythm.beats[i]);
+    const lengths = rhythm.beats.slice(1).map((b, i) => b - rhythm.beats[i]!);
     expect(Math.min(...lengths)).toBeGreaterThan(0.4);
     expect(Math.max(...lengths)).toBeLessThan(0.8);
   });
@@ -50,7 +50,7 @@ describe("hearRhythm", () => {
     const bar = (from: number, beats: number, root: number): [number, number, number][] => [
       [root, from, beats],
       ...Array.from({ length: beats * 2 }, (_, i): [number, number, number] => [
-        root + [24, 28, 31, 28][i % 4],
+        root + [24, 28, 31, 28][i % 4]!,
         from + i / 2,
         0.5,
       ]),
@@ -60,7 +60,7 @@ describe("hearRhythm", () => {
     const notes = lengths.flatMap((beats, i) => {
       const from = at;
       at += beats;
-      return bar(from, beats, [36, 41, 43, 38][i % 4]);
+      return bar(from, beats, [36, 41, 43, 38][i % 4]!);
     });
     expect(hearRhythm(steady(notes))).toMatchObject({ perBar: 4, compound: false, pickup: 0 });
   });

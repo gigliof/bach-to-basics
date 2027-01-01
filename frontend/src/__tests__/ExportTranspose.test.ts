@@ -30,25 +30,25 @@ describe("transposeMidiFile", () => {
   it("moves every note and the key signature, and keeps the rest", () => {
     const before = new Midi(makeMidi());
     const after = new Midi(transposeMidiFile(makeMidi(), 2, false));
-    expect(after.tracks[0].notes.map((n) => n.midi)).toEqual([57, 69, 68, 127]); // 127 stays at the top
-    expect(after.tracks[0].notes.map((n) => n.ticks)).toEqual(
-      before.tracks[0].notes.map((n) => n.ticks)
+    expect(after.tracks[0]!.notes.map((n) => n.midi)).toEqual([57, 69, 68, 127]); // 127 stays at the top
+    expect(after.tracks[0]!.notes.map((n) => n.ticks)).toEqual(
+      before.tracks[0]!.notes.map((n) => n.ticks)
     );
     expect(after.header.keySignatures[0]).toMatchObject({ key: "A", scale: "major" });
-    expect(after.header.tempos[0].bpm).toBeCloseTo(100);
-    expect(after.tracks[0].name).toBe("Piano");
-    expect(after.tracks[0].controlChanges[64]?.[0]?.value).toBe(1);
-    expect(after.tracks[1].notes[0].midi).toBe(36); // drums untouched
+    expect(after.header.tempos[0]!.bpm).toBeCloseTo(100);
+    expect(after.tracks[0]!.name).toBe("Piano");
+    expect(after.tracks[0]!.controlChanges[64]?.[0]?.value).toBe(1);
+    expect(after.tracks[1]!.notes[0]!.midi).toBe(36); // drums untouched
   });
 
   it("goes down, picks the key with the fewest accidentals, and follows the flats setting", () => {
     const down = new Midi(transposeMidiFile(makeMidi(), -3, false)); // G -> E
-    expect(down.tracks[0].notes[0].midi).toBe(52);
-    expect(down.header.keySignatures[0].key).toBe("E");
+    expect(down.tracks[0]!.notes[0]!.midi).toBe(52);
+    expect(down.header.keySignatures[0]!.key).toBe("E");
     const sharp = new Midi(transposeMidiFile(makeMidi(), -1, false)); // G -> F#
     const flat = new Midi(transposeMidiFile(makeMidi(), -1, true)); // G -> Gb
-    expect(sharp.header.keySignatures[0].key).toBe("F#");
-    expect(flat.header.keySignatures[0].key).toBe("Gb");
+    expect(sharp.header.keySignatures[0]!.key).toBe("F#");
+    expect(flat.header.keySignatures[0]!.key).toBe("Gb");
   });
 
   it("handles running status", () => {
@@ -62,7 +62,7 @@ describe("transposeMidiFile", () => {
       ...track,
     ]);
     const out = new Midi(transposeMidiFile(file, 5, false));
-    expect(out.tracks[0].notes.map((n) => n.midi)).toEqual([65, 69]);
+    expect(out.tracks[0]!.notes.map((n) => n.midi)).toEqual([65, 69]);
   });
 
   it("returns an unchanged copy at 0", () => {
@@ -92,13 +92,13 @@ describe("normalizePeak", () => {
     normalizePeak([l, r]);
     const peak = Math.max(...[...l, ...r].map(Math.abs));
     expect(dbOf(peak)).toBeCloseTo(-1, 3);
-    expect(l[1] / r[1]).toBeCloseTo(1.4 / -1.6, 5); // same gain on both channels
+    expect(l[1]! / r[1]!).toBeCloseTo(1.4 / -1.6, 5); // same gain on both channels
   });
 
   it("brings a quiet render up, but never by more than 20 dB", () => {
     const quiet = new Float32Array([0.25, -0.1]);
     normalizePeak([quiet]);
-    expect(dbOf(quiet[0])).toBeCloseTo(-1, 3);
+    expect(dbOf(quiet[0]!)).toBeCloseTo(-1, 3);
     const nearSilent = new Float32Array([0.001]);
     expect(normalizePeak([nearSilent])).toBeCloseTo(10, 5);
   });

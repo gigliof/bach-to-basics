@@ -68,7 +68,7 @@ function barAt(bars: Bar[], tick: number): number {
   let high = bars.length - 1;
   while (low < high) {
     const mid = (low + high + 1) >> 1;
-    if (bars[mid].from <= tick) low = mid;
+    if (bars[mid]!.from <= tick) low = mid;
     else high = mid - 1;
   }
   return low;
@@ -90,9 +90,9 @@ export function placeNotes(
   /** Where a time falls, in ticks */
   let b = 0;
   const tickOf = (t: number) => {
-    while (b > 0 && beats[b].from > t) b--;
-    while (b < beats.length - 1 && beats[b].to <= t) b++;
-    const { from, to, tick, length } = beats[b];
+    while (b > 0 && beats[b]!.from > t) b--;
+    while (b < beats.length - 1 && beats[b]!.to <= t) b++;
+    const { from, to, tick, length } = beats[b]!;
     return Math.max(0, tick + ((t - from) / (to - from)) * length);
   };
 
@@ -102,8 +102,8 @@ export function placeNotes(
   let next = 0;
   beats.forEach(({ from, to, tick: beatTick, length: beat, compound }, i) => {
     const mine: typeof onsets = [];
-    while (next < onsets.length && (onsets[next].t < to - 0.022 || i === beats.length - 1))
-      mine.push(onsets[next++]);
+    while (next < onsets.length && (onsets[next]!.t < to - 0.022 || i === beats.length - 1))
+      mine.push(onsets[next++]!);
     if (!mine.length) return;
     const both = divide(
       mine.map((o) => o.t),
@@ -124,7 +124,7 @@ export function placeNotes(
       };
     });
     // Two against three: each hand simple, the two together not
-    const apart = byHand[0].cost + byHand[1].cost + 1 < both.cost;
+    const apart = byHand[0]!.cost + byHand[1]!.cost + 1 < both.cost;
     for (const { hand, parts: own } of byHand) {
       const parts = apart ? own : both.parts;
       if (!compound && parts % 3 === 0) triplets[hand].add(beatTick);
@@ -166,7 +166,7 @@ export function placeNotes(
 
 /** The end of a note let go at `end`: the next simple place in its beat, or a beat */
 function tidyEnd(n: { tick: number; end: number }, grid: Grid, hand: Hand): number {
-  const bar = grid.bars[barAt(grid.bars, n.tick)];
+  const bar = grid.bars[barAt(grid.bars, n.tick)]!;
   const { beat } = bar;
   const from = beatAt(bar, n.tick);
   const inThree = bar.compound || grid.triplets[hand].has(from);
@@ -183,14 +183,14 @@ function tidyEnd(n: { tick: number; end: number }, grid: Grid, hand: Hand): numb
 
 /** The end of a note written `length` long: the nearest place its own beat has */
 function exactEnd(n: { tick: number; end: number }, grid: Grid, hand: Hand): number {
-  const { beat } = grid.bars[barAt(grid.bars, n.tick)];
+  const { beat } = grid.bars[barAt(grid.bars, n.tick)]!;
   const length = (n.end - n.tick) / grid.gate!;
   const simple = [beat, beat / 2, beat / 4, beat / 3].find((part) => {
     const parts = Math.round(length / part);
     return parts > 0 && Math.abs(parts * part - length) <= Math.max(0.12 * length, 0.06 * beat);
   });
   const end = n.tick + (simple ? Math.round(length / simple) * simple : length);
-  const bar = grid.bars[barAt(grid.bars, end)];
+  const bar = grid.bars[barAt(grid.bars, end)]!;
   const from = beatAt(bar, end);
   const inThree = bar.compound || grid.triplets[hand].has(from);
   const part = bar.beat / (inThree ? 6 : 4);
@@ -217,10 +217,10 @@ function secondVoice(notes: Placed[], grid: Grid, hand: Hand, after: Map<number,
   for (const n of notes) shortest.set(n.tick, Math.min(n.end, shortest.get(n.tick) ?? n.end));
   const held = new Set(
     notes.filter((n) => {
-      const bar = bars[barOf(n.tick)];
+      const bar = bars[barOf(n.tick)]!;
       const next = after.get(n.tick)!;
       if (gate && n.end > (shortest.get(n.tick) ?? n.end) + bar.beat * 0.4) return true;
-      if (next >= bars[bars.length - 1].to) return false;
+      if (next >= bars[bars.length - 1]!.to) return false;
       return gate
         ? n.end >= next + bar.beat * 0.2
         : beatAt(bar, n.tick) === n.tick && n.end >= next + bar.beat * 0.6;
@@ -241,10 +241,10 @@ function secondVoice(notes: Placed[], grid: Grid, hand: Hand, after: Map<number,
     if (!gate && count.held > count.all * MOST_HELD) continue;
     const meanwhile: Placed[] = [];
     let first = i;
-    while (first > 0 && notes[first - 1].tick === n.tick) first--;
-    for (let j = first; j < notes.length && notes[j].tick < n.end - 1; j++)
-      if (notes[j] !== n && !(gate && notes[j].tick === n.tick && held.has(notes[j])))
-        meanwhile.push(notes[j]);
+    while (first > 0 && notes[first - 1]!.tick === n.tick) first--;
+    for (let j = first; j < notes.length && notes[j]!.tick < n.end - 1; j++)
+      if (notes[j] !== n && !(gate && notes[j]!.tick === n.tick && held.has(notes[j]!)))
+        meanwhile.push(notes[j]!);
     const over = meanwhile.every((m) => m.midi < n.midi);
     const under = meanwhile.every((m) => m.midi > n.midi);
     // The hand's outer voice: the bass on the left, the tune on the right. What
@@ -266,7 +266,7 @@ function secondVoice(notes: Placed[], grid: Grid, hand: Hand, after: Map<number,
         second.delete(n);
         continue;
       }
-      for (let b = bar; b < bars.length && bars[b].from < n.end; b++)
+      for (let b = bar; b < bars.length && bars[b]!.from < n.end; b++)
         if (!sides.has(b)) sides.set(b, side);
     }
   }
@@ -276,7 +276,7 @@ function secondVoice(notes: Placed[], grid: Grid, hand: Hand, after: Map<number,
 /** A hand's notes in one line, and a second for the ones held under or over it */
 function voicesOf(notes: Placed[], grid: Grid, hand: Hand): Voices {
   const { bars, gate } = grid;
-  const close = bars[bars.length - 1].to;
+  const close = bars[bars.length - 1]!.to;
   const ticks = [...new Set(notes.map((n) => n.tick))].sort((a, b) => a - b);
   const after = new Map(ticks.map((t, i) => [t, ticks[i + 1] ?? close]));
   const { second, sides } = secondVoice(notes, grid, hand, after);
@@ -290,7 +290,7 @@ function voicesOf(notes: Placed[], grid: Grid, hand: Hand): Voices {
       const next = starts[i + 1] ?? close;
       const letGo = Math.max(...group.map((n) => n.end));
       const gap = next - tick;
-      const bar = bars[barAt(bars, tick)];
+      const bar = bars[barAt(bars, tick)]!;
       let end: number;
       if (gate) {
         const joined = !isSecond && letGo - tick >= gap * (gate - 0.1) && gap <= bar.to - bar.from;
@@ -330,9 +330,9 @@ function spell(midi: number, fifths: number): string {
   if (place === fifths + 9) place -= 12;
   if (place > 12) place -= 12;
   if (place < -8) place += 12;
-  const step = "FCGDAEB"[(((place + 1) % 7) + 7) % 7];
+  const step = "FCGDAEB"[(((place + 1) % 7) + 7) % 7]!;
   const alter = Math.floor((place + 1) / 7);
-  const octave = (midi - alter - SEMITONES[step]) / 12 - 1;
+  const octave = (midi - alter - SEMITONES[step]!) / 12 - 1;
   const sign = alter > 0 ? "^".repeat(alter) : alter < 0 ? "_".repeat(-alter) : "=";
   return (
     sign +
@@ -408,7 +408,7 @@ function barText(
     const three = inThree(p.tick);
     if (three && left === 0) {
       const end = beatOf(p.tick) + beat;
-      while (pieces[i + left] && pieces[i + left].tick < end) left++;
+      while (pieces[i + left] && pieces[i + left]!.tick < end) left++;
       if (left === 1 && p.end - p.tick === beat) left = 0;
       else text += `(3:2:${left}`;
     }
@@ -444,12 +444,12 @@ export function toAbc({
   const names = ["Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"];
   const key = names[fifths + 7 + (minor ? 3 : 0)] ?? ["G#", "D#", "A#"][fifths - 5];
   // Beats are quarters, eighths and so on, or dotted ones
-  const { beat, compound } = bars[0];
+  const { beat, compound } = bars[0]!;
   const lines = [
     "X:1",
     `T:${title.replace(/[%\\\n]/g, " ")}`,
     ...(composer ? [`C:${composer.replace(/[%\\\n]/g, " ")}`] : []),
-    `M:${bars[0].metre}`,
+    `M:${bars[0]!.metre}`,
     "L:1/32",
     `Q:${compound ? 3 : 1}/${((compound ? 3 : 1) * 4 * QUARTER) / beat}=${bpm}`,
     "%%score {1 2}",
@@ -464,15 +464,15 @@ export function toAbc({
     // Where the voices change places a tie can't go on: the note ends there
     for (const voice of [main, second])
       for (const n of voice)
-        for (let b = barAt(bars, n.tick); bars[b + 1] && n.end > bars[b].to; b++)
-          if (placeOf(voice, b) !== placeOf(voice, b + 1)) n.end = bars[b].to;
+        for (let b = barAt(bars, n.tick); bars[b + 1] && n.end > bars[b]!.to; b++)
+          if (placeOf(voice, b) !== placeOf(voice, b + 1)) n.end = bars[b]!.to;
     let fromMain = 0;
     let fromSecond = 0;
     const text = bars.map((bar, b) => {
-      while (main[fromMain]?.end <= bar.from) fromMain++;
-      while (second[fromSecond]?.end <= bar.from) fromSecond++;
+      while ((main[fromMain]?.end ?? Infinity) <= bar.from) fromMain++;
+      while ((second[fromSecond]?.end ?? Infinity) <= bar.from) fromSecond++;
       const lower = barText(main.slice(fromMain), bar, grid.triplets[hand], fifths);
-      const metre = b && bar.metre !== bars[b - 1].metre ? `[M:${bar.metre}] ` : "";
+      const metre = b && bar.metre !== bars[b - 1]!.metre ? `[M:${bar.metre}] ` : "";
       if (!sides.has(b)) return metre + lower;
       const other = barText(second.slice(fromSecond), bar, grid.triplets[hand], fifths);
       return metre + (sides.get(b) === "over" ? [other, lower] : [lower, other]).join(" & ");

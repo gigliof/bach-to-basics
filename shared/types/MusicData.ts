@@ -261,7 +261,7 @@ function tickToSeconds(tick: number, tempoMap: TempoEvent[], ppq: number): numbe
   let sec = 0;
   let prevTick = 0;
   for (let i = 0; i < tempoMap.length; i++) {
-    const ev = tempoMap[i];
+    const ev = tempoMap[i]!;
     if (ev.tick > tick) break;
     const next = tempoMap[i + 1];
     const endTick = next && next.tick <= tick ? next.tick : tick;
@@ -287,10 +287,10 @@ export function computeMeasureSeconds(
 
   while (true) {
     // Advance to the right time signature segment
-    while (tsIdx + 1 < timeSignatures.length && timeSignatures[tsIdx + 1].tick <= measureTick) {
+    while (tsIdx + 1 < timeSignatures.length && timeSignatures[tsIdx + 1]!.tick <= measureTick) {
       tsIdx++;
     }
-    const ts = timeSignatures[tsIdx];
+    const ts = timeSignatures[tsIdx]!;
     const ticksPerMeasure = Math.round((ppq * 4 * ts.numerator) / ts.denominator);
     const sec = tickToSeconds(measureTick, tempoMap, ppq);
     if (sec > totalDuration + 1) break;
@@ -320,10 +320,10 @@ export function computeBeatSeconds(
   let tsIdx = 0;
 
   while (true) {
-    while (tsIdx + 1 < timeSignatures.length && timeSignatures[tsIdx + 1].tick <= beatTick) {
+    while (tsIdx + 1 < timeSignatures.length && timeSignatures[tsIdx + 1]!.tick <= beatTick) {
       tsIdx++;
     }
-    const ts = timeSignatures[tsIdx];
+    const ts = timeSignatures[tsIdx]!;
     // One beat = one denominator unit relative to the quarter note
     const ticksPerBeat = Math.round((ppq * 4) / ts.denominator);
     const sec = tickToSeconds(beatTick, tempoMap, ppq);
@@ -348,7 +348,7 @@ export function midiToPitch(midi: number, useFlats = false): string {
 
 export function midiToNoteName(midi: number, useFlats = false): string {
   const names = useFlats ? FLAT_NAMES : SHARP_NAMES;
-  return names[midi % 12];
+  return names[midi % 12]!;
 }
 
 export function isBlackKey(midi: number): boolean {

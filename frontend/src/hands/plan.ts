@@ -12,7 +12,9 @@ import {
   type PerFinger,
   type Side,
 } from "./kinematics";
-import { WRIST_KEYS, keepApart, planMotion, type HandMotion, type Wrist } from "./motion";
+import { keepApart } from "./keepApart";
+import { planMotion, type HandMotion } from "./motion";
+import { WRIST_KEYS, type Wrist } from "./wrist";
 
 export const SIDES: readonly Side[] = ["left", "right"];
 
@@ -92,8 +94,8 @@ export function planHands(notes: HandNote[]): HandsPlan {
       for (const f of FINGERS) {
         tips[f].toArray(frames, o + 6 + (f - 1) * 3);
         frames[o + 20 + f] = press[f];
-        low[view] = Math.min(low[view], tips[f].x);
-        high[view] = Math.max(high[view], tips[f].x);
+        low[view] = Math.min(low[view]!, tips[f].x);
+        high[view] = Math.max(high[view]!, tips[f].x);
       }
     }
     hands[side] = {
@@ -119,8 +121,8 @@ function followed(low: Float32Array, high: Float32Array) {
     let a = Infinity;
     let b = -Infinity;
     for (let j = Math.max(0, i - 18); j <= Math.min(last, i + 18); j++) {
-      a = Math.min(a, low[j]);
-      b = Math.max(b, high[j]);
+      a = Math.min(a, low[j]!);
+      b = Math.max(b, high[j]!);
     }
     if (a > b) a = b = keyX(60);
     middle[i] = (a + b) / 2;
@@ -131,7 +133,7 @@ function followed(low: Float32Array, high: Float32Array) {
       const before = values.slice();
       for (let i = 0; i <= last; i++) {
         let sum = 0;
-        for (let j = -8; j <= 8; j++) sum += before[clamp(i + j, 0, last)];
+        for (let j = -8; j <= 8; j++) sum += before[clamp(i + j, 0, last)]!;
         values[i] = sum / 17;
       }
     }
@@ -142,7 +144,7 @@ function followed(low: Float32Array, high: Float32Array) {
 function between(values: Float32Array, at: number): number {
   const x = clamp(at, 0, values.length - 1);
   const i = Math.min(values.length - 2, Math.floor(x));
-  return values[i] + (values[i + 1] - values[i]) * (x - i);
+  return values[i]! + (values[i + 1]! - values[i]!) * (x - i);
 }
 
 /** Middle and width of what the hands reach around `t`, in metres */
@@ -158,7 +160,7 @@ export function frameAt(plan: HandsPlan, side: Side, t: number): HandFrame | nul
   const x = clamp(t * FPS, 0, last);
   const i = Math.min(last - 1, Math.floor(x));
   const o = i * STRIDE;
-  const get = (j: number) => frames[o + j] + (frames[o + STRIDE + j] - frames[o + j]) * (x - i);
+  const get = (j: number) => frames[o + j]! + (frames[o + STRIDE + j]! - frames[o + j]!) * (x - i);
   return {
     wrist: { x: get(0), z: get(1), y: get(2), yaw: get(3), roll: get(4), pitch: get(5) },
     tips: perFinger((f) => {

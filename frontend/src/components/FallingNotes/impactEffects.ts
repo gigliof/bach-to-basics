@@ -11,7 +11,7 @@
  * song: it finishes when the song pauses or waits.
  */
 import { Container, Sprite, Texture } from "pixi.js";
-import type { ImpactStyle } from "../../store/useAppStore";
+import type { ImpactStyle } from "../../store/settings";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (v: number) => {
@@ -135,11 +135,11 @@ export function puffs(x: number, y: number, width: number, now: number): Mote[] 
       [1.2, 4],
     ].map(([away, size]) => ({
       kind: "puff" as const,
-      x: x + side * width * away,
+      x: x + side * width * away!,
       y: y - 5 * scale,
       vx: side * 18 * scale,
       vy: -6 * scale,
-      size: size * scale,
+      size: size! * scale,
       life: 400,
       born: now,
     }))

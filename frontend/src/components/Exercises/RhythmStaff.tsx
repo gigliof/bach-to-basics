@@ -77,7 +77,7 @@ export function RhythmStaff({
       {shown &&
         rhythm &&
         beamGroups(rhythm.beats).map((group) => (
-          <Group key={group[0].at} notes={group} x={x} color={color} />
+          <Group key={group[0]!.at} notes={group} x={x} color={color} />
         ))}
       {taps.map((t, i) => (
         <circle
@@ -105,7 +105,7 @@ function beamGroups(beats: Beat[]): Beat[][] {
       last &&
       [last, b].every((n) => !n.rest && n.length < 1) &&
       Math.floor(last.at) === Math.floor(b.at);
-    if (joins) groups[groups.length - 1].push(b);
+    if (joins) groups[groups.length - 1]!.push(b);
     else groups.push([b]);
   }
   return groups;
@@ -116,9 +116,9 @@ function Group({ notes, x, color }: { notes: Beat[]; x: (at: number) => number; 
   const top = LINE_Y - STEM;
   const beamed = notes.length > 1;
   const sixteenths = notes.filter((n) => n.length === 0.25);
-  if (notes[0].rest)
+  if (notes[0]!.rest)
     return (
-      <text x={x(notes[0].at) + 4} y={LINE_Y} fill={color} style={glyphStyle}>
+      <text x={x(notes[0]!.at) + 4} y={LINE_Y} fill={color} style={glyphStyle}>
         {REST}
       </text>
     );
@@ -142,11 +142,11 @@ function Group({ notes, x, color }: { notes: Beat[]; x: (at: number) => number; 
           )}
         </g>
       ))}
-      {beamed && <Beam from={stemX(notes[0])} to={stemX(notes[notes.length - 1])} y={top} />}
+      {beamed && <Beam from={stemX(notes[0]!)} to={stemX(notes[notes.length - 1]!)} y={top} />}
       {sixteenths.length > 1 && (
         <Beam
-          from={stemX(sixteenths[0])}
-          to={stemX(sixteenths[sixteenths.length - 1])}
+          from={stemX(sixteenths[0]!)}
+          to={stemX(sixteenths[sixteenths.length - 1]!)}
           y={top + 9}
         />
       )}

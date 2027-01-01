@@ -81,8 +81,8 @@ async function hear({ samples, chip }: HearRequest): Promise<HeardNote[]> {
     for (let i = 0; i < inBatch; i++) {
       const from = (i * MOMENTS + EDGE) * KEYS;
       const to = (first + i) * KEPT * KEYS;
-      sounding.set(heard.sounding.subarray(from, from + KEPT * KEYS), to);
-      struck.set(heard.struck.subarray(from, from + KEPT * KEYS), to);
+      sounding.set(heard.sounding!.subarray(from, from + KEPT * KEYS), to);
+      struck.set(heard.struck!.subarray(from, from + KEPT * KEYS), to);
     }
     answer({ progress: (first + inBatch) / windows });
   }

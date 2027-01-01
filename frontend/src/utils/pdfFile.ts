@@ -31,7 +31,7 @@ export async function packGrey(
     rows[to] = 2; // "up", as in a PNG
     const from = y * width;
     for (let x = 0; x < width; x++)
-      rows[to + 1 + x] = grey[from + x] - (y ? grey[from + x - width] : 0);
+      rows[to + 1 + x] = grey[from + x]! - (y ? grey[from + x - width]! : 0);
   }
   const stream = new Blob([rows]).stream().pipeThrough(new CompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -96,7 +96,7 @@ export function writePdf(pages: Placed[][], title: string): Blob {
     object(contents, "", ascii.encode(draw.join("\n")));
     placed.forEach(({ picture }, i) =>
       object(
-        pictures[i],
+        pictures[i]!,
         `/Type/XObject/Subtype/Image/Width ${picture.width}/Height ${picture.height}` +
           "/ColorSpace/DeviceGray/BitsPerComponent 8/Filter/FlateDecode" +
           `/DecodeParms<</Predictor 15/Colors 1/BitsPerComponent 8/Columns ${picture.width}>>`,

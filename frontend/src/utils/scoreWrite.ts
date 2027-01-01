@@ -53,7 +53,7 @@ export function keyAlter(fifths: number, step: Step): number {
   return 6 - i < -fifths ? -1 : 0;
 }
 
-export const barOf = (score: Score, n: ScoreNote) => score.parts[n.part][n.bar];
+export const barOf = (score: Score, n: ScoreNote) => score.parts[n.part]![n.bar];
 
 /** What a note without an accidental would be there: the key, or one earlier in the bar */
 export function alterAt(bar: ScoreBar, staff: number, offset: number, step: Step, octave: number) {
@@ -70,12 +70,12 @@ export function alterAt(bar: ScoreBar, staff: number, offset: number, step: Step
   return alter;
 }
 export const alterInForce = (score: Score, at: ScoreNote, step: Step, octave: number) =>
-  alterAt(barOf(score, at), at.staff, at.offset, step, octave);
+  alterAt(barOf(score, at)!, at.staff, at.offset, step, octave);
 
 /** Lines and spaces up from C0, and back */
 export const height = (p: Pick<Pitch, "step" | "octave">) => p.octave * 7 + STEPS.indexOf(p.step);
 export const atHeight = (h: number): Pick<Pitch, "step" | "octave"> => ({
-  step: STEPS[((h % 7) + 7) % 7],
+  step: STEPS[((h % 7) + 7) % 7]!,
   octave: Math.floor(h / 7),
 });
 
@@ -97,11 +97,11 @@ export function heldBy(bar: ScoreBar): Set<ScoreNote> {
 
 /** The notes struck together in one voice */
 export function chordOf(score: Score, n: ScoreNote): ScoreNote[] {
-  const notes = barOf(score, n).items.flatMap((i) => i.note ?? []);
+  const notes = barOf(score, n)!.items.flatMap((i) => i.note ?? []);
   let first = notes.indexOf(n);
-  while (first > 0 && notes[first].chord) first--;
+  while (first > 0 && notes[first]!.chord) first--;
   let end = first + 1;
-  while (end < notes.length && notes[end].chord) end++;
+  while (end < notes.length && notes[end]!.chord) end++;
   return notes.slice(first, end);
 }
 
@@ -132,12 +132,12 @@ export function voiceFrom(bar: ScoreBar, index: number, voice: string, at: numbe
 /** The item after a note's chord */
 export const indexAfter = (score: Score, n: ScoreNote) => {
   const chord = chordOf(score, n);
-  return barOf(score, n).items.findIndex((i) => i.note === chord[chord.length - 1]) + 1;
+  return barOf(score, n)!.items.findIndex((i) => i.note === chord[chord.length - 1]) + 1;
 };
 
 /** What comes after a note in its voice */
 export const following = (score: Score, n: ScoreNote) =>
-  voiceFrom(barOf(score, n), indexAfter(score, n), n.voice, n.offset + n.duration);
+  voiceFrom(barOf(score, n)!, indexAfter(score, n), n.voice, n.offset + n.duration);
 
 export const fixedLength = (n: ScoreNote) => n.tieStart || n.tieStop || n.tuplet || n.grace;
 
@@ -325,10 +325,10 @@ export function respell(
   const edits: Edits = [];
   const bars = new Set([
     ...[...ids].flatMap((id) => score.byId.get(id) ?? []).map((n) => barOf(score, n)),
-    ...also.map((b) => score.parts[b.part][b.bar]),
+    ...also.map((b) => score.parts[b.part]![b.bar]),
   ]);
   for (const bar of bars)
-    for (const { note: n } of bar.items) {
+    for (const { note: n } of bar!.items) {
       if (!n?.pitch || n.tieStop || n.grace) continue;
       if (places && !places.has(`${n.staff}:${n.pitch.step}${n.pitch.octave}`)) continue;
       const needed = n.pitch.alter !== alterInForce(score, n, n.pitch.step, n.pitch.octave);
@@ -372,7 +372,7 @@ export function newNote(
 export function outOfChord(chord: ScoreNote[], n: ScoreNote): Edits {
   const edits: Edits = [{ from: n.from, to: n.to, text: "" }];
   if (n.chord) return edits;
-  const heir = chord[1];
+  const heir = chord[1]!;
   let text = remove(heir.text, "chord");
   if (!has(text, "beam"))
     text = insertAfter(text, ["type", "dot", "stem", "staff"], part(n.text, "beam"));

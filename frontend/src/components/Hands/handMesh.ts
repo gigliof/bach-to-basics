@@ -19,7 +19,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FINGERS, JOINT_NAMES, createHand, type Side } from "../../hands/kinematics";
-import { wristMatrix } from "../../hands/motion";
+import { wristMatrix } from "../../hands/wrist";
 import type { HandFrame } from "../../hands/plan";
 
 const VERTEX = `
@@ -114,7 +114,7 @@ export class HandMesh {
       inverses.map((m) => m.clone())
     );
     const inverseOf = (name: string) =>
-      inverses[source.skeleton.bones.findIndex((b) => b.name === name)].clone();
+      inverses[source.skeleton.bones.findIndex((b) => b.name === name)]!.clone();
 
     const shared = {
       tipInverse: { value: FINGERS.map((f) => inverseOf(`${JOINT_NAMES[f]}-tip`)) },

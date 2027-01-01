@@ -1,6 +1,7 @@
 /** What the settings are made of: rows, switches, choices, sliders and buttons */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { useAppStore, type AppSettings } from "../../store/useAppStore";
+import { useAppStore } from "../../store/useAppStore";
+import { type AppSettings } from "../../store/settings";
 
 /** The settings that are only on or off */
 type Switch = {

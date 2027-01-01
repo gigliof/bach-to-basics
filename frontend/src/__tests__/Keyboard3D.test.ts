@@ -124,18 +124,18 @@ describe("a key of the 3D keyboard", () => {
   it("goes down at the front by the depth of a real one", () => {
     const k = new KeyboardMesh();
     k.set(60, 1, { color: "#ff0000", kind: "on" });
-    const { x } = hinge(k, 60).rotation;
+    const { x } = hinge(k, 60)!.rotation;
     expect(Math.sin(x) * KEY_LENGTH).toBeCloseTo(DIP);
     k.set(60, 0, null);
-    expect(hinge(k, 60).rotation.x).toBe(0);
+    expect(hinge(k, 60)!.rotation.x).toBe(0);
     k.set(20, 1, null); // not a key: nothing happens
   });
 
   it("shares one picture among keys that look alike", () => {
     const k = new KeyboardMesh();
     const picture = (midi: number) => {
-      const [top] = (hinge(k, midi).children[0] as Mesh).material as { map?: unknown }[];
-      return top.map;
+      const [top] = (hinge(k, midi)!.children[0] as Mesh).material as { map?: unknown }[];
+      return top!.map;
     };
     expect(picture(60)).toBe(picture(62));
     expect(picture(60)).not.toBe(picture(61));
@@ -145,13 +145,13 @@ describe("a key of the 3D keyboard", () => {
     const k = new KeyboardMesh();
     k.setFace(60, { label: "C4", badge: { text: "1", color: "#336699" } });
     k.setView(0.5, 20);
-    const [, label, badge] = hinge(k, 60).children;
+    const [, label, badge] = hinge(k, 60)!.children;
     for (const text of [label, badge]) {
-      expect(text.visible).toBe(true);
-      expect(text.scale.y * k.group.scale.z).toBeCloseTo(text.scale.x);
-      expect(text.scale.x).toBeLessThanOrEqual(KEY);
+      expect(text!.visible).toBe(true);
+      expect(text!.scale.y * k.group.scale.z).toBeCloseTo(text!.scale.x);
+      expect(text!.scale.x).toBeLessThanOrEqual(KEY);
     }
     k.setFace(60, { label: "", badge: null });
-    expect([label.visible, badge.visible]).toEqual([false, false]);
+    expect([label!.visible, badge!.visible]).toEqual([false, false]);
   });
 });

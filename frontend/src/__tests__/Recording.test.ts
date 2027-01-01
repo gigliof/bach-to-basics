@@ -26,9 +26,9 @@ describe("toNotes", () => {
       ])
     );
     expect(notes.map((n) => n.midi)).toEqual([69, 73]);
-    expect(notes[0].start).toBeCloseTo((10 * 256) / RATE);
-    expect(notes[0].end).toBeCloseTo((40 * 256) / RATE);
-    expect(notes[0].velocity).toBe(102);
+    expect(notes[0]!.start).toBeCloseTo((10 * 256) / RATE);
+    expect(notes[0]!.end).toBeCloseTo((40 * 256) / RATE);
+    expect(notes[0]!.velocity).toBe(102);
   });
 
   it("splits a key struck again while it sounds", () => {
@@ -39,7 +39,7 @@ describe("toNotes", () => {
       ])
     );
     expect(notes).toHaveLength(2);
-    expect(notes[0].end).toBeCloseTo(notes[1].start);
+    expect(notes[0]!.end).toBeCloseTo(notes[1]!.start);
   });
 
   it("leaves out what's too short, and what the model wasn't sure of", () => {
@@ -80,11 +80,11 @@ describe("the model's moments", () => {
 describe("midiOf", () => {
   it("writes the notes at their times", () => {
     const { tracks } = new Midi(midiOf([{ midi: 60, start: 1.234, end: 2, velocity: 90 }]));
-    const [note] = tracks[0].notes;
-    expect(note.midi).toBe(60);
-    expect(note.time).toBeCloseTo(1.234, 2);
-    expect(note.duration).toBeCloseTo(0.766, 2);
-    expect(Math.round(note.velocity * 127)).toBe(90);
+    const [note] = tracks[0]!.notes;
+    expect(note!.midi).toBe(60);
+    expect(note!.time).toBeCloseTo(1.234, 2);
+    expect(note!.duration).toBeCloseTo(0.766, 2);
+    expect(Math.round(note!.velocity * 127)).toBe(90);
   });
 });
 
@@ -128,9 +128,9 @@ describe("hearNotes", () => {
     const heard = listen();
     for (let i = 0; i < 4; i++) {
       vi.advanceTimersByTime(6000);
-      workers[0].say({ progress: i / 4 });
+      workers[0]!.say({ progress: i / 4 });
     }
-    workers[0].say({ notes: NOTES });
+    workers[0]!.say({ notes: NOTES });
     expect(await heard).toEqual(NOTES);
     expect(workers.map((w) => w.chip)).toEqual(["webgl"]);
   });
@@ -140,10 +140,10 @@ describe("hearNotes", () => {
     const heard = listen((p) => seen.push(p));
     vi.advanceTimersByTime(8000);
     expect(workers.map((w) => w.chip)).toEqual(["webgl", "wasm"]);
-    workers[1].say({ progress: 0.5 });
-    workers[0].say({ progress: 0 });
-    workers[0].say({ progress: 0.8 });
-    workers[0].say({ notes: NOTES });
+    workers[1]!.say({ progress: 0.5 });
+    workers[0]!.say({ progress: 0 });
+    workers[0]!.say({ progress: 0.8 });
+    workers[0]!.say({ notes: NOTES });
     expect(await heard).toEqual(NOTES);
     // The bar never goes back
     expect(seen).toEqual([0.5, 0.8]);
@@ -152,21 +152,21 @@ describe("hearNotes", () => {
 
   it("goes on with the processor when there's no graphics chip", async () => {
     const heard = listen();
-    workers[0].say({ error: "No webgl here" });
-    workers[1].say({ notes: NOTES });
+    workers[0]!.say({ error: "No webgl here" });
+    workers[1]!.say({ notes: NOTES });
     expect(await heard).toEqual(NOTES);
   });
 
   it("gives up when neither can", async () => {
     const both = listen();
-    workers[0].say({ error: "no" });
-    workers[1].say({ error: "no" });
+    workers[0]!.say({ error: "no" });
+    workers[1]!.say({ error: "no" });
     await expect(both).rejects.toThrow("Couldn't listen");
 
     workers = [];
     const silent = listen();
     vi.advanceTimersByTime(8000);
-    workers[1].say({ error: "no" });
+    workers[1]!.say({ error: "no" });
     vi.advanceTimersByTime(60_000);
     await expect(silent).rejects.toThrow("Couldn't listen");
   });

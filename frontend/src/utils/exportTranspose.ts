@@ -46,7 +46,7 @@ function transposeTrack(
   const readVarInt = () => {
     let value = 0;
     for (let i = 0; i < 4 && p < end; i++) {
-      const b = bytes[p++];
+      const b = bytes[p++]!;
       value = (value << 7) | (b & 0x7f);
       if (!(b & 0x80)) break;
     }
@@ -56,7 +56,7 @@ function transposeTrack(
   while (p < end) {
     readVarInt(); // delta time
     if (p >= end) break;
-    const first = bytes[p];
+    const first = bytes[p]!;
     if (first & 0x80) {
       p++;
       if (first === 0xff) {
@@ -64,7 +64,7 @@ function transposeTrack(
         const type = bytes[p++];
         const len = readVarInt();
         if (type === 0x59 && len >= 2 && p + 1 < end) {
-          const sf = (bytes[p] << 24) >> 24; // signed: sharps > 0, flats < 0
+          const sf = (bytes[p]! << 24) >> 24; // signed: sharps > 0, flats < 0
           bytes[p] = transposeKeySignature(sf, semitones, useFlats) & 0xff;
         }
         p += len;
@@ -82,7 +82,7 @@ function transposeTrack(
     const dataLength = kind === 0xc0 || kind === 0xd0 ? 1 : 2;
     const isNote = kind === 0x80 || kind === 0x90 || kind === 0xa0;
     if (isNote && channel !== PERCUSSION_CHANNEL && p < end) {
-      bytes[p] = Math.max(0, Math.min(127, bytes[p] + semitones));
+      bytes[p] = Math.max(0, Math.min(127, bytes[p]! + semitones));
     }
     p += dataLength;
   }

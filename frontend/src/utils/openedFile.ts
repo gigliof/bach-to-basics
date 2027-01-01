@@ -35,7 +35,7 @@ export function tameScore(xml: string): string {
   const atMost = (max: number) => (number: string) => (Number(number) > max ? String(max) : number);
   return xml
     .replace(/(<(octave|alter|duration|divisions)>)([^<]*)/g, (all, tag: string, name, text) => {
-      const [low, high] = NOTE_LIMITS[name as string];
+      const [low, high] = NOTE_LIMITS[name as string]!;
       const value = Number(text);
       if (!text.trim() || (value >= low && value <= high)) return all;
       return tag + (Number.isNaN(value) ? "" : Math.min(high, Math.max(low, value)));

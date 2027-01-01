@@ -127,7 +127,7 @@ export function MemoryDone({
   const score = session.done?.score ?? null;
   return (
     <PassesDone
-      title={`${capital(chapterLabel(chapters[index]))} from memory`}
+      title={`${capital(chapterLabel(chapters[index]!))} from memory`}
       score={score}
       verdict={score !== null && score >= CLEAN_SCORE ? "You know it" : "Nearly there"}
       note={forgotten.length ? `Forgot on the way: ${barsList(forgotten)}.` : "Nothing forgotten."}

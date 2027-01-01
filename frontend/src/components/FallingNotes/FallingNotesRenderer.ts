@@ -11,7 +11,7 @@ import type {
   NoteLabelMode,
   ImpactStyle,
   NoteStyle,
-} from "../../store/useAppStore";
+} from "../../store/settings";
 import type { SustainRange } from "@bach-to-basics/shared";
 import { isFlat } from "../../utils/noteSpelling";
 import { pitchColorNum, type PitchPalette } from "../../utils/pitchColors";
@@ -265,8 +265,8 @@ export class FallingNotesRenderer {
 
   private noteX(midi: number): number {
     const { left } = this.view;
-    if (isWhite(midi)) return (whiteKeyIndex[midi] - left) * this.whiteW;
-    return (whiteKeyIndex[midi - 1] - left + 1) * this.whiteW - this.blackW / 2;
+    if (isWhite(midi)) return (whiteKeyIndex[midi]! - left) * this.whiteW;
+    return (whiteKeyIndex[midi - 1]! - left + 1) * this.whiteW - this.blackW / 2;
   }
 
   private getGradient(base: number): PIXI.FillGradient {
@@ -285,7 +285,7 @@ export class FallingNotesRenderer {
     if (this.opts.showFingering && note.finger) {
       // The colour shows the written hand: say so when the other one plays it
       const other = note.hand !== "unknown" && note.fingerHand;
-      parts.push(`${other ? note.fingerHand![0].toUpperCase() : ""}${note.finger}`);
+      parts.push(`${other ? note.fingerHand![0]!.toUpperCase() : ""}${note.finger}`);
     }
     return parts.join(" ");
   }

@@ -71,7 +71,7 @@ export function reviewOnSheet(
     const same = (byPitch.get(note.midi) ?? []).filter(
       (b) => spot && Math.abs(b.start - spot.bar.start - spot.offset) <= near
     );
-    if (same.length) return same.find((b) => b.hand === note.hand) ?? same[0];
+    if (same.length) return same.find((b) => b.hand === note.hand) ?? same[0]!;
     // An irregular score (a scan, for example) counts its bars differently
     if (!matched) {
       matched = new Map();
@@ -115,10 +115,12 @@ export function reviewOnSheet(
     // Beside a note that's written there
     const under = boxes.find(
       (b) =>
-        b.bar === index && Math.abs(b.x + b.w / 2 - beat) < b.w && Math.abs(b.y + b.h / 2 - y) < b.h
+        b.bar === index &&
+        Math.abs(b.x + b.w / 2 - beat) < b.w &&
+        Math.abs(b.y + b.h / 2 - y!) < b.h
     );
     const x = under ? under.x + under.w + BESIDE : beat;
-    wrong.set(`${Math.round(x)}@${y}`, { name, x, y });
+    wrong.set(`${Math.round(x)}@${y}`, { name, x, y: y! });
   }
 
   return { marks: [...marks.values()], wrong: [...wrong.values()] };

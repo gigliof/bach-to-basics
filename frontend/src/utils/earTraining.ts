@@ -55,7 +55,8 @@ export interface EarQuestion {
 }
 
 type Random = () => number;
-const pick = <T>(list: readonly T[], random: Random): T => list[Math.floor(random() * list.length)];
+const pick = <T>(list: readonly T[], random: Random): T =>
+  list[Math.floor(random() * list.length)]!;
 
 /** Every question is on these keys; the first ones on the lower half */
 const LOW = 60;
@@ -104,12 +105,12 @@ const INTERVAL_GRADES: {
 
 /** Two notes, spelt with the fewest sharps and flats */
 function spellInterval(first: number, semitones: number, up: boolean): [Pitch, Pitch] {
-  const steps = INTERVALS[semitones][1] * (up ? 1 : -1);
+  const steps = INTERVALS[semitones]![1] * (up ? 1 : -1);
   const second = first + (up ? semitones : -semitones);
   return [...LETTERS]
     .map((letter, i): [Pitch, Pitch] => [
       spell(first, letter),
-      spell(second, letterAbove("C", i + steps)),
+      spell(second, letterAbove("C", i + steps)!),
     ])
     .filter(([a, b]) => b.octave * 7 + LETTERS.indexOf(b.step) === positionOf(a) + steps)
     .reduce((best, pair) => (accidentals(pair) < accidentals(best) ? pair : best));
@@ -119,7 +120,7 @@ const positionOf = (p: Pitch) => p.octave * 7 + LETTERS.indexOf(p.step);
 const accidentals = (pitches: Pitch[]) => pitches.reduce((sum, p) => sum + p.alter * p.alter, 0);
 
 function interval(level: number, random: Random): EarQuestion {
-  const grade = INTERVAL_GRADES[level];
+  const grade = INTERVAL_GRADES[level]!;
   const semitones = pick(grade.semitones, random);
   const together = !!grade.together && random() < 0.5;
   const up = together || !grade.down || random() < 0.5;
@@ -128,7 +129,7 @@ function interval(level: number, random: Random): EarQuestion {
     from.filter((m) => m <= HIGH && (up ? m + semitones <= HIGH : m - semitones >= LOW)),
     random
   );
-  const [name] = INTERVALS[semitones];
+  const [name] = INTERVALS[semitones]!;
   return {
     id: `${first}:${up ? "" : "-"}${semitones}`,
     name: together || !grade.down ? name : `${name} ${up ? "up" : "down"}`,
@@ -176,16 +177,16 @@ const rootMidi = (name: string) => LOW + tonicPc(name);
 const lower = (p: Pitch): Pitch => ({ ...p, midi: p.midi - 12, octave: p.octave - 1 });
 
 function chord(level: number, random: Random): EarQuestion {
-  const grade = CHORD_GRADES[level];
+  const grade = CHORD_GRADES[level]!;
   const type = pick(grade.types, random);
   const root = pick(grade.roots, random);
   // Sevenths stay in root position: turned over, two of their notes touch
   const inversion = type === "seventh" ? 0 : Math.floor(random() * grade.inversions);
   const { semitones, label } = CHORDS[type];
   const pitches = semitones
-    .map((s, i) => spell(rootMidi(root) + s + (i < inversion ? 12 : 0), letterAbove(root, i * 2)))
+    .map((s, i) => spell(rootMidi(root) + s + (i < inversion ? 12 : 0), letterAbove(root, i * 2)!))
     .sort((a, b) => a.midi - b.midi)
-    .map((p, _, all) => (all[all.length - 1].midi > HIGH ? lower(p) : p));
+    .map((p, _, all) => (all[all.length - 1]!.midi > HIGH ? lower(p) : p));
   // E♭ diminished has a double flat: something else
   if (pitches.some((p) => Math.abs(p.alter) > 1)) return chord(level, random);
   return {
@@ -218,7 +219,7 @@ const MELODY_GRADES: {
 ];
 
 function melody(level: number, random: Random): EarQuestion {
-  const { notes, major, minor, leap, top } = MELODY_GRADES[level];
+  const { notes, major, minor, leap, top } = MELODY_GRADES[level]!;
   const isMinor = random() * (major.length + minor.length) >= major.length;
   const tonic = pick(isMinor ? minor : major, random);
   const scale = SCALE_STEPS[isMinor ? "harmonic" : "major"];
@@ -234,15 +235,15 @@ function melody(level: number, random: Random): EarQuestion {
   do {
     steps = [pick([0, 2, 4], random)];
     while (steps.length < notes) {
-      const at = steps[steps.length - 1];
+      const at = steps[steps.length - 1]!;
       const near = [at - 1, at + 1].filter((s) => canMove(at, s));
       const far = Array.from({ length: top + 1 }, (_, s) => s).filter((s) => canMove(at, s));
       // Mostly by step, as tunes go
       steps.push(pick(near.length && random() < 0.6 ? near : far, random));
     }
-  } while (![0, 2, 4, 7].includes(steps[steps.length - 1])); // it ends at rest
+  } while (![0, 2, 4, 7].includes(steps[steps.length - 1]!)); // it ends at rest
   const pitches = steps.map((s) =>
-    spell(rootMidi(tonic) + scale[s % 7] + (s >= 7 ? 12 : 0), letterAbove(tonic, s))
+    spell(rootMidi(tonic) + scale[s % 7]! + (s >= 7 ? 12 : 0), letterAbove(tonic, s)!)
   );
   return {
     id: pitches.map((p) => p.midi).join(" "),
@@ -285,7 +286,7 @@ const RHYTHM_GRADES: { beatsPerBar: number; bars: number; cells: Cell[] }[] = [
 const lengthOf = (cell: Cell) => CELLS[cell].reduce((sum, l) => sum + Math.abs(l), 0);
 
 function rhythm(level: number, random: Random): EarQuestion {
-  const { beatsPerBar, bars, cells } = RHYTHM_GRADES[level];
+  const { beatsPerBar, bars, cells } = RHYTHM_GRADES[level]!;
   let used: Cell[];
   do {
     used = [];
@@ -374,7 +375,7 @@ export function judgeTaps(r: Rhythm, times: number[], bpm = EAR_BPM): TapResult 
   const targets = onsets(r);
   const beatMs = 60_000 / bpm;
   const same = times.length === targets.length;
-  const gaps = targets.slice(1).map((t, i) => t - targets[i]);
+  const gaps = targets.slice(1).map((t, i) => t - targets[i]!);
   const inTime = Math.min(IN_TIME_MS, Math.min(...gaps) * beatMs * 0.45);
 
   let start = times[0] ?? 0;
@@ -383,15 +384,15 @@ export function judgeTaps(r: Rhythm, times: number[], bpm = EAR_BPM): TapResult 
     let fewest = Infinity;
     for (let i = 0; i < times.length; i++) {
       for (let j = i + 1; j < times.length; j++) {
-        const b = (times[j] - times[i]) / (targets[j] - targets[i]);
+        const b = (times[j]! - times[i]!) / (targets[j]! - targets[i]!);
         const tempo = Math.min(
           Math.max(b, beatMs * (1 - TEMPO_LEEWAY)),
           beatMs * (1 + TEMPO_LEEWAY)
         );
-        const s = (times[i] + times[j] - tempo * (targets[i] + targets[j])) / 2;
+        const s = (times[i]! + times[j]! - tempo * (targets[i]! + targets[j]!)) / 2;
         // Each note out of time costs the same, however far: one slip mustn't move the rest
         const cost = times.reduce(
-          (sum, t, k) => sum + Math.min(1, Math.abs(t - s - tempo * targets[k]) / inTime),
+          (sum, t, k) => sum + Math.min(1, Math.abs(t - s - tempo * targets[k]!) / inTime),
           0
         );
         if (cost < fewest) [fewest, start, beat] = [cost, s, tempo];
@@ -403,7 +404,7 @@ export function judgeTaps(r: Rhythm, times: number[], bpm = EAR_BPM): TapResult 
     const target = same
       ? targets[i]
       : targets.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
-    const ms = (at - target) * beat;
+    const ms = (at - target!) * beat;
     return { at, off: Math.abs(ms) <= inTime ? null : ms < 0 ? "early" : "late" };
   });
   return { taps, notes: targets.length, right: same && taps.every((t) => !t.off) };
@@ -419,7 +420,7 @@ export function tapMessage({ taps, notes, right }: TapResult): string {
   const off = taps.flatMap((t, i) => (t.off ? [{ i, off: t.off }] : []));
   const score = `${notes - off.length} of ${notes} in time`;
   if (off.length > 1) return `${score}.`;
-  return `${score}: the ${ORDINALS[off[0].i] ?? `${off[0].i + 1}th`} was ${off[0].off}.`;
+  return `${score}: the ${ORDINALS[off[0]!.i] ?? `${off[0]!.i + 1}th`} was ${off[0]!.off}.`;
 }
 
 // ── Best rounds, on this device ───────────────────────────────────────────────

@@ -136,15 +136,15 @@ export function SheetPages({
     const control = (e: Event) =>
       (e.target as Element | null)?.closest?.("[data-sheet-control]:not([data-sheet-peek])");
     const onStart = (e: TouchEvent) => {
-      const t = e.touches[0];
+      const t = e.touches[0]!;
       const pencil = (t as Touch & { touchType?: string }).touchType === "stylus";
       start =
         e.touches.length === 1 && !pencil && !control(e) ? { x: t.clientX, y: t.clientY } : null;
     };
     const onEnd = (e: TouchEvent) => {
       if (!start) return;
-      const dx = e.changedTouches[0].clientX - start.x;
-      const dy = e.changedTouches[0].clientY - start.y;
+      const dx = e.changedTouches[0]!.clientX - start.x;
+      const dy = e.changedTouches[0]!.clientY - start.y;
       start = null;
       const by = Math.abs(dx) > Math.abs(dy) ? dx : dy;
       if (Math.abs(by) >= SWIPE) turnBy(by < 0 ? 1 : -1);
@@ -200,7 +200,7 @@ export function SheetPages({
 
   if (!pages || !page) return null;
   const top = page.top + offsetY;
-  const stripHeight = peek ? lines[peek.line].top - page.top - 2 : 0;
+  const stripHeight = peek ? lines[peek.line]!.top - page.top - 2 : 0;
   return (
     <>
       {/* The line that doesn't fit on this page */}

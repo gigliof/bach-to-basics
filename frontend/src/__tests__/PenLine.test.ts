@@ -17,7 +17,7 @@ function widths(d: string): number[] {
   const all = points(d);
   const half = all.length / 2;
   return all.slice(0, half).map(([x, y], i) => {
-    const [u, v] = all[all.length - 1 - i];
+    const [u, v] = all[all.length - 1 - i]!;
     return Math.hypot(x - u, y - v);
   });
 }

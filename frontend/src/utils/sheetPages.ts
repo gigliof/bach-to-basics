@@ -88,7 +88,7 @@ export function barPlayedAt(played: PlayedBar[], tick: number): number {
   let hi = played.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (played[mid].start <= tick) lo = mid + 1;
+    if (played[mid]!.start <= tick) lo = mid + 1;
     else hi = mid;
   }
   return Math.max(0, lo - 1);
@@ -117,9 +117,9 @@ export function viewAt(
   if (nextPage === page) return { page };
 
   if (turn === "next") {
-    const room = lines[bar.line].top - pages[page].top - ABOVE;
-    let last = pages[nextPage].first - 1;
-    while (last < pages[nextPage].last && lines[last + 1].bottom - pages[nextPage].top <= room)
+    const room = lines[bar.line]!.top - pages[page]!.top - ABOVE;
+    let last = pages[nextPage]!.first - 1;
+    while (last < pages[nextPage]!.last && lines[last + 1]!.bottom - pages[nextPage]!.top <= room)
       last++;
     if (last >= next.line) {
       // Not in the middle of the jump to this line: the eyes are still up there

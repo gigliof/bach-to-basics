@@ -41,3 +41,6 @@ export function smooth(u: number): number {
   const x = clamp(u, 0, 1);
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
+
+/** Up and down again as `u` goes from 0 to 1 */
+export const bump = (u: number) => Math.sin(Math.PI * clamp(u, 0, 1));

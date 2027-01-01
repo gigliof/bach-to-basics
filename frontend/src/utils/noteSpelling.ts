@@ -11,7 +11,8 @@ const ALL_FLATS = BLACK.reduce((mask, pc) => mask | (1 << pc), 0);
 
 /** Sharps (positive) or flats (negative) of a major key */
 function fifthsOf(tonic: string): number | null {
-  const natural = "FCGDAEB".indexOf(tonic[0]?.toUpperCase());
+  if (!tonic) return null;
+  const natural = "FCGDAEB".indexOf(tonic[0]!.toUpperCase());
   if (natural < 0) return null;
   const alter = /[#♯]/.test(tonic) ? 7 : /^.[b♭]/.test(tonic) ? -7 : 0;
   return natural - 1 + alter;

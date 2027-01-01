@@ -44,7 +44,7 @@ export function onsetsOf(notes: HeardNote[]): Onset[] {
   const onsets: Onset[] = [];
   for (const n of [...notes].sort((a, b) => a.start - b.start)) {
     const last = onsets[onsets.length - 1];
-    if (last && n.start - last.notes[0].start <= TOGETHER) last.notes.push(n);
+    if (last && n.start - last.notes[0]!.start <= TOGETHER) last.notes.push(n);
     else onsets.push({ t: n.start, notes: [n], weight: 0 });
   }
   for (const o of onsets) {
@@ -97,7 +97,7 @@ function costOf(
   const loose = 1 / (0.018 + 0.03 * length);
   let before = -1;
   for (let i = first; i < end && cost < limit; i++) {
-    const at = times[i] - from;
+    const at = times[i]! - from;
     const slot = Math.min(parts, Math.max(0, Math.round(at / part)));
     const off = (at - slot * part) * loose;
     cost += Math.min(9, off * off) + (slot === before ? 4 : 0);
@@ -133,8 +133,8 @@ function perBeat(onsets: Onset[], beats: number[]): Onset[][] {
   const out: Onset[][] = beats.map(() => []);
   let b = 0;
   for (const o of onsets) {
-    while (b < beats.length - 1 && beats[b + 1] <= o.t + TOGETHER / 2) b++;
-    out[b].push(o);
+    while (b < beats.length - 1 && beats[b + 1]! <= o.t + TOGETHER / 2) b++;
+    out[b]!.push(o);
   }
   return out;
 }
@@ -190,11 +190,11 @@ function follow(onsets: Onset[], compound: boolean): { beats: number[]; cost: nu
   const arriving: Stride[][] = onsets.map(() => []);
   const last = onsets.length - 1;
   for (let i = 0; i < last; i++) {
-    const waiting = arriving[i];
-    const opening = i < 8 && onsets[i].t - onsets[0].t < LONGEST;
+    const waiting = arriving[i]!;
+    const opening = i < 8 && onsets[i]!.t - onsets[0]!.t < LONGEST;
     if (!waiting.length && !opening) continue;
     for (let j = i + 1; j <= last; j++) {
-      const span = onsets[j].t - onsets[i].t;
+      const span = onsets[j]!.t - onsets[i]!.t;
       if (span > LONGEST * MOST_SILENT) break;
       if (span < SHORTEST) continue;
       for (let count = 1; count <= MOST_SILENT; count++) {
@@ -204,13 +204,13 @@ function follow(onsets: Onset[], compound: boolean): { beats: number[]; cost: nu
         // Struck in between too: found as shorter strides
         if (count > 1 && struckBetween(onsets, i, j, count, length)) continue;
         let own = span * c.unusual * Math.log2(length / usual) ** 2;
-        own -= c.accent * (onsets[j].weight / near[j] - 1);
+        own -= c.accent * (onsets[j]!.weight / near[j]! - 1);
         own += (count - 1) * c.silent;
         let k = i;
         for (let b = 0; b < count; b++) {
-          const from = onsets[i].t + b * length;
+          const from = onsets[i]!.t + b * length;
           const first = k;
-          while (k < j && at[k] < from + length - (b < count - 1 ? 0.03 : 0)) k++;
+          while (k < j && at[k]! < from + length - (b < count - 1 ? 0.03 : 0)) k++;
           if (k > first) own += divide(at, from, from + length, compound, first, k).cost;
         }
         let total = Infinity;
@@ -230,16 +230,16 @@ function follow(onsets: Onset[], compound: boolean): { beats: number[]; cost: nu
           before = null;
         }
         if (total === Infinity) continue;
-        arriving[j].push({ from: i, to: j, count, length, own, total: total + own, before });
+        arriving[j]!.push({ from: i, to: j, count, length, own, total: total + own, before });
       }
     }
     // All that arrive at the next one are known now: only the best few go on
-    arriving[i + 1] = arriving[i + 1].sort((x, y) => x.total - y.total).slice(0, 16);
+    arriving[i + 1] = arriving[i + 1]!.sort((x, y) => x.total - y.total).slice(0, 16);
   }
   let best: Stride | null = null;
   let least = Infinity;
   for (let j = Math.max(0, last - 8); j <= last; j++)
-    for (const s of arriving[j]) {
+    for (const s of arriving[j]!) {
       const total = s.total + (last - j) * 1.1;
       if (total < least) {
         least = total;
@@ -247,18 +247,18 @@ function follow(onsets: Onset[], compound: boolean): { beats: number[]; cost: nu
       }
     }
   if (!best) return null;
-  const beats = [onsets[best.to].t];
+  const beats = [onsets[best.to]!.t];
   for (let s: Stride | null = best; s; s = s.before)
-    for (let b = s.count - 1; b >= 0; b--) beats.unshift(onsets[s.from].t + b * s.length);
+    for (let b = s.count - 1; b >= 0; b--) beats.unshift(onsets[s.from]!.t + b * s.length);
   return { beats, cost: least / onsets.length + (compound ? c.compound : 0) };
 }
 
 function struckBetween(onsets: Onset[], i: number, j: number, count: number, length: number) {
   let k = i + 1;
   for (let b = 1; b < count; b++) {
-    const at = onsets[i].t + b * length;
-    while (k < j && onsets[k].t < at - 0.03) k++;
-    if (k >= j || onsets[k].t > at + 0.03) return false;
+    const at = onsets[i]!.t + b * length;
+    while (k < j && onsets[k]!.t < at - 0.03) k++;
+    if (k >= j || onsets[k]!.t > at + 0.03) return false;
   }
   return true;
 }
@@ -268,12 +268,12 @@ function extend(beats: number[], first: number, last: number): number[] {
   const out = [...beats];
   const some = (from: number) => {
     const part = out.slice(from, from + 5);
-    return (part[part.length - 1] - part[0]) / (part.length - 1);
+    return (part[part.length - 1]! - part[0]!) / (part.length - 1);
   };
   const start = some(0);
   const end = some(Math.max(0, out.length - 5));
-  while (out[0] > first + TOGETHER) out.unshift(out[0] - start);
-  while (out[out.length - 1] < last) out.push(out[out.length - 1] + end);
+  while (out[0]! > first + TOGETHER) out.unshift(out[0]! - start);
+  while (out[out.length - 1]! < last) out.push(out[out.length - 1]! + end);
   return out;
 }
 
@@ -290,11 +290,11 @@ function normalised(list: number[]): number[] {
 /** Pitch classes sounding in each beat, by how long */
 function harmonies(notes: HeardNote[], beats: number[]): number[][] {
   return beats.slice(0, -1).map((from, i) => {
-    const to = beats[i + 1];
+    const to = beats[i + 1]!;
     const out = new Array<number>(12).fill(0);
     for (const n of notes) {
       const time = Math.min(to, n.end) - Math.max(from, n.start);
-      if (time > 0) out[n.midi % 12] += time / (to - from) + (n.midi < 55 ? 0.3 : 0);
+      if (time > 0) out[n.midi % 12]! += time / (to - from) + (n.midi < 55 ? 0.3 : 0);
     }
     return out;
   });
@@ -305,9 +305,9 @@ function alike(a: number[], b: number[]): number {
   let aa = 0;
   let bb = 0;
   a.forEach((x, i) => {
-    ab += x * b[i];
+    ab += x * b[i]!;
     aa += x * x;
-    bb += b[i] * b[i];
+    bb += b[i]! * b[i]!;
   });
   return aa && bb ? ab / Math.sqrt(aa * bb) : aa || bb ? 0 : 1;
 }
@@ -344,7 +344,7 @@ function barsOf(
   const count = beats.length - 1;
   const steady = Math.min(count, OPENING);
   const grouped = perBeat(onsets, beats).slice(0, count);
-  const onBeat = grouped.map((g, i) => (g[0] && g[0].t - beats[i] < 0.08 ? g[0] : null));
+  const onBeat = grouped.map((g, i) => (g[0] && g[0].t - beats[i]! < 0.08 ? g[0] : null));
   const harmony = harmonies(notes, beats);
 
   const bass = onBeat.map((o) => {
@@ -353,15 +353,15 @@ function barsOf(
   });
   const long = onBeat.map((o, i) => {
     if (!o) return 0;
-    const beat = beats[i + 1] - beats[i];
+    const beat = beats[i + 1]! - beats[i]!;
     return Math.min(4, Math.max(...o.notes.map((n) => n.end - n.start)) / beat);
   });
   const lowLong = onBeat.map((o, i) => {
     if (!o) return 0;
     const low = o.notes.reduce((a, b) => (b.midi < a.midi ? b : a));
-    return Math.min(4, (low.end - low.start) / (beats[i + 1] - beats[i]));
+    return Math.min(4, (low.end - low.start) / (beats[i + 1]! - beats[i]!));
   });
-  const change = harmony.map((h, i) => (i ? 1 - alike(h, harmony[i - 1]) : 0.5));
+  const change = harmony.map((h, i) => (i ? 1 - alike(h, harmony[i - 1]!) : 0.5));
   const loud = onBeat.map((o) => (o ? Math.max(...o.notes.map((n) => n.velocity)) / 32 : 0));
   const size = onBeat.map((o) => (o ? Math.min(5, o.notes.length) : 0));
   const parts = [bass, long, lowLong, change, loud, size].map(normalised);
@@ -369,21 +369,21 @@ function barsOf(
   const weights = [w.bass, w.long, w.lowLong, w.change, w.loud, w.size];
   const accent = beats
     .slice(0, steady)
-    .map((_, i) => parts.reduce((sum, p, k) => sum + p[i] * weights[k], 0));
+    .map((_, i) => parts.reduce((sum, p, k) => sum + p[i]! * weights[k]!, 0));
 
   // What each beat's rhythm and shape is, to find what comes back
   const shape = grouped.map((g, i) => {
     const out = new Array<number>(24).fill(0);
     for (const o of g) {
-      const at = Math.min(11, Math.max(0, ((o.t - beats[i]) / (beats[i + 1] - beats[i])) * 12));
+      const at = Math.min(11, Math.max(0, ((o.t - beats[i]!) / (beats[i + 1]! - beats[i]!)) * 12));
       const low = o.notes.some((n) => n.midi < 60);
-      out[Math.round(at) + (low ? 12 : 0)] += 1;
+      out[Math.round(at) + (low ? 12 : 0)]! += 1;
     }
     return out;
   });
   const again = (lag: number) => {
     const list: number[] = [];
-    for (let i = 0; i + lag < steady; i++) list.push(alike(shape[i], shape[i + lag]));
+    for (let i = 0; i + lag < steady; i++) list.push(alike(shape[i]!, shape[i + lag]!));
     return mean(list);
   };
   const returns = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((lag) => (lag ? again(lag) : 1));
@@ -395,12 +395,12 @@ function barsOf(
     if (count < perBar * 2) continue;
     const repeat =
       perBar === 3
-        ? (returns[3] + returns[6]) / 2
-        : (returns[perBar] + returns[4] + returns[8]) / 3;
+        ? (returns[3]! + returns[6]!) / 2
+        : (returns[perBar]! + returns[4]! + returns[8]!) / 3;
     const other =
       perBar === 3
-        ? (returns[2] + returns[4] + returns[8]) / 3
-        : (returns[3] + returns[6] + returns[5]) / 3;
+        ? (returns[2]! + returns[4]! + returns[8]!) / 3
+        : (returns[3]! + returns[6]! + returns[5]!) / 3;
     for (let pickup = 0; pickup < perBar; pickup++) {
       const down = accent.filter((_, i) => i % perBar === pickup);
       const up = accent.filter((_, i) => i % perBar !== pickup);
@@ -433,9 +433,9 @@ export function keyOf(notes: HeardNote[]): { fifths: number; key: KeySignature }
   const heard = new Array<number>(12).fill(0);
   const end = notes.reduce((e, n) => Math.max(e, n.start), 0);
   for (const n of notes) {
-    heard[n.midi % 12] += Math.min(1.5, n.end - n.start) + 0.1;
+    heard[n.midi % 12]! += Math.min(1.5, n.end - n.start) + 0.1;
     // It's the last chord that says it, and above all its bass
-    if (end - n.start < 0.3) heard[n.midi % 12] += 0.03 * notes.length * 0.25;
+    if (end - n.start < 0.3) heard[n.midi % 12]! += 0.03 * notes.length * 0.25;
   }
   const last = notes.filter((n) => end - n.start < 0.3).map((n) => n.midi);
   const home = last.length ? Math.min(...last) % 12 : -1;
@@ -444,7 +444,7 @@ export function keyOf(notes: HeardNote[]): { fifths: number; key: KeySignature }
   for (const minor of [false, true]) {
     const profile = normalised(minor ? MINOR : MAJOR);
     for (let tonic = 0; tonic < 12; tonic++) {
-      let score = mean(wave.map((x, pc) => x * profile[(pc - tonic + 12) % 12]));
+      let score = mean(wave.map((x, pc) => x * profile[(pc - tonic + 12) % 12]!));
       if (tonic === home) score += 0.06;
       if (score > best.score) best = { score, tonic, minor };
     }
@@ -463,13 +463,13 @@ export function keyOf(notes: HeardNote[]): { fifths: number; key: KeySignature }
 export function hearRhythm(notes: HeardNote[]): HeardRhythm | null {
   const onsets = onsetsOf(notes);
   if (onsets.length < 6) return null;
-  const first = onsets[0].t;
-  const last = onsets[onsets.length - 1].t;
+  const first = onsets[0]!.t;
+  const last = onsets[onsets.length - 1]!.t;
   if (last - first < 2) return null;
   const ways = [false, true].map((compound) => ({ compound, way: follow(onsets, compound) }));
-  const [{ compound, way }] = ways.sort(
+  const { compound, way } = ways.sort(
     (a, b) => (a.way?.cost ?? Infinity) - (b.way?.cost ?? Infinity)
-  );
+  )[0]!;
   if (!way) return null;
   const beats = extend(way.beats, first, last + 0.01);
   return { beats, compound, ...barsOf(notes, onsets, beats, compound) };

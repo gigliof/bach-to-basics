@@ -11,7 +11,7 @@ const MINOR = ["Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#", 
 
 export function minorTonicFromMajorName(majorName: string): string {
   const i = MAJOR.indexOf(majorName);
-  return i < 0 ? majorName : MINOR[i];
+  return i < 0 ? majorName : MINOR[i]!;
 }
 
 /** The key with this many sharps (> 0) or flats (< 0) */

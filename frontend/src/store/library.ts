@@ -82,7 +82,7 @@ const ENTITIES: Record<string, string> = {
 export function composerFromMusicXml(xml: string | null | undefined): string | null {
   if (!xml) return null;
   const m = /<creator[^>]*type\s*=\s*["']composer["'][^>]*>([^<]*)<\/creator>/i.exec(xml);
-  const name = m?.[1]
+  const name = m?.[1]!
     .replace(/&(amp|lt|gt|quot|apos);/g, (e) => ENTITIES[e] ?? e)
     .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
     .replace(/\s+/g, " ")

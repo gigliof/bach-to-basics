@@ -55,7 +55,7 @@ export function howPlayed(
       (byBar.get(bar) ?? []).map((h) => ({
         id: h.id,
         midi: h.midi,
-        start: Math.round(written[i] + h.offset),
+        start: Math.round(written[i]! + h.offset),
         offset: h.offset,
         duration: h.duration,
         bar: i,
@@ -93,8 +93,8 @@ export function howPlayed(
     const starts: number[] = [];
     order.forEach((_, i) => {
       const s = shifts.get(i)?.sort((a, b) => a - b);
-      const previous = i ? starts[i - 1] + spanOf(score, order[i - 1], doc.ppq) : 0;
-      starts.push(s ? Math.round(s[s.length >> 1]) : previous);
+      const previous = i ? starts[i - 1]! + spanOf(score, order[i - 1]!, doc.ppq) : 0;
+      starts.push(s ? Math.round(s[s.length >> 1]!) : previous);
     });
     best = { order, starts, notes };
   }
@@ -148,20 +148,20 @@ export function replay(
   const moved: number[] = [];
   let shift = 0;
   order.forEach((bar, i) => {
-    moved.push(starts[i] + shift);
+    moved.push(starts[i]! + shift);
     if (i + 1 === order.length) return;
     const span = spanOf(after, bar, doc.ppq);
     const same = span === spanOf(before, bar, doc.ppq);
     const longest = after.parts.find((p) => p[bar])?.[bar];
     if (same && !(longest && retimed(longest))) return;
-    const change = span - (starts[i + 1] - starts[i]);
+    const change = span - (starts[i + 1]! - starts[i]!);
     if (Math.abs(change) > doc.ppq / 16) shift += change;
   });
   const anyMoved = moved.some((s, i) => s !== starts[i]);
   /** The time a bar is played that a tick is in */
   const playing = (tick: number) => {
     let i = 0;
-    while (i + 1 < starts.length && starts[i + 1] <= tick) i++;
+    while (i + 1 < starts.length && starts[i + 1]! <= tick) i++;
     return i;
   };
   const move = (tick: number, i = playing(tick)) => tick + (moved[i] ?? 0) - (starts[i] ?? 0);
@@ -218,12 +218,12 @@ export function replay(
     if (wasById.has(h.id)) continue;
     order.forEach((bar, i) => {
       if (bar !== h.bar) return;
-      const startTick = moved[i] + toTicks(h.offset);
+      const startTick = moved[i]! + toTicks(h.offset);
       const durationTick = Math.max(1, toTicks(h.duration));
       // As loud as the notes around it
       const near = doc.notes.reduce((a, b) =>
-        Math.abs(b.startTick - starts[i] - toTicks(h.offset)) <
-        Math.abs(a.startTick - starts[i] - toTicks(h.offset))
+        Math.abs(b.startTick - starts[i]! - toTicks(h.offset)) <
+        Math.abs(a.startTick - starts[i]! - toTicks(h.offset))
           ? b
           : a
       );
@@ -270,7 +270,7 @@ export function replay(
       const time = bars[bar]?.time;
       const last = timeSignatures[timeSignatures.length - 1];
       if (!time || (last?.numerator === time.beats && last.denominator === time.type)) return;
-      const tick = i ? moved[i] : 0;
+      const tick = i ? moved[i]! : 0;
       timeSignatures.push({ tick, numerator: time.beats, denominator: time.type });
     });
   }

@@ -33,7 +33,7 @@ describe("addPractice and totals", () => {
     const a = addPractice({}, "2026-12-05", "minuet", 30);
     const b = addPractice(a, "2026-12-05", "minuet", 45);
     const c = addPractice(b, "2026-12-05", "elise", 60);
-    expect(a["2026-12-05"].minuet).toBe(30);
+    expect(a["2026-12-05"]!.minuet).toBe(30);
     expect(c["2026-12-05"]).toEqual({ minuet: 75, elise: 60 });
     expect(totalSeconds(c)).toBe(135);
     expect(addPractice(c, "2026-12-05", "x", 0)).toBe(c);
@@ -136,7 +136,7 @@ describe("storage", () => {
     };
     const log = logOf([[0, "a", 75]]);
     savePracticeLog(log, store);
-    expect(JSON.parse(data[PRACTICE_LOG_KEY]).version).toBe(1);
+    expect(JSON.parse(data[PRACTICE_LOG_KEY]!).version).toBe(1);
     expect(loadPracticeLog(store)).toEqual(log);
     data[PRACTICE_LOG_KEY] = "{broken";
     expect(loadPracticeLog(store)).toEqual({});

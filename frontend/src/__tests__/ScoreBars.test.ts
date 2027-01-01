@@ -27,7 +27,7 @@ const song = (time: string, ...bars: string[]) =>
     .join("")}</part></score-partwise>`;
 const move = (doc: ReturnType<typeof open>, by: 1 | -1, from: number | null = null) =>
   fixed(doc, null, { kind: "bars", from, by }).doc;
-const bars = (xml: string) => readScore(xml).parts[0].map((_, i) => written(xml, i));
+const bars = (xml: string) => readScore(xml).parts[0]!.map((_, i) => written(xml, i));
 const TIE_OUT = { notations: `<tied type="start"/>` };
 const TIE_IN = { notations: `<tied type="stop"/>` };
 
@@ -84,7 +84,7 @@ describe("moving the bar lines", () => {
       ["G5 half", "A5 quarter"],
       ["A5 quarter", "C5 half."],
     ]);
-    const times = readScore(xml).parts[0].map((b) => `${b.time.beats}/${b.time.type}`);
+    const times = readScore(xml).parts[0]!.map((b) => `${b.time.beats}/${b.time.type}`);
     expect(times).toEqual(["4/4", "3/4", "4/4", "4/4"]);
     expect(heard(perform(xml))).toEqual(heard(doc.notes));
     const again = move(move(doc, -1, 2), 1, 2).musicXml!;
@@ -165,14 +165,14 @@ describe("moving the bar lines", () => {
       const label = `${by} from ${from}`;
       expect(heard(perform(doc.musicXml!)), label).toEqual(heard(notes));
       const score = readScore(doc.musicXml!);
-      for (const bar of score.parts[0])
+      for (const bar of score.parts[0]!)
         if (!bar.partial)
           expect(bar.length, `${label}: bar ${bar.index}`).toBeCloseTo(nominal(bar), 0);
       const starts = barStarts(
         score,
-        score.parts[0].map((b) => b.index)
+        score.parts[0]!.map((b) => b.index)
       ).map((t) => t / 2);
-      const end = starts[starts.length - 1] + barSpan(score.parts[0][starts.length - 1]) / 2;
+      const end = starts[starts.length - 1]! + barSpan(score.parts[0]![starts.length - 1]!) / 2;
       expect(barsAndBeats(doc, end).bars, label).toEqual(starts);
     }
   });
@@ -229,7 +229,7 @@ describe("writing the notes twice or half as long", () => {
       track.addNote({ midi: n.midi, ticks: n.startTick, durationTicks: n.durationTick });
     const twice = scale({ ...doc, midiBuffer: midi.toArray().buffer as ArrayBuffer }, 2);
     const out = new Midi(midiAsFixed(twice)!);
-    expect(out.header.tempos[0].bpm).toBeCloseTo(240, 0);
+    expect(out.header.tempos[0]!.bpm).toBeCloseTo(240, 0);
     const times = out.tracks.flatMap((t) => t.notes).map((n) => n.time);
     doc.notes.forEach((n, i) => expect(times[i]).toBeCloseTo(n.startSeconds, 2));
   });

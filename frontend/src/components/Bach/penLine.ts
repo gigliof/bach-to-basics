@@ -25,7 +25,7 @@ function wander(chance: () => number, step: number, length: number): (at: number
     const i = Math.floor(at / step);
     const t = at / step - i;
     const ease = t * t * (3 - 2 * t);
-    return values[i] * (1 - ease) + values[i + 1] * ease;
+    return values[i]! * (1 - ease) + values[i + 1]! * ease;
   };
 }
 
@@ -43,7 +43,7 @@ export function penLine(points: Point[], closed: boolean, width: number): string
   const chance = chances(`${points[0]}${points.length}`);
   let long = 0;
   for (let i = 1; i < points.length; i++)
-    long += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    long += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]);
   const step = long / (points.length - 1);
 
   let line = points;
@@ -52,7 +52,7 @@ export function penLine(points: Point[], closed: boolean, width: number): string
     const n = points.length - 1;
     const start = Math.floor(chance() * n);
     const past = Math.round(Math.min(5, long * 0.12) / step);
-    line = Array.from({ length: n + past + 1 }, (_, i) => points[(start + i) % n]);
+    line = Array.from({ length: n + past + 1 }, (_, i) => points[(start + i) % n]!);
   }
   const last = line.length - 1;
   const total = last * step;
@@ -66,8 +66,8 @@ export function penLine(points: Point[], closed: boolean, width: number): string
   const left: Point[] = [];
   const right: Point[] = [];
   line.forEach(([x, y], i) => {
-    const before = line[Math.max(0, i - 1)];
-    const after = line[Math.min(last, i + 1)];
+    const before = line[Math.max(0, i - 1)]!;
+    const after = line[Math.min(last, i + 1)]!;
     const dx = after[0] - before[0];
     const dy = after[1] - before[1];
     const d = Math.hypot(dx, dy) || 1;

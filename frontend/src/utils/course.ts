@@ -60,7 +60,7 @@ const TEST_SPEED = 80;
 const EXAM_BPM = { scale: [54, 60, 66, 80, 100, 120], arpeggio: [52, 58, 63, 72, 80, 88] };
 /** The app's own exercises go at the same speed in every grade */
 const warmUpSpeed = (kind: "scale" | "arpeggio", grade: number) =>
-  Math.max(TEST_SPEED, 5 * Math.round((EXAM_BPM[kind][grade] * TEST_SPEED) / EXERCISE_BPM / 5));
+  Math.max(TEST_SPEED, 5 * Math.round((EXAM_BPM[kind][grade]! * TEST_SPEED) / EXERCISE_BPM / 5));
 const NOTES_PASS = 16;
 const EAR_PASS = 8;
 
@@ -139,14 +139,14 @@ const played = (spec: PracticeSpec | Study, title: string, detail: string): Cour
 });
 
 function unit(grade: number, index: number): CourseUnit {
-  const rows = PLAN[grade];
-  const [key, file] = rows[index];
+  const rows = PLAN[grade]!;
+  const [key, file] = rows[index]!;
   const [tonic, mode] = key.split(" ") as [string, Mode];
   const name = `${keyLabel(tonic)} ${mode}`;
   // The very first two units are one hand each
   const hands: SightSpec["hands"] = grade > 0 || index > 1 ? "both" : index ? "left" : "right";
   const back = hands === "both" && rows.slice(0, index).some(([k]) => k === key);
-  const { label, octaves } = EXERCISE_LEVELS[grade];
+  const { label, octaves } = EXERCISE_LEVELS[grade]!;
   const exercise = (kind: ExerciseSpec["kind"], rest: Partial<ExerciseSpec> = {}) => ({
     ...{ tonic, mode, kind, octaves, hands },
     ...rest,
@@ -171,7 +171,7 @@ function unit(grade: number, index: number): CourseUnit {
 
   const sight: SightSpec = { kind: "sight", level: grade, piece: index + 1, hands };
   const clefs: Clef = index ? "bass" : "treble";
-  const ear = EARS[index % EARS.length];
+  const ear = EARS[index % EARS.length]!;
   const earAgain = index >= EARS.length;
   const study = STUDIES.find((s) => s.file === file);
   if (!study) throw new Error(`No such study: ${file}`);
@@ -215,7 +215,7 @@ function unit(grade: number, index: number): CourseUnit {
 }
 
 export const COURSE: CourseGrade[] = PLAN.map((rows, grade) => ({
-  label: EXERCISE_LEVELS[grade].label,
+  label: EXERCISE_LEVELS[grade]!.label,
   units: rows.map((_, index) => unit(grade, index)),
 }));
 

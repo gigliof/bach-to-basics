@@ -30,11 +30,11 @@ export function easierKeys(notes: Pitch[]): number[] {
   const written = blackShare(notes, 0);
   if (written < FEW) return [];
   const range = notes.reduce(
-    ([low, high], { midi }) => [Math.min(low, midi), Math.max(high, midi)],
+    ([low, high], { midi }) => [Math.min(low!, midi), Math.max(high!, midi)],
     [HIGHEST, LOWEST]
   );
   const ways = Array.from({ length: 2 * FARTHEST + 1 }, (_, i) => i - FARTHEST)
-    .filter((t) => t !== 0 && range[0] + t >= LOWEST && range[1] + t <= HIGHEST)
+    .filter((t) => t !== 0 && range[0]! + t >= LOWEST && range[1]! + t <= HIGHEST)
     .map((t) => ({ t, share: blackShare(notes, t) }))
     .filter(({ share }) => share <= written * LEFT)
     .sort((a, b) => a.share - b.share || Math.abs(a.t) - Math.abs(b.t));

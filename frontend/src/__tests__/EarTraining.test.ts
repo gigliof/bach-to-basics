@@ -32,7 +32,7 @@ describe("ear training questions", () => {
   it("name intervals as they're written", () => {
     for (const { pitches, name } of many("intervals", 5)) {
       const [a, b] = pitches.map((p) => p.octave * 7 + "CDEFGAB".indexOf(p.step));
-      const size = Math.abs(b - a) + 1;
+      const size = Math.abs(b! - a!) + 1;
       if (name.startsWith("Tritone")) expect(size).toBe(4);
       else if (name.startsWith("Octave")) expect(size).toBe(8);
       else expect(name).toContain(String(size));
@@ -40,7 +40,7 @@ describe("ear training questions", () => {
   });
 
   it("start easy: a grade adds inversions, minor keys and longer tunes", () => {
-    expect(many("intervals", 0).every((q) => q.pitches[0].midi === 60)).toBe(true);
+    expect(many("intervals", 0).every((q) => q.pitches[0]!.midi === 60)).toBe(true);
     expect(many("chords", 2).some((q) => q.name.includes("inversion"))).toBe(false);
     expect(many("chords", 3).some((q) => q.name.includes("inversion"))).toBe(true);
     expect(many("melodies", 0).every((q) => q.pitches.length === 3)).toBe(true);
@@ -50,7 +50,7 @@ describe("ear training questions", () => {
   it("have no note twice running in a melody: the given one may be played or not", () => {
     for (const level of LEVELS)
       for (const { pitches } of many("melodies", level))
-        pitches.slice(1).forEach((p, i) => expect(p.midi).not.toBe(pitches[i].midi));
+        pitches.slice(1).forEach((p, i) => expect(p.midi).not.toBe(pitches[i]!.midi));
   });
 
   it("fill their bars, in rhythms that start on a note", () => {
@@ -58,7 +58,7 @@ describe("ear training questions", () => {
       for (const { rhythm } of many("rhythms", level)) {
         const { beats, bars, beatsPerBar } = rhythm!;
         expect(beats.reduce((sum, b) => sum + b.length, 0)).toBe(bars * beatsPerBar);
-        expect(beats[0].rest).toBe(false);
+        expect(beats[0]!.rest).toBe(false);
         expect(onsets(rhythm!).length).toBeGreaterThan(2);
         // Nothing is held over the bar line
         for (const b of beats)

@@ -46,7 +46,7 @@ const MODES: Record<string, string> = {
 function keyName(field: string): string {
   const [, tonic, sign, mode] = /^([A-G])([#b]?)\s*([A-Za-z]*)/.exec(field) ?? [];
   if (!tonic) return "";
-  const name = MODES[mode.toLowerCase().slice(0, 3)] ?? "major";
+  const name = MODES[mode!.toLowerCase().slice(0, 3)] ?? "major";
   return `${tonic}${sign === "#" ? "♯" : sign === "b" ? "♭" : ""} ${name}`;
 }
 

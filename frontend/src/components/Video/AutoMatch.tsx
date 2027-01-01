@@ -231,7 +231,7 @@ export function AutoMatch({
   if (checking !== null)
     return (
       <CheckBar
-        bar={bars[checking]}
+        bar={bars[checking]!}
         problem={problem}
         playing={playing}
         onTap={() => {
@@ -251,8 +251,8 @@ export function AutoMatch({
     );
 
   function check(i: number) {
-    const from = video.taps.filter((t) => t <= video.taps[i] - LEAD_SECONDS).length - 1;
-    syncEngine.seek(bars[Math.max(0, from)].start);
+    const from = video.taps.filter((t) => t <= video.taps[i]! - LEAD_SECONDS).length - 1;
+    syncEngine.seek(bars[Math.max(0, from)]!.start);
     setProblem(null);
     setChecking(i);
     void syncEngine.play();
@@ -271,8 +271,8 @@ export function AutoMatch({
       {match.fits && match.unsure.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {match.unsure.map((i) => (
-            <Row key={i} label={bars[i].label}>
-              <DialogButton label={`Check ${bars[i].label}`} onClick={() => check(i)}>
+            <Row key={i} label={bars[i]!.label}>
+              <DialogButton label={`Check ${bars[i]!.label}`} onClick={() => check(i)}>
                 Check
               </DialogButton>
             </Row>
@@ -317,7 +317,7 @@ function summary({ times, skipped, unsure, fits }: BarMatch, bars: PlayedBar[], 
   const found = times.length - skipped;
   const parts = [
     missing &&
-      `The video seems to end at ${bars[times.length - 1].label.toLowerCase()}. After that, the sheet goes on at the same pace.`,
+      `The video seems to end at ${bars[times.length - 1]!.label.toLowerCase()}. After that, the sheet goes on at the same pace.`,
     skipped > 0 && "It leaves out a repeat, and so will the sheet.",
     unsure.length > 0 && "These bars were hard to hear. Check them, or go on.",
   ].filter(Boolean);

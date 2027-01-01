@@ -86,8 +86,8 @@ describe("sheetOf", () => {
   it("keeps the metre and its changes", () => {
     for (const metre of ["2/4", "3/8", "6/8", "9/8", "12/8", "5/4", "7/8", "2/2", "3/2"]) {
       const [n, d] = metre.split("/").map(Number);
-      const bar = "CDEFGABcdefg".repeat(2).slice(0, (n * 8) / d);
-      const low = `C,${(n * 8) / d}`;
+      const bar = "CDEFGABcdefg".repeat(2).slice(0, (n! * 8) / d!);
+      const low = `C,${(n! * 8) / d!}`;
       const abc = `M:${metre}\n${TWO_HANDS}V:1\n${bar}|${bar}|]\nV:2 clef=bass\n${low}|${low}|]`;
       expectSame(fromAbc(abc));
     }
@@ -176,8 +176,8 @@ describe("withSheet", () => {
     const right = (d: MusicDocument) => d.notes.filter((n) => n.hand === "right").length;
     expect(right(opened)).toBe(right(free));
     // The pedal moves with the notes
-    const moved = opened.notes[0].startSeconds - free.notes[0].startSeconds;
-    expect(opened.sustainRanges![0].endSeconds).toBeCloseTo(2 + moved);
+    const moved = opened.notes[0]!.startSeconds - free.notes[0]!.startSeconds;
+    expect(opened.sustainRanges![0]!.endSeconds).toBeCloseTo(2 + moved);
     expectWhole(opened.musicXml!);
   });
 });

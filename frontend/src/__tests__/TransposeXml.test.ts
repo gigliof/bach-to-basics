@@ -96,12 +96,12 @@ describe("transposeMusicXml", () => {
     const all = await Promise.all(
       STUDIES.map(async ({ file }) =>
         extractXmlFromMxl(
-          await (await fetch(await FILES[`../studies/${file}.mxl`]())).arrayBuffer()
+          await (await fetch(await FILES[`../studies/${file}.mxl`]!())).arrayBuffer()
         )
       )
     );
     [DEMO, ...all].forEach((xml, i) => {
-      const by = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 12][i % 12];
+      const by = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 12][i % 12]!;
       const moved = transposeMusicXml(xml, by, false);
       expect(heights(moved)).toEqual(heights(xml).map((h) => h + by));
       expect(keys(moved)).toEqual(keys(xml).map((k) => transposeKeySignature(k, by, false)));
@@ -110,7 +110,7 @@ describe("transposeMusicXml", () => {
       // An accidental says what its note is
       expect(accidentals(transposeMusicXml(moved, -by, false))).toEqual(
         accidentals(xml).map((a) =>
-          a.replace("natural-", "").replace("sharp-sharp", "double-sharp")
+          a!.replace("natural-", "").replace("sharp-sharp", "double-sharp")
         )
       );
     });

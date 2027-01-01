@@ -89,9 +89,9 @@ describe("matching noteheads to their playback notes", () => {
   it("works it out once, and again when the notes change (a finger edit)", () => {
     const sheet = [{ midi: 60, start: 0, bar: 0 }];
     const before = [note("a", 60, 0)];
-    expect(docNoteFor(sheet[0], sheet, before, PPQ)?.finger).toBeNull();
-    const after = [{ ...before[0], finger: 3 as const }];
-    expect(docNoteFor(sheet[0], sheet, after, PPQ)?.finger).toBe(3);
+    expect(docNoteFor(sheet[0]!, sheet, before, PPQ)?.finger).toBeNull();
+    const after = [{ ...before[0]!, finger: 3 as const }];
+    expect(docNoteFor(sheet[0]!, sheet, after, PPQ)?.finger).toBe(3);
   });
 });
 
@@ -125,9 +125,9 @@ describe("bars and loop times", () => {
   });
 
   it("loops from the first to the end of the last bar, tapped in either order", () => {
-    expect(loopForBars(bars[1], bars[2], tempo120, PPQ)).toEqual({ start: 2, end: 6 });
-    expect(loopForBars(bars[2], bars[1], tempo120, PPQ)).toEqual({ start: 2, end: 6 });
-    expect(loopForBars(bars[3], bars[3], tempo120, PPQ)).toEqual({ start: 6, end: 8 });
+    expect(loopForBars(bars[1]!, bars[2]!, tempo120, PPQ)).toEqual({ start: 2, end: 6 });
+    expect(loopForBars(bars[2]!, bars[1]!, tempo120, PPQ)).toEqual({ start: 2, end: 6 });
+    expect(loopForBars(bars[3]!, bars[3]!, tempo120, PPQ)).toEqual({ start: 6, end: 8 });
   });
 
   it("knows which bars a loop covers", () => {
@@ -165,8 +165,8 @@ describe("bars and loop times", () => {
       ...play(index),
       plays: plays.map(play),
     }));
-    expect(loopForBars(written[2], written[2], tempo120, PPQ)).toEqual({ start: 8, end: 10 });
-    expect(loopForBars(written[0], written[1], tempo120, PPQ)).toEqual({ start: 0, end: 4 });
+    expect(loopForBars(written[2]!, written[2]!, tempo120, PPQ)).toEqual({ start: 8, end: 10 });
+    expect(loopForBars(written[0]!, written[1]!, tempo120, PPQ)).toEqual({ start: 0, end: 4 });
     const shown = (start: number, end: number) =>
       barsInLoop(written, { start, end }, tempo120, PPQ).map((b) => b.index);
     expect(shown(8, 10)).toEqual([2]);

@@ -16,10 +16,10 @@ const luminance = (hex: string) =>
   [16, 8, 0]
     .map((s) => ((parseInt(hex.slice(1), 16) >> s) & 255) / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
 const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  return (hi! + 0.05) / (lo! + 0.05);
 };
 
 describe("pitch colours", () => {
@@ -67,7 +67,7 @@ describe("pitch colours on the sheet", () => {
       new alphaTab.Settings()
     );
   const notes = (score: alphaTab.model.Score) =>
-    score.tracks[0].staves[0].bars[0].voices[0].beats.flatMap((b) => b.notes);
+    score.tracks[0]!.staves[0]!.bars[0]!.voices[0]!.beats.flatMap((b) => b.notes);
   const { NoteSubElement } = alphaTab.model;
   const hex = (c: alphaTab.model.Color | null | undefined) =>
     c
@@ -78,19 +78,19 @@ describe("pitch colours on the sheet", () => {
     const score = load();
     applySheetPitchColors(alphaTab, score, "light");
     const [c4, bb4] = notes(score);
-    expect(hex(c4.style?.colors.get(NoteSubElement.StandardNotationNoteHead))).toBe(
+    expect(hex(c4!.style?.colors.get(NoteSubElement.StandardNotationNoteHead))).toBe(
       PITCH_COLORS_LIGHT[0]
     );
-    expect(hex(bb4.style?.colors.get(NoteSubElement.StandardNotationAccidentals))).toBe(
+    expect(hex(bb4!.style?.colors.get(NoteSubElement.StandardNotationAccidentals))).toBe(
       PITCH_COLORS_LIGHT[10]
     );
 
     applySheetPitchColors(alphaTab, score, "dark-inverted");
-    expect(hex(c4.style?.colors.get(NoteSubElement.StandardNotationNoteHead))).toBe(
+    expect(hex(c4!.style?.colors.get(NoteSubElement.StandardNotationNoteHead))).toBe(
       invertHex(PITCH_COLORS_DARK[0])
     );
 
     applySheetPitchColors(alphaTab, score, null);
-    expect(c4.style?.colors.has(NoteSubElement.StandardNotationNoteHead)).toBe(false);
+    expect(c4!.style?.colors.has(NoteSubElement.StandardNotationNoteHead)).toBe(false);
   });
 });

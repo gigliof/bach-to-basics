@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import bus from "../../engine/EventBus";
-import { COLOR_PRESET_VALUES, useAppStore } from "../../store/useAppStore";
+import { useAppStore } from "../../store/useAppStore";
+import { COLOR_PRESET_VALUES } from "../../store/settings";
 import { findHoveredNote, previewLabel, type SheetNoteBox } from "../../utils/sheetNoteLabels";
 import { docNoteFor } from "../../utils/sheetEditing";
 

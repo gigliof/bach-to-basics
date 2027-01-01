@@ -163,7 +163,7 @@ function gradeOf(level: number): Grade {
     return level >= 3 ? all.filter((r) => r.length > 2 || m === "6/8") : all;
   };
   return {
-    ...GRADES[level],
+    ...GRADES[level]!,
     rhythms: { "4/4": lively("4/4"), "3/4": lively("3/4"), "6/8": lively("6/8") },
   };
 }
@@ -227,12 +227,12 @@ function plan({ level, piece }: SightSpec, next: () => number): Plan {
     level > 0 && next() < 0.35 ? [EXERCISE_LEVELS[level - 1]] : [EXERCISE_LEVELS[level]];
   const inMode = (mode: Mode) => (tonic: string) => ({ tonic, mode });
   const keys = levels.flatMap((l) => [
-    ...l.major.map(inMode("major")),
+    ...l!.major.map(inMode("major")),
     // Minor from Grade 1: its raised seventh is one more thing to read
-    ...(level > 0 ? l.minor.map(inMode("minor")) : []),
+    ...(level > 0 ? l!.minor.map(inMode("minor")) : []),
   ]);
   // One metre after the other, so a row of pieces has them all
-  return { ...pick(keys), metre: metres[(piece - 1) % metres.length], bars };
+  return { ...pick(keys)!, metre: metres[(piece - 1) % metres.length]!, bars };
 }
 
 const seedOf = ({ level, piece, hands }: SightSpec) =>
@@ -247,7 +247,7 @@ export function sightParts(spec: SightSpec) {
   const enough = spec.level === 0 ? 3 : 4;
   for (let attempt = 1; ; attempt++) {
     const parts = compose(spec, piece, random(seedOf(spec) + attempt * 15_485_863));
-    const tune = new Set(parts[0].events.flatMap((e) => e.notes.map((n) => n.midi)));
+    const tune = new Set(parts[0]!.events.flatMap((e) => e.notes.map((n) => n.midi)));
     if (tune.size >= enough || attempt === 50) return { ...piece, parts };
   }
 }
@@ -268,11 +268,11 @@ function compose(
   const semitones = (step: number, raised: boolean) => {
     const degree = ((step % 7) + 7) % 7;
     const up = mode === "minor" && degree === 6 && raised ? 1 : 0;
-    return 12 * Math.floor(step / 7) + scale[degree] + up;
+    return 12 * Math.floor(step / 7) + scale[degree]! + up;
   };
   const note = (hand: "right" | "left", step: number, chord: Chord): ExerciseNote => ({
     // In minor, the dominant has the raised seventh
-    ...spell(home[hand] + semitones(step, chord === "V"), letterAbove(tonic, step)),
+    ...spell(home[hand] + semitones(step, chord === "V"), letterAbove(tonic, step)!),
     finger: null,
   });
 
@@ -281,7 +281,7 @@ function compose(
   const chords: Chord[] = [];
   while (chords.length < bars) {
     const last = chords.length + 4 >= bars;
-    chords.push(...pick(last ? (rich ? RICH_CLOSED : CLOSED) : rich ? RICH_OPEN : OPEN));
+    chords.push(...pick(last ? (rich ? RICH_CLOSED : CLOSED) : rich ? RICH_OPEN : OPEN)!);
   }
 
   // ── The melody ──
@@ -290,13 +290,13 @@ function compose(
   for (let b = 0; b < bars; b++) {
     if (b === bars - 1) rhythms.push([eighths]);
     // Later phrases start with the rhythm of the first, so it holds together
-    else if (b >= 4 && b % 4 < 2) rhythms.push(rhythms[b % 4]);
+    else if (b >= 4 && b % 4 < 2) rhythms.push(rhythms[b % 4]!);
     // Inner phrases end on a long note
     else if (b % 4 === 3)
       rhythms.push(metre === "4/4" ? [4, 4] : metre === "3/4" ? [4, 2] : [3, 3]);
     else {
       const other = grade.rhythms[metre].filter((r) => r !== rhythms[b - 1]);
-      rhythms.push(pick(other));
+      rhythms.push(pick(other)!);
     }
   }
   let step = pick([0, 2, 4]);
@@ -305,7 +305,7 @@ function compose(
   let sounding = 0;
   let first = true;
   const melody = rhythms.map((rhythm, b) => {
-    const chord = chords[b];
+    const chord = chords[b]!;
     let at = 0;
     return rhythm.map((length, i) => {
       const strong = at === 0 || (metre !== "3/4" && at === eighths / 2);
@@ -315,13 +315,13 @@ function compose(
       const leading = b === bars - 2 && i === rhythm.length - 1;
       if (first) {
         first = false;
-        sounding = semitones(step, chord === "V");
+        sounding = semitones(step!, chord === "V");
         return { length, step };
       }
       const raised = chord === "V";
       const options: { to: number; weight: number }[] = [];
       for (let to = low; to <= high; to++) {
-        const move = Math.abs(to - step);
+        const move = Math.abs(to - step!);
         if (move > (ending ? 2 : grade.leap)) continue;
         if (ending && ((to % 7) + 7) % 7 !== 0) continue;
         // The last note but one leads to the tonic by step
@@ -335,17 +335,17 @@ function compose(
         // A leap reaches a note of the chord, and turns back after
         if (move > 1 && !inChord(to, chord)) weight *= 0.1;
         // Two leaps in a row are hard to read, and to sing
-        if (move > 2 && Math.abs(step - before) > 2) weight *= 0.1;
-        if (Math.abs(step - before) > 2 && (to - step) * (step - before) > 0) weight *= 0.15;
+        if (move > 2 && Math.abs(step! - before!) > 2) weight *= 0.1;
+        if (Math.abs(step! - before!) > 2 && (to - step!) * (step! - before!) > 0) weight *= 0.15;
         // Keeps going the way it was going, more often than not
-        else if ((to - step) * (step - before) > 0) weight *= 1.6;
+        else if ((to - step!) * (step! - before!) > 0) weight *= 1.6;
 
         options.push({ to, weight });
       }
       let to: number;
       if (options.length) {
         let left = next() * options.reduce((sum, o) => sum + o.weight, 0);
-        to = options[options.length - 1].to;
+        to = options[options.length - 1]!.to;
         for (const o of options) {
           left -= o.weight;
           if (left <= 0) {
@@ -362,7 +362,7 @@ function compose(
               ? Math.abs(k) === 1 || Math.abs(k - 7) === 1
               : inChord(k, chord)
         );
-        to = fits.sort((a, c) => Math.abs(a - step) - Math.abs(c - step))[0] ?? step;
+        to = fits.sort((a, c) => Math.abs(a - step!) - Math.abs(c - step!))[0] ?? step!;
       }
       before = step;
       step = to;
@@ -374,14 +374,14 @@ function compose(
     melody.flatMap((bar, b) =>
       bar.map((n) => ({
         length: n.length,
-        notes: n.step === null ? [] : [note(hand, n.step, chords[b])],
+        notes: n.step === null ? [] : [note(hand, n.step!, chords[b]!)],
       }))
     );
   if (spec.hands !== "both") return [{ hand: spec.hands, events: melodyEvents(spec.hands) }];
 
   // ── The left hand under it ──
   const accompany = (b: number): ScoreEvent[] => {
-    const chord = chords[b];
+    const chord = chords[b]!;
     const [lo, mid, hi] = VOICING[chord];
     // Its root, where the hand already is
     const root = { I: 0, ii: 1, IV: 3, V: 4, vi: 5 }[chord];
@@ -434,7 +434,7 @@ export function sightSummary(spec: SightSpec): string {
 }
 
 export const sightTitle = ({ level, piece, hands }: SightSpec) =>
-  `Sight-reading ${piece}, ${EXERCISE_LEVELS[level].label}, ${HANDS[hands]}`;
+  `Sight-reading ${piece}, ${EXERCISE_LEVELS[level]!.label}, ${HANDS[hands]}`;
 
 export const sightId = ({ level, piece, hands }: SightSpec) =>
   `${EXERCISE_ID_PREFIX}sight:${level}:${piece}:${hands}`;
@@ -468,7 +468,7 @@ export function buildSight(spec: SightSpec): MusicDocument {
     id: sightId(spec),
     title: sightTitle(spec),
     key: { tonic, mode, fifths: keyFifths(tonic, mode) },
-    numerator,
+    numerator: numerator!,
     denominator: denominator as 4 | 8,
     parts,
   });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { PianoKeyboard } from "./PianoKeyboard";
-import { useAppState, useAppStore, COLOR_PRESET_VALUES } from "../../store/useAppStore";
+import { useAppState, useAppStore } from "../../store/useAppStore";
+import { COLOR_PRESET_VALUES } from "../../store/settings";
 import { syncEngine } from "../../engine/SyncEngine";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { keyboardHeightFor } from "../../utils/keyboardSize";

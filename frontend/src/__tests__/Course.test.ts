@@ -54,26 +54,26 @@ describe("the course", () => {
   });
 
   it("starts one hand at a time, in C major", () => {
-    const [right, left, together] = COURSE[0].units;
-    expect(right.name).toBe("C major, right hand");
-    expect(right.steps.map((s) => s.title)).toEqual([
+    const [right, left, together] = COURSE[0]!.units;
+    expect(right!.name).toBe("C major, right hand");
+    expect(right!.steps.map((s) => s.title)).toEqual([
       "C major scale",
       "Pattern 1 in C major",
       "Note reading",
       "Intervals by ear",
       "100 Recreations No. 1",
     ]);
-    expect(right.steps.map(goalLabel)).toEqual([
+    expect(right!.steps.map(goalLabel)).toEqual([
       "Test: 80%",
       "Test: 80%",
       "Pass: 16 of 20",
       "Pass: 8 of 10",
       "Test: 80%",
     ]);
-    expect(left.name).toBe("C major, left hand");
-    expect(left.steps[2].detail).toBe("Reading · Bass clef, 20 notes");
-    expect(together.name).toBe("G major");
-    expect(COURSE[0].units[5].steps[0].title).toBe("C major arpeggio");
+    expect(left!.name).toBe("C major, left hand");
+    expect(left!.steps[2]!.detail).toBe("Reading · Bass clef, 20 notes");
+    expect(together!.name).toBe("G major");
+    expect(COURSE[0]!.units[5]!.steps[0]!.title).toBe("C major arpeggio");
   });
 
   it("keeps to its grade's keys, and every exercise and piece can be made", () => {
@@ -84,7 +84,7 @@ describe("the course", () => {
         expect(buildSight(spec).id).toBe(step.key);
         continue;
       }
-      expect(EXERCISE_LEVELS[grade][spec.mode]).toContain(spec.tonic);
+      expect(EXERCISE_LEVELS[grade]![spec.mode]).toContain(spec.tonic);
       expect(buildExercise(spec).id).toBe(step.key);
       for (const hand of stepHands(step))
         if (!isChordKind(spec.kind) && spec.kind !== "pattern")
@@ -107,11 +107,13 @@ describe("the course", () => {
   });
 
   it("asks for faster scales in later grades, as exams do", () => {
-    const speeds = (unit: number) => COURSE.map((g) => g.units[unit].steps[0].speed);
+    const speeds = (unit: number) => COURSE.map((g) => g.units[unit]!.steps[0]!.speed);
     expect(speeds(0)).toEqual([80, 80, 90, 105, 135, 160]);
     expect(speeds(5)).toEqual([80, 80, 85, 95, 105, 115]);
-    expect(COURSE[4].units[0].steps[0].detail).toBe("Warm-up · 2 octaves, both hands, 135% speed");
-    expect(COURSE[4].units[0].steps[4].speed).toBe(80);
+    expect(COURSE[4]!.units[0]!.steps[0]!.detail).toBe(
+      "Warm-up · 2 octaves, both hands, 135% speed"
+    );
+    expect(COURSE[4]!.units[0]!.steps[4]!.speed).toBe(80);
   });
 
   it("finds what's next, and what was left behind", () => {
@@ -124,20 +126,20 @@ describe("the course", () => {
   });
 
   it("is passed with the whole piece, all its hands and not too slowly", () => {
-    const [scale] = COURSE[0].units[0].steps;
-    const [together] = COURSE[0].units[2].steps;
+    const [scale] = COURSE[0]!.units[0]!.steps;
+    const [together] = COURSE[0]!.units[2]!.steps;
     const run = { hands: ["left", "right"], tempoPct: 80, whole: true };
-    expect(testedStep(scale.key, { ...run, hands: ["right"] })).toBe(scale);
-    expect(testedStep(together.key, run)).toBe(together);
+    expect(testedStep(scale!.key, { ...run, hands: ["right"] })).toBe(scale);
+    expect(testedStep(together!.key, run)).toBe(together);
     expect(testedStep("a song", run)).toBeNull();
-    expect(testLacks(together, run)).toBeNull();
-    expect(testLacks(together, { ...run, hands: ["right"] })).toMatch(/both hands/);
-    expect(testLacks(scale, { ...run, hands: ["left"] })).toMatch(/the right hand/);
-    expect(testLacks(together, { ...run, tempoPct: 79 })).toMatch(/80% speed or more/);
-    expect(testLacks(together, { ...run, whole: false })).toMatch(/whole piece/);
-    expect(passes(scale, 79)).toBe(false);
-    expect(passes(scale, 80)).toBe(true);
-    expect(passes(scale, null)).toBe(false);
+    expect(testLacks(together!, run)).toBeNull();
+    expect(testLacks(together!, { ...run, hands: ["right"] })).toMatch(/both hands/);
+    expect(testLacks(scale!, { ...run, hands: ["left"] })).toMatch(/the right hand/);
+    expect(testLacks(together!, { ...run, tempoPct: 79 })).toMatch(/80% speed or more/);
+    expect(testLacks(together!, { ...run, whole: false })).toMatch(/whole piece/);
+    expect(passes(scale!, 79)).toBe(false);
+    expect(passes(scale!, 80)).toBe(true);
+    expect(passes(scale!, null)).toBe(false);
   });
 });
 
@@ -196,7 +198,7 @@ describe("going through it", () => {
     useAppStore.setState({ testState: null });
   };
   const state = (step: number, unit = 0) =>
-    stepState(COURSE[0].units[unit].steps[step], useCourse.getState(), []);
+    stepState(COURSE[0]!.units[unit]!.steps[step]!, useCourse.getState(), []);
 
   beforeEach(() => {
     storage.clear();
@@ -231,14 +233,14 @@ describe("going through it", () => {
 
   it("shows rounds in Exercises, and skips what's done", async () => {
     const course = useCourse.getState();
-    const { steps } = COURSE[0].units[0];
-    course.tick(steps[3].key);
+    const { steps } = COURSE[0]!.units[0]!;
+    course.tick(steps[3]!.key);
     await course.begin(2);
     expect(useAppStore.getState().appMode).toBe("exercises");
     expect(openExercise).not.toHaveBeenCalled();
-    course.record(steps[2], 15);
+    course.record(steps[2]!, 15);
     expect(state(2).done).toBe(false);
-    course.record(steps[2], 16);
+    course.record(steps[2]!, 16);
     expect(state(2).done).toBe(true);
     await course.next();
     expect(activeStep(useCourse.getState())).toBe(steps[4]);
@@ -248,7 +250,7 @@ describe("going through it", () => {
   });
 
   it("can be marked by hand, and unmarked", () => {
-    const { key } = COURSE[0].units[0].steps[4];
+    const { key } = COURSE[0]!.units[0]!.steps[4]!;
     useCourse.getState().tick(key);
     expect(state(4)).toEqual({ best: null, passed: false, done: true });
     useCourse.getState().tick(key);
@@ -258,7 +260,7 @@ describe("going through it", () => {
   it("counts a round played before, but not for the unit that asks for it again", () => {
     saveEarRound("intervals", 0, 9);
     expect(state(3)).toEqual({ best: 9, passed: true, done: true });
-    expect(COURSE[0].units[4].steps[3].title).toBe("Intervals by ear, again");
+    expect(COURSE[0]!.units[4]!.steps[3]!.title).toBe("Intervals by ear, again");
     expect(state(3, 4)).toEqual({ best: null, passed: false, done: false });
   });
 
@@ -281,7 +283,7 @@ describe("going through it", () => {
 
   it("comes back from a backup, without losing what's here", async () => {
     useCourse.getState().choose(2, 3);
-    useCourse.getState().record(COURSE[0].units[0].steps[0], 90);
+    useCourse.getState().record(COURSE[0]!.units[0]!.steps[0]!, 90);
     const saved = { scores: { other: 85, bad: "x" }, ticked: ["t"], grade: 0, unit: 0 };
     await restoreBackup({
       app: BACKUP_APP,
@@ -294,7 +296,7 @@ describe("going through it", () => {
     expect(JSON.parse(storage.getItem(COURSE_KEY)!)).toMatchObject({
       grade: 2,
       unit: 3,
-      scores: { [COURSE[0].units[0].steps[0].key]: 90, other: 85 },
+      scores: { [COURSE[0]!.units[0]!.steps[0]!.key]: 90, other: 85 },
       ticked: ["t"],
     });
   });

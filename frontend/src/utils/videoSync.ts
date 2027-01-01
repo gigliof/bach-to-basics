@@ -36,7 +36,7 @@ export function videoIdFrom(text: string): string | null {
   let id: string | null | undefined = null;
   if (host === "youtu.be") id = path[0];
   else if (host === "youtube.com" || host === "youtube-nocookie.com")
-    id = ["embed", "shorts", "live", "v"].includes(path[0]) ? path[1] : url.searchParams.get("v");
+    id = ["embed", "shorts", "live", "v"].includes(path[0]!) ? path[1] : url.searchParams.get("v");
   return id && ID.test(id) ? id : null;
 }
 
@@ -63,7 +63,7 @@ export function playedBars(doc: MusicDocument): PlayedBar[] {
   const known = order.length === starts.length;
   const seen = new Set<number>();
   return starts.map((start, i) => {
-    const bar = known ? order[i] : i;
+    const bar = known ? order[i]! : i;
     const again = seen.has(bar);
     seen.add(bar);
     return { start, label: `Bar ${bar + 1}${again ? " again" : ""}`, bar };
@@ -90,11 +90,11 @@ export interface VideoMap {
 /** From `from` to `to`, evenly between each pair of points and at `pace` outside them */
 function along(from: number[], to: number[], pace: number, x: number): number {
   const last = from.length - 1;
-  if (x <= from[0]) return to[0] + (x - from[0]) * pace;
-  if (x >= from[last]) return to[last] + (x - from[last]) * pace;
+  if (x <= from[0]!) return to[0]! + (x - from[0]!) * pace;
+  if (x >= from[last]!) return to[last]! + (x - from[last]!) * pace;
   const next = from.findIndex((f) => f > x);
-  const part = (x - from[next - 1]) / (from[next] - from[next - 1]);
-  return to[next - 1] + part * (to[next] - to[next - 1]);
+  const part = (x - from[next - 1]!) / (from[next]! - from[next - 1]!);
+  return to[next - 1]! + part * (to[next]! - to[next - 1]!);
 }
 
 /**
@@ -108,8 +108,8 @@ export function videoMap(bars: PlayedBar[], { taps, offset }: SongVideo): VideoM
   const video = taps.slice(0, n);
   // Seconds of the piece in one of the video
   let played = 0;
-  for (let i = 1; i < n; i++) if (video[i] > video[i - 1]) played += piece[i] - piece[i - 1];
-  const pace = played ? played / (video[n - 1] - video[0]) : 1;
+  for (let i = 1; i < n; i++) if (video[i]! > video[i - 1]!) played += piece[i]! - piece[i - 1]!;
+  const pace = played ? played / (video[n - 1]! - video[0]!) : 1;
   return {
     toPiece: (t) => along(video, piece, pace, t + offset),
     toVideo: (s) => Math.max(0, along(piece, video, 1 / pace, s) - offset),

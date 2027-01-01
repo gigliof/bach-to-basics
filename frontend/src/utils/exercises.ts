@@ -191,9 +191,9 @@ function rightStart(pc: number, octaves: Octaves): number {
 
 function scaleFingers(spec: ExerciseSpec, hand: "right" | "left", up: boolean): HandFingers {
   if (spec.kind === "arpeggio")
-    return (spec.mode === "major" ? MAJOR_ARP_FINGERS : MINOR_ARP_FINGERS)[spec.tonic][hand];
-  if (spec.kind === "major") return MAJOR_FINGERS[spec.tonic][hand];
-  const usual = MINOR_FINGERS[spec.tonic][hand];
+    return (spec.mode === "major" ? MAJOR_ARP_FINGERS : MINOR_ARP_FINGERS)[spec.tonic]![hand];
+  if (spec.kind === "major") return MAJOR_FINGERS[spec.tonic]![hand];
+  const usual = MINOR_FINGERS[spec.tonic]![hand];
   if (spec.kind === "melodic" && up) return MELODIC_UP[spec.tonic]?.[hand] ?? usual;
   if (spec.kind === "harmonic") return usual;
   return NATURAL[spec.tonic]?.[hand] ?? usual;
@@ -212,7 +212,7 @@ function chromaticRun(octaves: Octaves, hand: "right" | "left", start: number, u
     // The lowest note has no white key below it, so the right thumb takes it
     const lowest = i === 0 && hand === "right";
     const finger = BLACK.has(pc) ? 3 : second && !lowest ? 2 : 1;
-    return { ...spell(midi, letter), finger };
+    return { ...spell(midi, letter!), finger };
   });
 }
 const WHITE = [0, 2, 4, 5, 7, 9, 11];
@@ -230,12 +230,12 @@ function scaleRun(spec: ExerciseSpec, hand: "right" | "left", start: number, up:
   const count = degrees.length * spec.octaves;
   return Array.from({ length: count + 1 }, (_, i): FingeredNote => {
     const inOctave = i % degrees.length;
-    const degree = degrees[inOctave];
-    const midi = start + 12 * Math.floor(i / degrees.length) + scale[degree];
+    const degree = degrees[inOctave]!;
+    const midi = start + 12 * Math.floor(i / degrees.length) + scale[degree]!;
     const finger =
       (i === 0 ? fingers.low : i === count ? fingers.high : undefined) ??
       Number(fingers.steps[inOctave]);
-    return { ...spell(midi, letterAbove(spec.tonic, degree)), finger: finger as Finger };
+    return { ...spell(midi, letterAbove(spec.tonic, degree)!), finger: finger as Finger };
   });
 }
 
@@ -270,17 +270,17 @@ export function chordPositions(spec: ExerciseSpec, hand: "right" | "left"): Fing
   const fingers = CHORD_FINGERS[seventh ? "seventh" : "triad"][hand];
   const size = steps.length;
   const pc = tonicPc(spec.tonic);
-  let start = rightStart((pc + semitones[0]) % 12, spec.octaves) - semitones[0];
+  let start = rightStart((pc + semitones[0]!) % 12, spec.octaves) - semitones[0]!;
   if (hand === "left") start -= 12;
   const tone = (i: number) => {
     const octave = Math.floor(i / size);
-    const midi = start + 12 * octave + semitones[i % size];
-    return spell(midi, letterAbove(spec.tonic, steps[i % size]));
+    const midi = start + 12 * octave + semitones[i % size]!;
+    return spell(midi, letterAbove(spec.tonic, steps[i % size]!)!);
   };
   return Array.from({ length: size * spec.octaves + 1 }, (_, p) =>
     Array.from({ length: size }, (_, i) => ({
       ...tone(p + i),
-      finger: Number(fingers[p % size][i]) as Finger,
+      finger: Number(fingers[p % size]![i]) as Finger,
     }))
   );
 }
@@ -299,7 +299,7 @@ function chordEvents(spec: ExerciseSpec, hand: "right" | "left"): ScoreEvent[] {
     [
       ...up.flatMap((c) => c.map(one)),
       ...down.slice(0, -1).flatMap((c) => [...c].reverse().map(one)),
-      { length: 3, notes: up[0] },
+      { length: 3, notes: up[0]! },
     ],
     6
   );
@@ -347,24 +347,24 @@ export const PATTERNS: FingerPattern[] = [
  * the same fingers, thumb on a black key or not: that's the exercise.
  */
 export function patternNotes(spec: ExerciseSpec, hand: "right" | "left"): FingeredNote[] {
-  const { steps, fingers, wide } = PATTERNS[(spec.pattern ?? 1) - 1];
+  const { steps, fingers, wide } = PATTERNS[(spec.pattern ?? 1) - 1]!;
   const scale = SCALE_STEPS[spec.mode === "major" ? "major" : "natural"];
   const usual = rightStart(tonicPc(spec.tonic), spec.octaves);
   // The figures go on above the last octave: from a high keynote, too far
   const right = usual + 12 * spec.octaves > 88 ? usual - 12 : usual;
   const start = right - (hand === "left" ? 12 : 0);
   const note = (step: number, finger: number): FingeredNote => ({
-    ...spell(start + 12 * Math.floor(step / 7) + scale[step % 7], letterAbove(spec.tonic, step)),
+    ...spell(start + 12 * Math.floor(step / 7) + scale[step % 7]!, letterAbove(spec.tonic, step)!),
     finger: (hand === "right" ? finger : 6 - finger) as Finger,
   });
   const top = wide ? 5 : 4;
   const from = Array.from({ length: 7 * spec.octaves }, (_, i) => i);
   const figure = [...steps].map((s, i) => [Number(s), Number(fingers[i])]);
   return [
-    ...from.flatMap((low) => figure.map(([s, finger]) => note(low + s, finger))),
+    ...from.flatMap((low) => figure.map(([s, finger]) => note(low + s!, finger!))),
     ...from
       .reverse()
-      .flatMap((low) => figure.map(([s, finger]) => note(low + top - s, 6 - finger))),
+      .flatMap((low) => figure.map(([s, finger]) => note(low + top - s!, 6 - finger!))),
     note(0, 1),
   ];
 }
@@ -373,7 +373,7 @@ export function patternNotes(spec: ExerciseSpec, hand: "right" | "left"): Finger
 function fillLastBar(events: ScoreEvent[], eighths: number): ScoreEvent[] {
   const last = events[events.length - 1];
   const before = events.slice(0, -1).reduce((sum, e) => sum + e.length, 0);
-  return [...events.slice(0, -1), { ...last, length: eighths - (before % eighths) }];
+  return [...events.slice(0, -1), { ...last!, length: eighths - (before % eighths) }];
 }
 
 /** The fingers of one octave going up, or of each position of a chord, as text */
@@ -406,7 +406,7 @@ const KIND_NAMES: Record<Exclude<ScaleKind, "arpeggio" | "chromatic">, string> =
 
 /** The dominant seventh of a key: "G7" in C */
 const dominantName = (tonic: string) =>
-  `${pitchLabel(spell(tonicPc(tonic) + 67, letterAbove(tonic, 4)))}7`;
+  `${pitchLabel(spell(tonicPc(tonic) + 67, letterAbove(tonic, 4)!))}7`;
 
 /** "F♯ harmonic minor scale", "C major arpeggio", "Chromatic scale from D" */
 export function exerciseName(spec: ExerciseSpec): string {

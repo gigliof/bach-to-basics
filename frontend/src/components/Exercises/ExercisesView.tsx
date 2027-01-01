@@ -191,7 +191,7 @@ export function ExercisesView() {
   const keepRound = (right: number) => courseStep && course.record(courseStep, right);
   /** The course's own grade, at the unit to go on with */
   const chooseGrade = (grade: number) => {
-    const finished = COURSE[grade].units.map((u) =>
+    const finished = COURSE[grade]!.units.map((u) =>
       u.steps.every((s) => stepState(s, course, library).done)
     );
     course.choose(grade, unitToDo(finished) ?? 0);
@@ -211,7 +211,7 @@ export function ExercisesView() {
 
   const entries = new Map(library.map((e) => [e.id, e]));
   const sections = ((): [string, (PracticeSpec | Study)[]][] => {
-    const grade = EXERCISE_LEVELS[level];
+    const grade = EXERCISE_LEVELS[level]!;
     if (kind === "scales") {
       const { scales, arpeggios } = levelExercises(grade, { octaves, hands, minorForm });
       return [
@@ -333,7 +333,7 @@ export function ExercisesView() {
                     options={LEVELS}
                     value={level}
                     // Each level has its usual length; it can be changed after
-                    onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l].octaves })}
+                    onChange={(l) => choose({ level: l, octaves: EXERCISE_LEVELS[l]!.octaves })}
                   />
                 )}
                 {kind === "studies" || kind === "course" ? null : kind === "notes" ? (

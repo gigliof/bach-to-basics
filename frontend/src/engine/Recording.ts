@@ -28,8 +28,8 @@ async function soundOf(file: File): Promise<Float32Array> {
   const channels = Array.from({ length: audio.numberOfChannels }, (_, i) =>
     audio.getChannelData(i)
   );
-  if (channels.length === 1) return channels[0];
-  return channels[0].map((_, i) => channels.reduce((sum, c) => sum + c[i], 0) / channels.length);
+  if (channels.length === 1) return channels[0]!;
+  return channels[0]!.map((_, i) => channels.reduce((sum, c) => sum + c[i]!, 0) / channels.length);
 }
 
 export function hearNotes(

@@ -18,9 +18,9 @@ export function CourseBar() {
   const step = activeStep(course);
   if (!active || !step) return null;
 
-  const { steps } = COURSE[active.grade].units[active.unit];
+  const { steps } = COURSE[active.grade]!.units[active.unit]!;
   const states = steps.map((s) => stepState(s, course, library));
-  const { best, done, passed } = states[active.step];
+  const { best, done, passed } = states[active.step]!;
   // Rounds are in Exercises, everything else in Practice
   const inRound = !!step.round && appMode === "exercises";
   const away = step.round ? !inRound : openId !== step.key && !loading;

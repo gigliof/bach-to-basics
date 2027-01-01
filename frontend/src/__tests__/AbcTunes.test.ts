@@ -40,12 +40,12 @@ describe("abcTunes", () => {
 
   it("opens each on its own, with what the file sets for all", () => {
     const [first, second, last] = abcTunes(BOOK).map((t) => abcToMusicXml(t.text)!);
-    expect(first.title).toBe("The First Jig");
-    expect(first.xml).toMatch(/<beats>6<\/beats>\s*<beat-type>8</);
-    expect(second.xml).toMatch(/<beats>4<\/beats>\s*<beat-type>4</);
-    expect(second.title).toBe("The Second One");
-    expect(last.xml).toContain("<fifths>-2</fifths>");
-    expect(first.xml.match(/<note\b/g)).toHaveLength(6);
+    expect(first!.title).toBe("The First Jig");
+    expect(first!.xml).toMatch(/<beats>6<\/beats>\s*<beat-type>8</);
+    expect(second!.xml).toMatch(/<beats>4<\/beats>\s*<beat-type>4</);
+    expect(second!.title).toBe("The Second One");
+    expect(last!.xml).toContain("<fifths>-2</fifths>");
+    expect(first!.xml.match(/<note\b/g)).toHaveLength(6);
   });
 
   it("gives a single tune as it is, with or without a number", () => {

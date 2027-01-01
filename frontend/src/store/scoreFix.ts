@@ -163,7 +163,7 @@ export const useScoreFix = create<ScoreFixState>((set, get) => {
       // Hear what it is now
       const note =
         ids.length === 1 && ["step", "alter", "place", "fill"].includes(change.kind)
-          ? readScore(fixed.doc.musicXml!).byId.get(ids[0])
+          ? readScore(fixed.doc.musicXml!).byId.get(ids[0]!)
           : null;
       if (note?.pitch) {
         const midi = midiOf(note.pitch);

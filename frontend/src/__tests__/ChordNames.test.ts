@@ -115,19 +115,19 @@ describe("detectChords", () => {
       detectChords(
         bb.map((m) => nt(m, 0, 1, { keySignature: -1 })),
         false
-      )[0].name
+      )[0]!.name
     ).toBe("B♭");
     expect(
       detectChords(
         bb.map((m) => nt(m, 0, 1, { keySignature: 2 })),
         true
-      )[0].name
+      )[0]!.name
     ).toBe("A♯");
     expect(
       detectChords(
         bb.map((m) => nt(m, 0, 1)),
         true
-      )[0].name
+      )[0]!.name
     ).toBe("B♭");
   });
 

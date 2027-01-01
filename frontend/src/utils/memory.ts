@@ -46,7 +46,7 @@ export function chaptersOf(
     return [{ from: Math.min(...at), to: Math.max(...at), ...loop }];
   }
   const last = Math.max(...bars.map((b) => b.bar));
-  const all = { from: 0, to: last, start: bars[0].start, end: bars[bars.length - 1].end };
+  const all = { from: 0, to: last, start: bars[0]!.start, end: bars[bars.length - 1]!.end };
   if (size === "all" || last < size) return [all];
   const chapters: Chapter[] = [];
   for (let from = 0; from <= last;) {
@@ -166,7 +166,7 @@ export function forgottenBars(
 /** "bar 6", "bars 3 and 6", "4 bars" */
 export function barsList(bars: number[]): string {
   if (bars.length > 2) return `${bars.length} bars`;
-  return bars.length === 1 ? `bar ${bars[0] + 1}` : `bars ${bars.map((b) => b + 1).join(" and ")}`;
+  return bars.length === 1 ? `bar ${bars[0]! + 1}` : `bars ${bars.map((b) => b + 1).join(" and ")}`;
 }
 
 /** What the bar says about the step */

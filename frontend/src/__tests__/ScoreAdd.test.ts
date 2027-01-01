@@ -192,7 +192,7 @@ describe("ties, triplets and hands", () => {
     const moved = readScore(d.musicXml!).byId.get(now!)!;
     expect([moved.staff, moved.offset, moved.duration]).toEqual([1, Q, Q]);
     expect(heard(d.notes)).toEqual(same(d));
-    const other = d.notes.filter((n, i) => n.hand !== handed.notes[i].hand);
+    const other = d.notes.filter((n, i) => n.hand !== handed.notes[i]!.hand);
     expect(other.map((n) => [n.midi, n.hand, n.finger])).toEqual([[72, "left", null]]);
     const again = fixed(d, now, { kind: "hand" }).doc;
     expect(heard(again.notes)).toEqual(heard(doc.notes));
@@ -235,7 +235,7 @@ describe("time and key signatures", () => {
     };
     const { doc: d } = fixed(slow, null, { kind: "time", from: null, beats: 3, type: 4 });
     expect(d.tempoMap[1]).toEqual({ tick: 2880, bpm: 60 });
-    expect(d.notes[2].startSeconds).toBeCloseTo(3);
+    expect(d.notes[2]!.startSeconds).toBeCloseTo(3);
   });
 
   it("sounds the notes in the new key, but not those with their own accidental", () => {
@@ -286,10 +286,10 @@ describe("whatever is added", () => {
       ];
       for (const [i, { n, f }] of all.entries()) {
         if (xml === PLAIN_DEMO && i % 11 && f.kind !== "time" && f.kind !== "key") continue;
-        const r = fixScore(was, n.id, f);
+        const r = fixScore(was, n!.id, f);
         if ("why" in r) continue;
         made++;
-        const label = `bar ${n.bar} note ${n.id} ${JSON.stringify(f)}`;
+        const label = `bar ${n!.bar} note ${n!.id} ${JSON.stringify(f)}`;
         expect(heard(r.doc.notes), label).toEqual(same(r.doc));
       }
     }
@@ -306,14 +306,14 @@ describe("whatever is added", () => {
       const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
       for (let i = 0; i < 120; i++) {
         const { notes } = readScore(song.musicXml!);
-        const n = notes[pick(notes.length)];
+        const n = notes[pick(notes.length)]!;
         const all = [
           ...others,
           ...others.slice(FIXES.length),
           ...spots(n),
           ...signatures.slice(3, 5),
         ];
-        const fix = all[pick(all.length)];
+        const fix = all[pick(all.length)]!;
         const r = fixScore(song, n.id, fix);
         if ("why" in r) continue;
         const label = `${i}: bar ${n.bar} ${n.pitch ? placeOf(n.staff, n.pitch) : "rest"} ${JSON.stringify(fix)}`;

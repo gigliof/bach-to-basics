@@ -62,7 +62,7 @@ const last = () => runs.list[runs.list.length - 1];
 const passWith = (score: number, keys = 1) => {
   const run = last();
   for (let i = 0; i < keys; i++) bus.emit("input:note:on", { midi: 72, velocity: 90 });
-  run.onFinish({ score });
+  run!.onFinish({ score });
 };
 
 vi.spyOn(syncEngine, "seek").mockImplementation(() => {}); // (no audio clock here)
@@ -82,7 +82,7 @@ describe("practising the hardest bars", () => {
 
   it("starts with the notes, waiting, in the hand that needs it", () => {
     expect(last()).toMatchObject({ kind: "wait", fromSeconds: 4, toSeconds: 8 });
-    expect([...last().hands]).toEqual(["right"]);
+    expect([...last()!.hands]).toEqual(["right"]);
     expect(app()).toMatchObject({ waitMode: true, loopStart: 4, loopEnd: 8 });
   });
 
@@ -91,7 +91,7 @@ describe("practising the hardest bars", () => {
     expect(session()).toMatchObject({ step: 0, passes: { clean: 1 } });
     passWith(100);
     expect(session()?.step).toBe(1);
-    expect(last().kind).toBe("timed");
+    expect(last()!.kind).toBe("timed");
     expect(app().tempoMultiplier).toBeCloseTo(0.63); // 70% of the test's speed
     passWith(50);
     expect(session()).toMatchObject({ step: 1, passes: { clean: 0, misses: 1 } });
@@ -118,7 +118,7 @@ describe("practising the hardest bars", () => {
   it("ignores a pass that was left", () => {
     const old = last();
     usePractiseBars.getState().next();
-    old.onFinish({ score: 100 });
+    old!.onFinish({ score: 100 });
     expect(session()).toMatchObject({ step: 1, passes: { clean: 0 } });
   });
 
@@ -157,7 +157,7 @@ describe("playing from memory", () => {
   const memory = () => session()!.memory!;
   const playPass = (score: number, missed: string[] = []) => {
     bus.emit("input:note:on", { midi: 72, velocity: 90 });
-    last().onFinish({ score, missedNotes: missed, wrongKeys: [] });
+    last()!.onFinish({ score, missedNotes: missed, wrongKeys: [] });
   };
 
   beforeEach(() => {
@@ -177,7 +177,7 @@ describe("playing from memory", () => {
     expect(app()).toMatchObject({ fromMemory: true, waitMode: false, loopEnd: 8 });
     expect(app().settings.layoutMode).toBe("sheet");
     // The app plays the other hand
-    expect([...last().hands]).toEqual(["right"]);
+    expect([...last()!.hands]).toEqual(["right"]);
     expect(app().settings.activeHands.size).toBe(2);
     usePractiseBars.getState().end();
     expect(app()).toMatchObject({ fromMemory: false, waitMode: true, loopEnd: null });
@@ -186,7 +186,7 @@ describe("playing from memory", () => {
 
   it("brings a forgotten bar back until it's played right", () => {
     usePractiseBars.getState().learn(chapters, 0, ["right"], true); // from memory
-    expect(session()!.steps[session()!.step].hidden).toEqual([0, 1, 2, 3]);
+    expect(session()!.steps[session()!.step]!.hidden).toEqual([0, 1, 2, 3]);
     playPass(80, ["n4", "n6"]); // the right hand's in bar 2
     expect(memory()).toMatchObject({ back: [1], forgotten: [1] });
     playPass(100); // read, so not yet from memory

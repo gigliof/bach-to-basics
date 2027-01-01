@@ -194,11 +194,11 @@ describe("wait mode", () => {
     expect(syncEngine.state.status).toBe("waiting");
     syncEngine.onMidiInput(48, 80); // left-hand note doesn't count
     expect(syncEngine.state.status).toBe("waiting");
-    const played = audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).id);
+    const played = audio.playNote!.mock.calls.map((c) => (c[0] as NoteEvent).id);
     expect(played).toEqual([]); // transport paused before the group's note-ons
     syncEngine.onMidiInput(72, 80);
     runUntil(0);
-    expect(audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).id)).toEqual(["l"]);
+    expect(audio.playNote!.mock.calls.map((c) => (c[0] as NoteEvent).id)).toEqual(["l"]);
   });
 
   it("doesn't play target notes through the app (the player plays them)", async () => {
@@ -322,7 +322,7 @@ describe("test mode", () => {
     syncEngine.beginTest(new Set(["right"]), 10);
     eng.onTick(0);
     runUntil(0);
-    expect(audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).id)).toEqual(["l"]);
+    expect(audio.playNote!.mock.calls.map((c) => (c[0] as NoteEvent).id)).toEqual(["l"]);
   });
 
   it("still shows the tested notes (note:on fires for them)", async () => {
@@ -383,7 +383,7 @@ describe("test mode", () => {
     runUntil(2);
     eng.onTick(2);
     await vi.waitFor(() => expect(onFinish).toHaveBeenCalled());
-    expect(onFinish.mock.calls[0][0]).toMatchObject({ correct: 1, missed: 0 });
+    expect(onFinish.mock.calls[0]![0]).toMatchObject({ correct: 1, missed: 0 });
   });
 
   it("scores a pass in Wait mode by its wrong keys", async () => {
@@ -545,7 +545,7 @@ describe("scheduled playback audio", () => {
     syncEngine.setHandVolume({ left: 0, right: 1 });
     eng.onTick(0);
     runUntil(0);
-    expect(audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).id)).toEqual(["r"]);
+    expect(audio.playNote!.mock.calls.map((c) => (c[0] as NoteEvent).id)).toEqual(["r"]);
   });
 
   it("a transpose change during playback applies to notes already scheduled", async () => {
@@ -556,7 +556,7 @@ describe("scheduled playback audio", () => {
     syncEngine.setTranspose(3); // user transposes mid-playback
     eng.onTick(1); // next clock tick reschedules from 1 s
     runUntil(10);
-    const pitches = audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).midi);
+    const pitches = audio.playNote!.mock.calls.map((c) => (c[0] as NoteEvent).midi);
     // "a" already sounded at the old pitch; "b" must use the new one
     expect(pitches).toEqual([60, 65]);
   });
@@ -565,7 +565,7 @@ describe("scheduled playback audio", () => {
     await setup([note("a", 60, 0, "right", 1), note("b", 60, 0.5, "left", 1)], false);
     eng.onTick(0);
     runUntil(1); // a's release
-    const released = audio.stopScheduledNote.mock.calls.map((c) => (c[0] as NoteEvent).id);
+    const released = audio.stopScheduledNote!.mock.calls.map((c) => (c[0] as NoteEvent).id);
     expect(released).toEqual(["a"]); // only a's own voice
     expect(audio.stopNote).not.toHaveBeenCalled(); // never a pitch-wide stop
   });
@@ -590,7 +590,7 @@ describe("scheduled playback audio", () => {
     runUntil(0.5);
     bus.off("ornament:on", on);
     bus.off("ornament:off", off);
-    expect(audio.playNote.mock.calls.map((c) => (c[0] as NoteEvent).midi)).toEqual([62, 61, 62]);
+    expect(audio.playNote!.mock.calls.map((c) => (c[0] as NoteEvent).midi)).toEqual([62, 61, 62]);
     expect(audio.stopScheduledNote).toHaveBeenCalledTimes(2); // each lets go of the one before
     expect(lit).toEqual(["+61", "-61"]);
   });

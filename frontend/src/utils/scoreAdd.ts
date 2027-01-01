@@ -117,7 +117,7 @@ function takeRests(items: ScoreItem[], bar: ScoreBar, need: number, edits: Edits
 /** A note in the time of a rest (and of the rests after it, if it's longer) */
 function intoRest(score: Score, rest: ScoreNote, at: number, ticks: number, note: NewNote): string {
   const bar = barOf(score, rest);
-  const { divisions } = bar;
+  const { divisions } = bar!;
   if (rest.tuplet) {
     const text = asRest(rest)
       .replace(/^<note[^>]*><rest\/>/, "")
@@ -129,11 +129,11 @@ function intoRest(score: Score, rest: ScoreNote, at: number, ticks: number, note
       { from: rest.from, to: rest.to, text: `${open}${pitch}${text}</note>` },
     ]);
   }
-  const first = bar.items.findIndex((i) => i.note === rest);
+  const first = bar!.items.findIndex((i) => i.note === rest);
   let last = first;
   let end = rest.offset + rest.duration;
   const more = () => {
-    const next = bar.items[last + 1];
+    const next = bar!.items[last + 1]!;
     return isRest(next) && next.note!.voice === rest.voice && next.note!.staff === rest.staff
       ? next
       : null;
@@ -149,7 +149,7 @@ function intoRest(score: Score, rest: ScoreNote, at: number, ticks: number, note
     rests(at - rest.offset, rest, divisions, true) +
     note(length, voiceAndStaff(rest)) +
     rests(end - at - length, rest, divisions);
-  return apply(score.xml, [{ from: rest.from, to: bar.items[last].to, text }]);
+  return apply(score.xml, [{ from: rest.from, to: bar!.items[last]!.to, text }]);
 }
 
 /** The text of the note to put in, once its length and voice are known */
@@ -203,12 +203,12 @@ export function placeNote(score: Score, spot: Spot, ticks: number): { xml: strin
   if (heads.length) {
     const far = (n: ScoreNote) =>
       Math.min(...chordOf(score, n).map((c) => Math.abs(height(c.pitch!) - spot.height)));
-    const head = heads.sort((a, b) => far(a) - far(b))[0];
+    const head = heads.sort((a, b) => far(a) - far(b))[0]!;
     const pitch = pitchAt(head.offset);
     const chord = chordOf(score, head);
     if (chord.some((c) => midiOf(c.pitch!) === midiOf(pitch)))
       throw new Refused("That note is already there.");
-    const last = chord[chord.length - 1];
+    const last = chord[chord.length - 1]!;
     const bare = (tag: string) => part(head.text, tag);
     const text = newNote(id, pitch, TICKS, divisions, {
       voice: "",
@@ -257,11 +257,11 @@ export function placeNote(score: Score, spot: Spot, ticks: number): { xml: strin
   const before = own
     .filter((n) => n.offset <= spot.after + 0.5)
     .sort((a, b) => b.offset - a.offset)[0];
-  const voice = (before ?? own[0]).voice;
+  const voice = (before ?? own[0]!).voice;
   const flat = plain(score, bar, voice);
   if (flat !== score) return placeNote(flat, spot, ticks);
   const index = before ? indexAfter(score, before) : bar.items.findIndex((i) => i.note === own[0]);
-  const start = before ? before.offset + before.duration : own[0].offset;
+  const start = before ? before.offset + before.duration : own[0]!.offset;
   const next = bar.items[index]?.note;
   const goesOn = before && chordOf(score, before).some((c) => c.tieStart);
   if (goesOn || (next?.voice === voice && (next.tieStop || (before?.tuplet && next.tuplet))))
@@ -272,7 +272,7 @@ export function placeNote(score: Score, spot: Spot, ticks: number): { xml: strin
     // No rest after it: one before, and the notes from there to here move back
     const earlier: ScoreItem[] = [];
     for (let i = index - 1; i >= 0; i--) {
-      const item = bar.items[i];
+      const item = bar.items[i]!;
       if (item.kind === "backup" || (item.note && item.note.voice !== voice)) break;
       earlier.push(item);
     }
@@ -281,8 +281,8 @@ export function placeNote(score: Score, spot: Spot, ticks: number): { xml: strin
     offset -= ticks;
   }
   const pitch = pitchAt(offset);
-  const point = index ? bar.items[index - 1].to : bar.items[0].from;
-  const text = newNote(id, pitch, ticks, divisions, voiceAndStaff(before ?? own[0]));
+  const point = index ? bar.items[index - 1]!.to : bar.items[0]!.from;
+  const text = newNote(id, pitch, ticks, divisions, voiceAndStaff(before ?? own[0]!));
   // Right after a rest that goes, or before one: the same place in the text
   const same = edits.find((e) => (index ? e.to === point : e.from === point));
   if (same) same.text = index ? same.text + text : text + same.text;
@@ -302,14 +302,14 @@ function pitchFor(score: Score, rest: ScoreNote): Pitch {
   const place = near
     ? atHeight(height(near))
     : { step: "C" as const, octave: rest.staff || rest.part ? 3 : 5 };
-  const alter = alterAt(barOf(score, rest), rest.staff, rest.offset, place.step, place.octave);
+  const alter = alterAt(barOf(score, rest)!, rest.staff, rest.offset, place.step, place.octave);
   return { ...place, alter };
 }
 
 /** A note in place of a rest, as long as it */
 export function fillRest(score: Score, rest: ScoreNote): { xml: string; id: number } {
   const pitch = pitchFor(score, rest);
-  const { divisions } = barOf(score, rest);
+  const { divisions } = barOf(score, rest)!;
   const id = newId(score);
   const xml = intoRest(score, rest, rest.offset, fitting(rest.duration, rest.duration), (t, like) =>
     newNote(id, pitch, writtenValue(t) ? t : fitting(t, t - 1), divisions, like)
@@ -324,9 +324,9 @@ export function tieEnd(score: Score, n: ScoreNote): ScoreNote | null {
   if (!n.pitch || n.grace) return null;
   const starts = barStarts(
     score,
-    score.parts[n.part].map((_, i) => i)
+    score.parts[n.part]!.map((_, i) => i)
   );
-  const end = starts[n.bar] + n.offset + n.duration;
+  const end = starts[n.bar]! + n.offset + n.duration;
   const ends = score.notes.filter(
     (o) =>
       o !== n &&
@@ -337,7 +337,7 @@ export function tieEnd(score: Score, n: ScoreNote): ScoreNote | null {
       !o.grace &&
       o.pitch.step === n.pitch!.step &&
       midiOf(o.pitch) === midiOf(n.pitch!) &&
-      Math.abs(starts[o.bar] + o.offset - end) < 1 &&
+      Math.abs(starts[o.bar]! + o.offset - end) < 1 &&
       (n.tieStart ? o.tieStop : !o.tieStop)
   );
   return ends.find((o) => o.voice === n.voice) ?? ends[0] ?? null;
@@ -385,11 +385,11 @@ export function toggleTie(score: Score, n: ScoreNote): string {
 function voiceAround(score: Score, n: ScoreNote): ScoreNote[] {
   const bar = barOf(score, n);
   const head = chordOf(score, n)[0];
-  const at = bar.items.findIndex((i) => i.note === head);
+  const at = bar!.items.findIndex((i) => i.note === head);
   let from = at;
-  while (from > 0 && bar.items[from - 1].note?.voice === n.voice) from--;
+  while (from > 0 && bar!.items[from - 1]!.note?.voice === n.voice) from--;
   const heads: ScoreNote[] = [];
-  for (const { note } of bar.items.slice(from)) {
+  for (const { note } of bar!.items.slice(from)) {
     if (note?.voice !== n.voice) break;
     if (!note.chord && !note.grace) heads.push(note);
   }
@@ -400,21 +400,21 @@ function voiceAround(score: Score, n: ScoreNote): ScoreNote[] {
 export function tripletOf(score: Score, n: ScoreNote): { on: boolean; heads: ScoreNote[] } | null {
   if (n.grace) return null;
   const all = voiceAround(score, n);
-  const at = all.indexOf(chordOf(score, n)[0]);
+  const at = all.indexOf(chordOf(score, n)[0]!);
   if (at < 0) return null;
   const alike = (heads: ScoreNote[]) =>
-    heads.length === 3 && heads.every((h) => Math.abs(h.duration - heads[0].duration) < 0.5);
+    heads.length === 3 && heads.every((h) => Math.abs(h.duration - heads[0]!.duration) < 0.5);
   if (n.tuplet) {
     let from = at;
     const starts = (h: ScoreNote) => /<tuplet\b[^>]*type="start"/.test(h.text);
-    while (from > 0 && all[from - 1].tuplet && !starts(all[from])) from--;
-    if (!starts(all[from])) from += Math.floor((at - from) / 3) * 3;
+    while (from > 0 && all[from - 1]!.tuplet && !starts(all[from]!)) from--;
+    if (!starts(all[from]!)) from += Math.floor((at - from) / 3) * 3;
     const heads = all.slice(from, from + 3);
     const simple = heads.every(
       (h) =>
         h.tuplet && child(h.text, "actual-notes") === "3" && child(h.text, "normal-notes") === "2"
     );
-    return simple && heads.includes(all[at]) && alike(heads) ? { on: true, heads } : null;
+    return simple && heads.includes(all[at]!) && alike(heads) ? { on: true, heads } : null;
   }
   const heads = all.slice(at, at + 3);
   const free = heads.every(
@@ -428,12 +428,12 @@ export function toggleTriplet(score: Score, n: ScoreNote): string {
   const triplet = tripletOf(score, n);
   if (!triplet) throw new Refused("A triplet needs three notes of the same length in a row.");
   const bar = barOf(score, n);
-  const flat = plain(score, bar, n.voice);
+  const flat = plain(score, bar!, n.voice);
   if (flat !== score) return toggleTriplet(flat, flat.byId.get(n.id)!);
   const { on, heads } = triplet;
-  const { divisions } = bar;
-  const now = heads[0].duration;
-  const third = heads[2];
+  const { divisions } = bar!;
+  const now = heads[0]!.duration;
+  const third = heads[2]!;
   const index = indexAfter(score, third);
   const end = third.offset + third.duration;
   const edits: Edits = [];
@@ -462,13 +462,13 @@ export function toggleTriplet(score: Score, n: ScoreNote): string {
     })
   );
   if (on) {
-    const room = roomAfter(bar, index, n.voice, end, now * 1.5);
+    const room = roomAfter(bar!, index, n.voice, end, now * 1.5);
     if (!room) throw new Refused("There's no room in this bar for three full notes.");
     return apply(score.xml, [...edits, ...room]);
   }
   // The time it no longer takes: gone if the bar had too much, or a rest
-  const { items, backup, end: voiceEnd } = voiceFrom(bar, index, n.voice, end);
-  const cut = Math.min(now, Math.max(0, voiceEnd - nominal(bar)));
+  const { items, backup, end: voiceEnd } = voiceFrom(bar!, index, n.voice, end);
+  const cut = Math.min(now, Math.max(0, voiceEnd - nominal(bar!)));
   if (cut && backup) {
     const text = withDuration(backup.text, backup.duration - cut, divisions);
     edits.push({ from: backup.from, to: backup.to, text });
@@ -482,7 +482,7 @@ export function toggleTriplet(score: Score, n: ScoreNote): string {
     );
     const lastOfThird = chordOf(score, third);
     if (last && !goesOn) edits.push({ from: last.to, to: last.to, text });
-    else edits.find((e) => e.from === lastOfThird[lastOfThird.length - 1].from)!.text += text;
+    else edits.find((e) => e.from === lastOfThird[lastOfThird.length - 1]!.from)!.text += text;
   }
   return apply(score.xml, edits);
 }
@@ -531,7 +531,7 @@ function moveOver(score: Score, n: ScoreNote): string {
 
   // ...and on the other
   const after = readScore(xml);
-  const there = after.parts[to.part][bar];
+  const there = after.parts[to.part]![bar];
   if (!there) throw new Refused("The other hand doesn't have this bar.");
   const own = there.items.flatMap(({ note: o }) =>
     o && o.staff === to.staff && !o.grace && !o.chord && Math.abs(o.offset - offset) < 1 ? [o] : []
@@ -559,7 +559,7 @@ function moveOver(score: Score, n: ScoreNote): string {
     const others = chordOf(after, join);
     if (others.some((o) => midiOf(o.pitch!) === midiOf(pitch)))
       throw new Refused("The other hand already plays this note.");
-    const last = others[others.length - 1];
+    const last = others[others.length - 1]!;
     const added = text({ ...voiceAndStaff(join), chord: true }, join);
     xml = apply(xml, [{ from: last.to, to: last.to, text: added }]);
   } else {
@@ -585,12 +585,12 @@ function moveOver(score: Score, n: ScoreNote): string {
 
 /** A voice left with nothing but rests, where its staff has another, needn't be seen */
 function withoutSilentVoice(score: Score, { part, bar: index, staff, voice }: ScoreNote): string {
-  const bar = score.parts[part][index];
+  const bar = score.parts[part]![index]!;
   const { items } = bar;
   const mine = (i: ScoreItem) => i.note?.voice === voice;
   const first = items.findIndex(mine);
   let end = first;
-  while (end < items.length && items[end].kind !== "backup") end++;
+  while (end < items.length && items[end]!.kind !== "backup") end++;
   const run = items.slice(first, end);
   const before = items[first - 1];
   const whole = first >= 0 && (!before || before.kind === "backup") && !items.slice(end).some(mine);

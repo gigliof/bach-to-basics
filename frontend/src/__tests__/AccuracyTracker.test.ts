@@ -62,7 +62,7 @@ describe("AccuracyTracker", () => {
     bus.emit("note:on", note);
     bus.emit("input:note:on", { midi: 60, velocity: 80 });
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.correct).toBe(1);
     expect(last.wrong).toBe(0);
     expect(last.missed).toBe(0);
@@ -84,7 +84,7 @@ describe("AccuracyTracker", () => {
     bus.emit("note:on", note);
     bus.emit("note:off", note);
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.missed).toBe(1);
     expect(last.correct).toBe(0);
     expect(last.score).toBe(0);
@@ -99,7 +99,7 @@ describe("AccuracyTracker", () => {
 
     // No new accuracy:update should have been emitted for the note:off
     expect(updates.length).toBe(countBefore);
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.missed).toBe(0);
   });
 
@@ -110,7 +110,7 @@ describe("AccuracyTracker", () => {
     bus.emit("note:on", note);
     bus.emit("input:note:on", { midi: 61, velocity: 80 }); // wrong key
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.wrong).toBe(1);
     expect(last.correct).toBe(0);
   });
@@ -118,7 +118,7 @@ describe("AccuracyTracker", () => {
   it("records wrong when no notes are pending at all", () => {
     bus.emit("input:note:on", { midi: 60, velocity: 80 });
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.wrong).toBe(1);
   });
 
@@ -128,7 +128,7 @@ describe("AccuracyTracker", () => {
     bus.emit("input:note:on", { midi: 60, velocity: 80 }); // correct
     bus.emit("input:note:on", { midi: 60, velocity: 80 }); // note already marked hit → wrong
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.correct).toBe(1);
     expect(last.wrong).toBe(1);
   });
@@ -152,7 +152,7 @@ describe("AccuracyTracker", () => {
 
     bus.emit("input:note:on", { midi: 99, velocity: 80 }); // wrong (no pending note)
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.correct).toBe(2);
     expect(last.missed).toBe(1);
     expect(last.wrong).toBe(1);
@@ -190,7 +190,7 @@ describe("AccuracyTracker", () => {
     bus.emit("input:note:on", { midi: 60, velocity: 80 }); // hits C
     bus.emit("note:off", g); // G not played → missed
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.correct).toBe(2);
     expect(last.missed).toBe(1);
     expect(last.wrong).toBe(0);
@@ -205,7 +205,7 @@ describe("AccuracyTracker", () => {
 
     accuracyTracker.reset();
 
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.correct).toBe(0);
     expect(last.wrong).toBe(0);
     expect(last.missed).toBe(0);
@@ -238,7 +238,7 @@ describe("AccuracyTracker", () => {
     bus.emit("transport:stateChange", { status: "stopped", seconds: 0 });
 
     expect(accuracyTracker.score).toBe(0);
-    const last = updates[updates.length - 1];
+    const last = updates[updates.length - 1]!;
     expect(last.missed).toBe(0);
   });
 

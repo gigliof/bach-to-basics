@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import bus from "../../engine/EventBus";
 import { syncEngine } from "../../engine/SyncEngine";
-import { useAppStore, COLOR_PRESET_VALUES } from "../../store/useAppStore";
+import { useAppStore } from "../../store/useAppStore";
+import { COLOR_PRESET_VALUES } from "../../store/settings";
 import { midiToNoteName, midiToPitch, isBlackKey } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
 import { handsKeyboardHeightFor, keyboardHeightFor } from "../../utils/keyboardSize";

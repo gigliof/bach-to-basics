@@ -93,5 +93,5 @@ export function transposeKeyName(
   if (pc === undefined || semitones % 12 === 0) return key;
   const next = (((pc + semitones) % 12) + 12) % 12;
   if (scale === "major" && next === 6 && useFlats) return "Gb";
-  return (scale === "major" ? MAJOR : MINOR)[next];
+  return (scale === "major" ? MAJOR : MINOR)[next]!;
 }

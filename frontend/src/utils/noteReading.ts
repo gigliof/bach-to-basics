@@ -31,18 +31,18 @@ const NATURALS = [0, 2, 4, 5, 7, 9, 11];
 
 /** Every card of a grade */
 export function readingCards(level: number, clefs: ClefChoice): ReadingCard[] {
-  const { accidentals, ...ranges } = RANGES[level];
+  const { accidentals, ...ranges } = RANGES[level]!;
   return (clefs === "both" ? (["treble", "bass"] as const) : [clefs]).flatMap((clef) => {
     const [low, high] = ranges[clef];
     const cards: ReadingCard[] = [];
     for (let midi = low; midi <= high; midi++) {
       if (!isBlackKey(midi)) {
-        cards.push({ clef, pitch: spell(midi, LETTERS[NATURALS.indexOf(midi % 12)]) });
+        cards.push({ clef, pitch: spell(midi, LETTERS[NATURALS.indexOf(midi % 12)]!) });
       } else if (accidentals) {
         // A black key is read both ways: as a sharp and as a flat
         for (const neighbour of [midi - 1, midi + 1])
           if (neighbour >= low && neighbour <= high)
-            cards.push({ clef, pitch: spell(midi, LETTERS[NATURALS.indexOf(neighbour % 12)]) });
+            cards.push({ clef, pitch: spell(midi, LETTERS[NATURALS.indexOf(neighbour % 12)]!) });
       }
     }
     return cards;
@@ -75,7 +75,7 @@ export function nextCard(
   const others = cards.filter((c) => c.pitch.midi !== last);
   const unseen = others.filter((c) => !answers.some((a) => same(a.card, c)));
   const from = unseen.length ? unseen : others;
-  return from[Math.floor(random() * from.length)];
+  return from[Math.floor(random() * from.length)]!;
 }
 
 export interface RoundResult {
@@ -93,7 +93,7 @@ export function roundResult(answers: Answer[]): RoundResult {
   return {
     right: times.length,
     total: answers.length,
-    ms: times.length ? times[Math.floor((times.length - 1) / 2)] : null,
+    ms: times.length ? times[Math.floor((times.length - 1) / 2)]! : null,
   };
 }
 

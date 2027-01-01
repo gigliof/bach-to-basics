@@ -110,7 +110,7 @@ describe("keeping them in one song", () => {
     const fixed = { ...back, notes: notes.map((n, i) => (i ? n : { ...n, midi: 71 })) };
     expect(madeVersion(fixed, "medium")).toBeNull();
     const again = makeVersion(fixed, "medium", sheetOf);
-    expect(again.notes[1].midi).toBe(71);
+    expect(again.notes[1]!.midi).toBe(71);
     expect(again.annotations).toEqual([{ id: "medium" }]);
   });
 

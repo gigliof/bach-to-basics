@@ -75,8 +75,8 @@ function refit(bar: ScoreBar, length: number, name: string): Edits {
     let end = at;
     let content = at;
     let kept = i;
-    for (; next < items.length && items[next].kind !== "backup"; next++) {
-      const item = items[next];
+    for (; next < items.length && items[next]!.kind !== "backup"; next++) {
+      const item = items[next]!;
       end += item.duration;
       if (item.note && (item.note.pitch || item.note.tuplet)) {
         content = end;
@@ -103,8 +103,8 @@ function refit(bar: ScoreBar, length: number, name: string): Edits {
           `<note><rest measure="yes"/><duration>${units(to, divisions)}</duration>` +
           `<voice>${like.voice}</voice>${/<staff\b[^>]*>[^<]*<\/staff>/.exec(like.text)?.[0] ?? ""}</note>`;
       else text = rests(room, like, divisions);
-      const point = kept > i ? items[kept - 1].to : items[i].from;
-      edits.push({ from: point, to: tail.length ? tail[tail.length - 1].to : point, text });
+      const point = kept > i ? items[kept - 1]!.to : items[i]!.from;
+      edits.push({ from: point, to: tail.length ? tail[tail.length - 1]!.to : point, text });
       if (backup) {
         const back = to - (end - backup.duration);
         edits.push({

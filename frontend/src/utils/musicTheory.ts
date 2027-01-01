@@ -26,23 +26,23 @@ export interface Pitch {
 const alterOf = (name: string) => (name.endsWith("#") ? 1 : name.endsWith("b") ? -1 : 0);
 
 export const tonicPc = (tonic: string) =>
-  (LETTER_PC[LETTERS.indexOf(tonic[0])] + alterOf(tonic) + 12) % 12;
+  (LETTER_PC[LETTERS.indexOf(tonic[0]!)]! + alterOf(tonic) + 12) % 12;
 
 /** Sharps (positive) or flats (negative) in the key signature */
 export function keyFifths(tonic: string, mode: Mode): number {
-  return FIFTHS_ORDER.indexOf(tonic[0]) - 1 + 7 * alterOf(tonic) - (mode === "minor" ? 3 : 0);
+  return FIFTHS_ORDER.indexOf(tonic[0]!) - 1 + 7 * alterOf(tonic) - (mode === "minor" ? 3 : 0);
 }
 
 /** A pitch written with a given letter: 61 on "C" is C4 with a sharp */
 export function spell(midi: number, letter: string): Pitch {
-  const natural = LETTER_PC[LETTERS.indexOf(letter)];
+  const natural = LETTER_PC[LETTERS.indexOf(letter)]!;
   const alter = ((((midi - natural) % 12) + 18) % 12) - 6;
   return { midi, step: letter, alter, octave: (midi - alter - natural) / 12 - 1 };
 }
 
 /** The letter `steps` above the tonic's */
 export const letterAbove = (tonic: string, steps: number) =>
-  LETTERS[(((LETTERS.indexOf(tonic[0]) + steps) % 7) + 7) % 7];
+  LETTERS[(((LETTERS.indexOf(tonic[0]!) + steps) % 7) + 7) % 7];
 
 /** "F#" -> "F♯" */
 export const keyLabel = (name: string) => name.replace("#", "♯").replace(/(?<=.)b/, "♭");

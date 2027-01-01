@@ -32,7 +32,7 @@ export function RoutineBar() {
 
   if (!routine || routine.active === null) return null;
   const { steps, active } = routine;
-  const step = steps[active];
+  const step = steps[active]!;
   const over = step.seconds >= step.minutes * 60;
   // Ear training is in Exercises, everything else in Practice. Gone elsewhere,
   // or to another song: the clock waits

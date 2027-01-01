@@ -8,7 +8,7 @@ const notesOf = (doc: MusicDocument) => readScore(doc.musicXml!).notes;
 const idsOf = (doc: MusicDocument, which: (n: ScoreNote) => boolean) =>
   notesOf(doc).flatMap((n) => (n.pitch && !n.grace && which(n) ? n.id : []));
 const labels = (doc: MusicDocument, ids: number[]) =>
-  ids.map((id) => pitchLabel(notesOf(doc)[id].pitch!));
+  ids.map((id) => pitchLabel(notesOf(doc)[id]!.pitch!));
 
 function fixAll(doc: MusicDocument, ids: number[], fix: NoteFix, only?: number[]) {
   const done = fixNotes(doc, ids, fix, only);
@@ -42,10 +42,10 @@ describe("fixing several notes at once", () => {
 
   it("gives them to the other hand, or only some of them", () => {
     const { doc: moved, ids } = fixAll(doc, right, { kind: "hand" });
-    expect(ids.map((id) => notesOf(moved)[id].staff)).toEqual(right.map(() => 1));
+    expect(ids.map((id) => notesOf(moved)[id]!.staff)).toEqual(right.map(() => 1));
     const some = fixAll(doc, right, { kind: "hand" }, right.slice(1));
     expect(some.ids).toHaveLength(right.length);
-    expect(some.ids.map((id) => notesOf(some.doc)[id].staff).sort()).toEqual([
+    expect(some.ids.map((id) => notesOf(some.doc)[id]!.staff).sort()).toEqual([
       0,
       ...right.slice(1).map(() => 1),
     ]);
@@ -58,10 +58,10 @@ describe("fixing several notes at once", () => {
   });
 
   it("makes them shorter, and long again into the rests that left", () => {
-    const quarters = right.filter((id) => notesOf(doc)[id].duration === Q);
+    const quarters = right.filter((id) => notesOf(doc)[id]!.duration === Q);
     expect(quarters.length).toBeGreaterThan(1);
     const short = fixAll(doc, quarters, { kind: "length", ticks: Q / 2 });
-    expect(short.ids.map((id) => notesOf(short.doc)[id].duration)).toEqual(
+    expect(short.ids.map((id) => notesOf(short.doc)[id]!.duration)).toEqual(
       quarters.map(() => Q / 2)
     );
     const long = fixAll(short.doc, short.ids, { kind: "length", ticks: Q });
@@ -89,7 +89,7 @@ describe("fixing several notes at once", () => {
       )
     );
     const [first, second] = idsOf(low, () => true);
-    const done = fixNotes(low, [first, second], { kind: "step", by: -1 });
+    const done = fixNotes(low, [first!, second!], { kind: "step", by: -1 });
     if ("why" in done) throw new Error(done.why);
     expect(done.left).toBe(1);
     expect(done.ids).toEqual([first, second]);

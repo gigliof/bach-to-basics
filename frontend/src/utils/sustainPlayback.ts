@@ -32,7 +32,7 @@ export function pedalReleaseTimes(
     let found = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      if (sorted[mid].startSeconds <= t + PEDAL_SLACK) {
+      if (sorted[mid]!.startSeconds <= t + PEDAL_SLACK) {
         found = mid;
         lo = mid + 1;
       } else hi = mid - 1;
@@ -51,13 +51,13 @@ export function pedalReleaseTimes(
   for (const list of byPitch.values()) {
     list.sort((a, b) => a.startSeconds - b.startSeconds);
     for (let i = 0; i < list.length; i++) {
-      const n = list[i];
+      const n = list[i]!;
       const range = rangeAt(n.endSeconds);
       if (!range) continue;
       let next = Infinity;
       for (let j = i + 1; j < list.length; j++)
-        if (list[j].startSeconds > n.startSeconds) {
-          next = list[j].startSeconds;
+        if (list[j]!.startSeconds > n.startSeconds) {
+          next = list[j]!.startSeconds;
           break;
         }
       const release = Math.min(range.endSeconds, next);

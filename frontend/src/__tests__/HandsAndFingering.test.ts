@@ -49,7 +49,7 @@ describe("applyFingeringMarks", () => {
       { hand: "left", midi: 48, finger: 5 },
     ]);
     expect(out.map((x) => x.finger)).toEqual([3, 5]);
-    expect(staffHandFor(notes[0])).toBe("right");
+    expect(staffHandFor(notes[0]!)).toBe("right");
   });
 
   it("matches chord notes by pitch, not by their order in the XML", () => {

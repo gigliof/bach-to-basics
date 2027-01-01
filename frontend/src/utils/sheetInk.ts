@@ -103,9 +103,9 @@ export function placeStroke(
   const points: InkPoint[] = [];
   for (let i = 0; i + 2 < stroke.points.length; i += 3)
     points.push([
-      bar.x + stroke.points[i] * bar.w,
-      bar.y + stroke.points[i + 1] * bar.h,
-      stroke.points[i + 2],
+      bar.x + stroke.points[i]! * bar.w,
+      bar.y + stroke.points[i + 1]! * bar.h,
+      stroke.points[i + 2]!,
     ]);
   return { stroke, points, sizePx: stroke.size * bar.h };
 }
@@ -141,10 +141,10 @@ export function strokePath(
   });
   if (outline.length < 2) return "";
   // Quadratic curves through the midpoints: a smooth closed outline
-  let d = `M${outline[0][0].toFixed(1)},${outline[0][1].toFixed(1)}Q`;
+  let d = `M${outline[0]![0].toFixed(1)},${outline[0]![1].toFixed(1)}Q`;
   for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = outline[i];
-    const [x1, y1] = outline[(i + 1) % outline.length];
+    const [x0, y0] = outline[i]!;
+    const [x1, y1] = outline[(i + 1) % outline.length]!;
     d += `${x0.toFixed(1)},${y0.toFixed(1)} ${((x0 + x1) / 2).toFixed(1)},${((y0 + y1) / 2).toFixed(1)} `;
   }
   return d + "Z";
@@ -154,9 +154,9 @@ export function strokePath(
 export function hitsStroke(placed: PlacedStroke, x: number, y: number, radius: number): boolean {
   const reach = radius + placed.sizePx / 2;
   const pts = placed.points;
-  if (pts.length === 1) return Math.hypot(pts[0][0] - x, pts[0][1] - y) <= reach;
+  if (pts.length === 1) return Math.hypot(pts[0]![0] - x, pts[0]![1] - y) <= reach;
   for (let i = 0; i + 1 < pts.length; i++) {
-    if (distToSegment(x, y, pts[i], pts[i + 1]) <= reach) return true;
+    if (distToSegment(x, y, pts[i]!, pts[i + 1]!) <= reach) return true;
   }
   return false;
 }

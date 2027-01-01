@@ -23,9 +23,9 @@ export function assignHandsToTracks(trackPitches: number[][]): NoteEvent["hand"]
   if (noteTracks.length === 2) {
     const avg = (p: number[]) => p.reduce((s, m) => s + m, 0) / p.length;
     const [a, b] = noteTracks;
-    const aIsRight = avg(a.pitches) >= avg(b.pitches);
-    hands[a.idx] = aIsRight ? "right" : "left";
-    hands[b.idx] = aIsRight ? "left" : "right";
+    const aIsRight = avg(a!.pitches) >= avg(b!.pitches);
+    hands[a!.idx] = aIsRight ? "right" : "left";
+    hands[b!.idx] = aIsRight ? "left" : "right";
     return hands;
   }
 

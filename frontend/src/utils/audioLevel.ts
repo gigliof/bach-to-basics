@@ -21,11 +21,11 @@ export function normalizePeak(
   let peak = 0;
   for (const ch of channels)
     for (let i = 0; i < ch.length; i++) {
-      const v = Math.abs(ch[i]);
+      const v = Math.abs(ch[i]!);
       if (v > peak) peak = v;
     }
   if (peak === 0) return 1;
   const gain = Math.min(10 ** (targetDb / 20) / peak, 10 ** (maxGainDb / 20));
-  for (const ch of channels) for (let i = 0; i < ch.length; i++) ch[i] *= gain;
+  for (const ch of channels) for (let i = 0; i < ch.length; i++) ch[i]! *= gain;
   return gain;
 }

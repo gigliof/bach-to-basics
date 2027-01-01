@@ -191,7 +191,7 @@ describe("bestForSong", () => {
 
 describe("difficulty level", () => {
   const note = (midi: number, start: number, hand: "left" | "right" = "right", dur = 0.4) => ({
-    ...doc().notes[0],
+    ...doc().notes[0]!,
     id: `${hand}${midi}@${start}`,
     midi,
     hand,
@@ -224,7 +224,7 @@ describe("difficulty level", () => {
 
   it("sorts easiest first, songs not rated yet last", () => {
     const list = [entry({ id: "a", level: 3 }), entry({ id: "b" }), entry({ id: "c", level: 1 })];
-    delete list[1].level;
+    delete list[1]!.level;
     expect(visibleSongs(list, { sort: "level" }).map((s) => s.id)).toEqual(["c", "a", "b"]);
   });
 });

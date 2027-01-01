@@ -45,14 +45,14 @@ describe("the bars to tap", () => {
     const bars = playedBars(demo);
     expect(bars).toHaveLength(64);
     expect(bars[0]).toEqual({ start: 0, label: "Bar 1", bar: 0 });
-    expect(bars[16].label).toBe("Bar 1 again");
-    expect(bars[32].label).toBe("Bar 17");
-    expect(bars[1].start).toBeCloseTo(1.5);
+    expect(bars[16]!.label).toBe("Bar 1 again");
+    expect(bars[32]!.label).toBe("Bar 17");
+    expect(bars[1]!.start).toBeCloseTo(1.5);
   });
 
   it("are only counted without a score", () => {
     const midi = { ...demo, musicXml: null } as MusicDocument;
-    expect(playedBars(midi)[16].label).toBe("Bar 17");
+    expect(playedBars(midi)[16]!.label).toBe("Bar 17");
   });
 });
 

@@ -61,7 +61,7 @@ describe("fixing a note", () => {
     const up = fixed(doc, find(SCORE, 0, "E5"), { kind: "step", by: 1 });
     expect(written(up.doc.musicXml!, 0)[3]).toBe("F♯5 quarter");
     // Heard both times the bar is played
-    const changed = up.doc.notes.filter((n, i) => n.midi !== doc.notes[i].midi);
+    const changed = up.doc.notes.filter((n, i) => n.midi !== doc.notes[i]!.midi);
     expect(changed.map((n) => n.midi)).toEqual([78, 78]);
     expect(up.id).toBe(find(up.doc.musicXml!, 0, "F♯5", 1));
   });
@@ -172,8 +172,8 @@ describe("fixing a note", () => {
       const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
       for (let i = 0; i < 60; i++) {
         const pitched = readScore(song.musicXml!).notes.filter((n) => n.pitch);
-        const fix = FIXES[pick(FIXES.length)];
-        const r = fixScore(song, pitched[pick(pitched.length)].id, fix);
+        const fix = FIXES[pick(FIXES.length)]!;
+        const r = fixScore(song, pitched[pick(pitched.length)]!.id, fix);
         if ("doc" in r) song = r.doc;
         expect(heard(song.notes), `fix ${i}: ${JSON.stringify(fix)}`).toEqual(
           heard(perform(song.musicXml!))
@@ -196,10 +196,10 @@ describe("fixing a note", () => {
     const out = new Midi(midiAsFixed(both)!);
     const onsets = (notes: { midi: number; ticks: number }[]) =>
       notes.map((n) => `${n.midi}@${n.ticks}`).sort();
-    expect(onsets(out.tracks[0].notes)).toEqual(
+    expect(onsets(out.tracks[0]!.notes)).toEqual(
       onsets(both.notes.map((n) => ({ midi: n.midi, ticks: n.startTick })))
     );
-    expect(out.tracks[0].controlChanges[64]).toHaveLength(1);
+    expect(out.tracks[0]!.controlChanges[64]).toHaveLength(1);
   });
 
   it("exports added notes, and the time and key signatures changed", () => {
@@ -224,11 +224,11 @@ describe("fixing a note", () => {
     const out = new Midi(bytes);
     const onsets = (notes: { midi: number; ticks: number }[]) =>
       notes.map((n) => `${n.midi}@${n.ticks}`).sort();
-    expect(onsets(out.tracks[0].notes)).toEqual(
+    expect(onsets(out.tracks[0]!.notes)).toEqual(
       onsets(song.notes.map((n) => ({ midi: n.midi, ticks: n.startTick })))
     );
-    expect(out.header.timeSignatures[0].timeSignature).toEqual([5, 4]);
-    expect(out.header.keySignatures[0].key).toBe("Bb");
-    expect(out.tracks[0].controlChanges[64][0].ticks).toBe(2400);
+    expect(out.header.timeSignatures[0]!.timeSignature).toEqual([5, 4]);
+    expect(out.header.keySignatures[0]!.key).toBe("Bb");
+    expect(out.tracks[0]!.controlChanges[64]![0]!.ticks).toBe(2400);
   });
 });

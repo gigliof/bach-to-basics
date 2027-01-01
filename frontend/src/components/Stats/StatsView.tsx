@@ -219,7 +219,7 @@ export function StatsView() {
                             style={{
                               display: "block",
                               height: "100%",
-                              width: `${Math.max(2, (s.seconds / top[0].seconds) * 100)}%`,
+                              width: `${Math.max(2, (s.seconds / top[0]!.seconds) * 100)}%`,
                               borderRadius: 10,
                               background: "var(--color-accent)",
                             }}
@@ -424,7 +424,7 @@ function calendarDays(log: ReturnType<typeof loadPracticeLog>, today: Date): Cal
     weeks.push(days.slice(i, i + 7).map((d) => ({ ...d, future: false })));
   }
   // Fill this week's days still to come, so the last column is whole
-  const last = weeks[weeks.length - 1];
+  const last = weeks[weeks.length - 1]!;
   for (let n = 1; last.length < 7; n++) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, 12);
     last.push({ day: dayKey(date), date, seconds: 0, future: true });
@@ -454,7 +454,7 @@ function Calendar({ weeks, today }: { weeks: CalendarDay[][]; today: Date }) {
         }}
       >
         {weeks.map((week) => (
-          <div key={week[0].day} style={{ display: "grid", gap: 3 }}>
+          <div key={week[0]!.day} style={{ display: "grid", gap: 3 }}>
             {week.map((d) => {
               const label = `${dayLabel(d.date)}: ${d.seconds ? formatPracticeTime(d.seconds) : "no practice"}`;
               return (

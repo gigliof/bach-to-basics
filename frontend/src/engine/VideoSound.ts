@@ -179,7 +179,7 @@ export function videoTimeAt(
   const AROUND = 20;
   const JUMP = 0.5;
   const at = Math.max(0, Math.min(marks.length - 1, Math.floor(sound / block)));
-  const ahead = (i: number) => marks[i].video - marks[i].sound;
+  const ahead = (i: number) => marks[i]!.video - marks[i]!.sound;
   let sum = ahead(at);
   let count = 1;
   for (const step of [-1, 1])

@@ -102,12 +102,12 @@ export function detectChords(notes: TimedNote[], useFlats: boolean): ChordMoment
   let next = 0;
   let last: string | null = null;
   for (const t of starts) {
-    while (next < byStart.length && byStart[next].start <= t) active.push(byStart[next++]);
+    while (next < byStart.length && byStart[next]!.start <= t) active.push(byStart[next++]!);
     active = active.filter((n) => n.end > t);
     const struck = active.filter((n) => !n.tied && n.start === t);
     if (struck.length < 3) continue;
     // Spell like the note names: the key signature decides, the app setting only in C
-    const ks = struck[0].keySignature;
+    const ks = struck[0]!.keySignature;
     const name = chordName(
       active.map((n) => n.midi),
       ks !== 0 ? ks < 0 : useFlats

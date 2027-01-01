@@ -26,10 +26,10 @@ export function metronomeClicks({ timeSignatures, tempoMap, ppq, totalDuration }
   const clicks: Click[] = [];
   const meters = timeSignatures.length ? timeSignatures : [{ tick: 0, ...COMMON }];
   for (let i = 0; i < meters.length; i++) {
-    const { perBar, quarters } = beatOf(meters[i]);
+    const { perBar, quarters } = beatOf(meters[i]!);
     const beat = quarters * ppq;
     if (!(beat > 0)) break; // no beats to count
-    const from = i === 0 ? 0 : meters[i].tick;
+    const from = i === 0 ? 0 : meters[i]!.tick;
     const to = meters[i + 1]?.tick ?? Infinity;
     // An upbeat, shorter than its bar, is counted back from the first full bar
     const upbeat = i === 0 && to < perBar * beat - 1;

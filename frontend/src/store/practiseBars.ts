@@ -30,13 +30,9 @@ import {
   type MemoryStep,
 } from "../utils/memory";
 import { useScoreFix } from "./scoreFix";
-import {
-  holdPractice,
-  layoutFor,
-  setPlayInstead,
-  useAppStore,
-  type AppSettings,
-} from "./useAppStore";
+import { setPlayInstead, useAppStore } from "./useAppStore";
+import { layoutFor, type AppSettings } from "./settings";
+import { holdPractice } from "./keepSongs";
 
 /** Learning by heart: its bars, and how remembering goes */
 export interface MemorySession extends Memory {
@@ -118,7 +114,7 @@ export const usePractiseBars = create<PractiseState>((set, get) => {
   const play = () => {
     const s = going();
     if (!s) return;
-    const step = s.steps[s.step];
+    const step = s.steps[s.step]!;
     halt(step.start);
     const id = pass;
     let keys = 0;
@@ -168,7 +164,7 @@ export const usePractiseBars = create<PractiseState>((set, get) => {
       return;
     }
     const { score } = result;
-    const step = s.steps[s.step];
+    const step = s.steps[s.step]!;
     best = Math.max(best ?? 0, score);
     let passes: Passes;
     if (s.memory) {
@@ -204,7 +200,7 @@ export const usePractiseBars = create<PractiseState>((set, get) => {
     halt();
     best = null;
     set({ session });
-    const step = session.steps[session.step];
+    const step = session.steps[session.step]!;
     const app = useAppStore.getState();
     // From memory, the app plays the hand that isn't being learnt
     app.setActiveHands(
@@ -290,7 +286,7 @@ export const usePractiseBars = create<PractiseState>((set, get) => {
         index: 0,
         steps,
         step,
-        passes: freshPasses(steps[step]),
+        passes: freshPasses(steps[step]!),
         memory: { ...freshMemory(), chapters, index, peeking: null },
         done: null,
       });
@@ -333,7 +329,7 @@ export const usePractiseBars = create<PractiseState>((set, get) => {
         index,
         steps,
         step: 0,
-        passes: freshPasses(steps[0]),
+        passes: freshPasses(steps[0]!),
         memory: null,
         done: null,
       });
@@ -349,9 +345,9 @@ export const usePractiseBars = create<PractiseState>((set, get) => {
           ...freshMemory(s.memory.forgotten),
           peeking: null,
         };
-        return open({ ...s, step, memory, passes: freshPasses(s.steps[step]) });
+        return open({ ...s, step, memory, passes: freshPasses(s.steps[step]!) });
       }
-      halt(s.steps[0].start);
+      halt(s.steps[0]!.start);
       putBack();
       set({ session: { ...s, done: { score: best } } });
     },

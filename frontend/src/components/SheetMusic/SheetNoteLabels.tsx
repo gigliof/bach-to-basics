@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { COLOR_PRESET_VALUES, useAppStore } from "../../store/useAppStore";
+import { useAppStore } from "../../store/useAppStore";
+import { COLOR_PRESET_VALUES } from "../../store/settings";
 import { sheetNoteLabel, textColorOn, type SheetNoteBox } from "../../utils/sheetNoteLabels";
 
 /**

@@ -40,9 +40,9 @@ export function sampleAlternatives(url: string): string[] {
   const m = /^(.*)\.(ogg|m4a)$/i.exec(url);
   if (!m) return [];
   const [, base, ext] = m;
-  const other = ext.toLowerCase() === "ogg" ? "m4a" : "ogg";
-  const layered = /^(.*-)(PP|MP|F|FF)$/.exec(base);
-  const neighbours = layered ? nearbyLayers(layered[2]).map((l) => layered[1] + l) : [];
+  const other = ext!.toLowerCase() === "ogg" ? "m4a" : "ogg";
+  const layered = /^(.*-)(PP|MP|F|FF)$/.exec(base!);
+  const neighbours = layered ? nearbyLayers(layered[2]!).map((l) => layered[1] + l) : [];
   return [
     ...neighbours.map((b) => `${b}.${ext}`),
     `${base}.${other}`,

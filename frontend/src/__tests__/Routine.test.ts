@@ -46,12 +46,12 @@ describe("the daily routine", () => {
   it("has a warm-up, a study, a piece to read, ear training and your song", () => {
     const { steps, active } = planRoutine(context(), 20);
     expect(steps.map((s) => s.slot)).toEqual(["warmup", "study", "sight", "ear", "song"]);
-    expect(steps[0].title).toBe("A major scale");
+    expect(steps[0]!.title).toBe("A major scale");
     expect(steps[1]).toMatchObject({
       title: "Allegretto in A minor, Op. 82",
       detail: "Study · A minor · 2/4 · 16 bars",
     });
-    expect(steps[2].id).toBe("exercise:sight:2:1:both");
+    expect(steps[2]!.id).toBe("exercise:sight:2:1:both");
     expect(steps.slice(3).map((s) => s.id)).toEqual(["exercise:ear:intervals", "main"]);
     expect(steps.reduce((sum, s) => sum + s.minutes, 0)).toBe(20);
     expect(active).toBeNull();
@@ -78,9 +78,9 @@ describe("the daily routine", () => {
     const warmups: string[] = [];
     for (let d = 1; d <= 12; d++) {
       const { steps } = planRoutine(context({ log, today: new Date(2026, 11, d, 9) }), 10);
-      expect(steps[1].id).toBe(`exercise:sight:2:${d}:both`);
-      warmups.push(steps[0].id);
-      log[`2026-12-${String(d).padStart(2, "0")}`] = { [steps[0].id]: 120, [steps[1].id]: 60 };
+      expect(steps[1]!.id).toBe(`exercise:sight:2:${d}:both`);
+      warmups.push(steps[0]!.id);
+      log[`2026-12-${String(d).padStart(2, "0")}`] = { [steps[0]!.id]: 120, [steps[1]!.id]: 60 };
     }
     expect(new Set(warmups).size).toBe(12);
     // Not all of a kind in a row
@@ -121,7 +121,7 @@ describe("the daily routine", () => {
     const studies: string[] = [];
     for (let d = 1; d <= 11; d++) {
       const { steps } = planRoutine(context({ log, today: new Date(2026, 11, d, 9) }), 20);
-      const study = steps[1];
+      const study = steps[1]!;
       if (d === 2) expect(study.detail).toBe("Study · played yesterday");
       studies.push(study.id);
       log[`2026-12-${String(d).padStart(2, "0")}`] = { [study.id]: 240 };
@@ -132,12 +132,12 @@ describe("the daily routine", () => {
   });
 
   it("doesn't take opening a study for learning it", () => {
-    const first = planRoutine(context(), 20).steps[1].id;
-    const other = studyId(STUDIES.filter((s) => s.level === 2)[5]);
+    const first = planRoutine(context(), 20).steps[1]!.id;
+    const other = studyId(STUDIES.filter((s) => s.level === 2)[5]!);
     const log = { "2026-12-24": { [other]: 5 } };
-    expect(planRoutine(context({ log }), 20).steps[1].id).toBe(first);
+    expect(planRoutine(context({ log }), 20).steps[1]!.id).toBe(first);
     log["2026-12-24"][other] = 60;
-    expect(planRoutine(context({ log }), 20).steps[1].id).toBe(other);
+    expect(planRoutine(context({ log }), 20).steps[1]!.id).toBe(other);
   });
 
   it("goes back to the study finished longest ago when none are left", () => {
@@ -147,12 +147,12 @@ describe("the daily routine", () => {
     ids.forEach((id, i) => {
       for (let d = 1; d <= 5; d++) (log[`2026-${i === 2 ? 10 : 11}-0${d}`] ??= {})[id] = 60;
     });
-    expect(planRoutine(context({ level: 0, log }), 20).steps[1].id).toBe(ids[2]);
+    expect(planRoutine(context({ level: 0, log }), 20).steps[1]!.id).toBe(ids[2]);
   });
 
   it("has studies for every grade, harder as they go", () => {
     const levels = EXERCISE_LEVELS.map((_, level) => {
-      const { spec } = planRoutine(context({ level }), 20).steps[1];
+      const { spec } = planRoutine(context({ level }), 20).steps[1]!;
       return spec?.kind === "study" ? spec.level : 0;
     });
     expect(levels).toEqual([1, 2, 2, 3, 3, 4]);
@@ -161,24 +161,24 @@ describe("the daily routine", () => {
   it("swaps a step for something else, and comes round again", () => {
     const ctx = context();
     let r = planRoutine(ctx, 30);
-    const first = r.steps[4].id;
+    const first = r.steps[4]!.id;
     r = swapStep(r, 4, ctx);
-    expect(r.steps[4].id).toBe("new"); // "old" is the review
-    expect(swapStep(r, 4, ctx).steps[4].id).toBe(first);
-    expect(swapStep(r, 0, ctx).steps[0].id).not.toBe(r.steps[0].id);
+    expect(r.steps[4]!.id).toBe("new"); // "old" is the review
+    expect(swapStep(r, 4, ctx).steps[4]!.id).toBe(first);
+    expect(swapStep(r, 0, ctx).steps[0]!.id).not.toBe(r.steps[0]!.id);
   });
 
   it("keeps what's been practised, and your swaps, when it's planned again", () => {
     const ctx = context();
     let r = swapStep(planRoutine(ctx, 30), 4, ctx);
-    r = leaveStep(countPractice({ ...r, active: 0 }, r.steps[0].id, 30));
+    r = leaveStep(countPractice({ ...r, active: 0 }, r.steps[0]!.id, 30));
     const again = planRoutine({ ...ctx, level: 4 }, 30, r);
-    expect(again.steps[0]).toMatchObject({ id: r.steps[0].id, seconds: 30, done: true });
-    expect(again.steps[2].id).toBe("exercise:sight:4:1:both");
-    expect(again.steps[4].id).toBe("new");
+    expect(again.steps[0]).toMatchObject({ id: r.steps[0]!.id, seconds: 30, done: true });
+    expect(again.steps[2]!.id).toBe("exercise:sight:4:1:both");
+    expect(again.steps[4]!.id).toBe("new");
     // A song deleted meanwhile is replaced
     const without = planRoutine({ ...ctx, library: [song("main", 1)] }, 20, r);
-    expect(without.steps[4].id).toBe("main");
+    expect(without.steps[4]!.id).toBe("main");
     // Tomorrow starts afresh
     const tomorrow = planRoutine({ ...ctx, today: new Date(2026, 11, 26, 9) }, 20, r);
     expect(tomorrow.steps.every((s) => s.seconds === 0 && !s.done)).toBe(true);
@@ -187,29 +187,29 @@ describe("the daily routine", () => {
   it("keeps a review already practised in a session made shorter", () => {
     const ctx = context();
     const r = planRoutine(ctx, 30);
-    const practised = leaveStep(countPractice({ ...r, active: 5 }, r.steps[5].id, 60));
+    const practised = leaveStep(countPractice({ ...r, active: 5 }, r.steps[5]!.id, 60));
     const short = planRoutine(ctx, 10, practised);
     expect(short.steps.map((s) => s.slot)).toEqual(["warmup", "sight", "song", "review"]);
   });
 
   it("counts time only for the step being practised", () => {
     const r = planRoutine(context(), 20);
-    expect(countPractice(r, r.steps[0].id, 1)).toBe(r);
+    expect(countPractice(r, r.steps[0]!.id, 1)).toBe(r);
     const going = { ...r, active: 1 };
     expect(countPractice(going, "main", 1)).toBe(going);
-    const counted = countPractice(going, r.steps[1].id, 65);
-    expect(timeLeft(counted.steps[1])).toBe("2:55");
-    expect(timeLeft(countPractice(counted, r.steps[1].id, 999).steps[1])).toBe("0:00");
+    const counted = countPractice(going, r.steps[1]!.id, 65);
+    expect(timeLeft(counted.steps[1]!)).toBe("2:55");
+    expect(timeLeft(countPractice(counted, r.steps[1]!.id, 999).steps[1]!)).toBe("0:00");
   });
 
   it("moves on, leaving for later what wasn't played", () => {
     let r = { ...planRoutine(context(), 20), active: 0 as number | null };
     r = leaveStep(r);
-    expect(r.steps[0].done).toBe(false);
+    expect(r.steps[0]!.done).toBe(false);
     expect(stepAfter(r, 0)).toBe(1);
     expect(stepAfter(r, 4)).toBeNull();
     for (let i = 0; i < 5; i++)
-      r = leaveStep(countPractice({ ...r, active: i }, r.steps[i].id, 40));
+      r = leaveStep(countPractice({ ...r, active: i }, r.steps[i]!.id, 40));
     expect(allDone(r)).toBe(true);
   });
 });

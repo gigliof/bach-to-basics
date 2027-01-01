@@ -22,7 +22,7 @@ describe("penOutline", () => {
           [Math.min(...ys), 0],
           [Math.max(...ys), h],
         ])
-          expect(Math.abs(found - want)).toBeLessThanOrEqual(1);
+          expect(Math.abs(found! - want!)).toBeLessThanOrEqual(1);
       }
   });
 

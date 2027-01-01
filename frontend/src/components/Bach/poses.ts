@@ -34,7 +34,7 @@ export const REST = 3;
 export function nextSurprise(recent: Pose[], random = Math.random): Pose {
   const resting = recent.slice(-REST);
   const fresh = SURPRISES.filter((p) => !resting.includes(p));
-  return fresh[Math.floor(random() * fresh.length)];
+  return fresh[Math.floor(random() * fresh.length)]!;
 }
 
 /** Beats per minute at `seconds` into the piece, at its own speed */

@@ -99,9 +99,9 @@ function keyAlter(step: string, fifths: number): number {
 function neighbour(score: Score, note: ScoreNote, by: 1 | -1, sign: number | undefined): number {
   const pitch = note.pitch!;
   const at = STEPS.indexOf(pitch.step) + by;
-  const step = STEPS[(at + 7) % 7];
+  const step = STEPS[(at + 7) % 7]!;
   const octave = pitch.octave + (at > 6 ? 1 : at < 0 ? -1 : 0);
-  const { fifths } = score.parts[note.part][note.bar];
+  const { fifths } = score.parts[note.part]![note.bar]!;
   const before = score.notes.filter(
     (n) =>
       n.part === note.part &&
@@ -127,8 +127,8 @@ function signOf(text: string) {
   for (const [, attributes, name] of ornaments.matchAll(
     /<accidental-mark\b([^>]*)>\s*([\w-]+)\s*</g
   )) {
-    const below = /placement="below"/.test(attributes) || kind === "mordent";
-    if (name in ALTERS) signs[below ? "below" : "above"] = ALTERS[name];
+    const below = /placement="below"/.test(attributes!) || kind === "mordent";
+    if (name! in ALTERS) signs[below ? "below" : "above"] = ALTERS[name!];
   }
   return { kind, signs };
 }

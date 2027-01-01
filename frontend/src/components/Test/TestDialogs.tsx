@@ -19,7 +19,7 @@ import { PassesDone } from "./PassesDone";
 
 type HandChoice = "left" | "both" | "right";
 const handsFor = (c: HandChoice): TestHand[] => (c === "both" ? ["left", "right"] : [c]);
-const choiceFor = (hands: TestHand[]): HandChoice => (hands.length === 2 ? "both" : hands[0]);
+const choiceFor = (hands: TestHand[]): HandChoice => (hands.length === 2 ? "both" : hands[0]!);
 
 // Remembered for "Try again" and the next time the setup screen opens
 let lastChoice: HandChoice = "both";
@@ -308,7 +308,7 @@ function PractiseDone({ session }: { session: PractiseSession }) {
   const { begin, end, testAgain } = usePractiseBars.getState();
   const looped = useAppStore((s) => s.loopStart !== null && s.loopEnd !== null);
   const { stretches, index, done } = session;
-  const here = stretches[index];
+  const here = stretches[index]!;
   const following = stretches[index + 1];
   const next = following && barsLabel(following.from, following.to);
   return (

@@ -172,7 +172,7 @@ describe("abcToMusicXml", () => {
     ])
       expect(xml).toContain(`<${tag}/>`);
     const doc = play(xml);
-    expect(doc.notes[2].finger).toBe(3);
+    expect(doc.notes[2]!.finger).toBe(3);
     expect(ornamentsOf(doc).size).toBe(4);
     expect(tune("(CD (EF))|")).toContain(`<slur type="start" number="2"/>`);
   });
@@ -215,7 +215,7 @@ describe("abcToMusicXml", () => {
       "C4:7680",
       "D4:8640",
     ]);
-    expect(readScore(tune("Z99999999|C|")).parts[0].length).toBeLessThan(300);
+    expect(readScore(tune("Z99999999|C|")).parts[0]!.length).toBeLessThan(300);
   });
 
   it("survives anything", () => {

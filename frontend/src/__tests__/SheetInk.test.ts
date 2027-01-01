@@ -52,17 +52,17 @@ describe("sheet ink geometry", () => {
       [110, 20, 0.5],
       [150, 60, 0.7],
     ];
-    const stroke = toStroke(pts, bars[1], { id: "s", tool: "pen", color: "red", sizePx: 4 });
+    const stroke = toStroke(pts, bars[1]!, { id: "s", tool: "pen", color: "red", sizePx: 4 });
     expect(stroke.bar).toBe(1);
     // Same layout: same pixels
     const same = placeStroke(stroke, indexBars(bars))!;
-    expect(same.points[1][0]).toBeCloseTo(150);
-    expect(same.points[1][1]).toBeCloseTo(60);
+    expect(same.points[1]![0]).toBeCloseTo(150);
+    expect(same.points[1]![1]).toBeCloseTo(60);
     expect(same.sizePx).toBeCloseTo(4);
     // Bar moved and scaled to half: the stroke goes with it
     const moved = placeStroke(stroke, indexBars([bar(1, 500, 200, 50, 40)]))!;
-    expect(moved.points[0][0]).toBeCloseTo(505);
-    expect(moved.points[1][1]).toBeCloseTo(230);
+    expect(moved.points[0]![0]).toBeCloseTo(505);
+    expect(moved.points[1]![1]).toBeCloseTo(230);
     expect(moved.sizePx).toBeCloseTo(2);
     // Bar not on screen
     expect(placeStroke(stroke, indexBars([bar(0, 0, 0)]))).toBeNull();
@@ -75,7 +75,7 @@ describe("sheet ink geometry", () => {
           [0, 0, 0.5],
           [100, 0, 0.5],
         ],
-        bars[0],
+        bars[0]!,
         { id: "s", tool: "pen", color: "ink", sizePx: 4 }
       ),
       indexBars(bars)
@@ -162,7 +162,7 @@ describe("sheet stamps", () => {
   const bars = [bar(0, 0, 0), bar(1, 100, 0), bar(2, 0, 100)];
 
   it("a stamp keeps its place and size in its bar when the score is laid out again", () => {
-    const st = toStamp(150, 40, bars[1], { id: "a", stamp: "mf", color: "ink", fontPx: 32 });
+    const st = toStamp(150, 40, bars[1]!, { id: "a", stamp: "mf", color: "ink", fontPx: 32 });
     expect(st).toMatchObject({ tool: "stamp", bar: 1, x: 0.5, y: 0.5, size: 0.4 });
     const same = placeStamp(st, indexBars(bars))!;
     expect(same.x).toBeCloseTo(150);
@@ -181,13 +181,13 @@ describe("sheet stamps", () => {
   it("hits a stamp on its glyph, and tiny ones get a finger-sized target", () => {
     const idx = indexBars(bars);
     const forte = placeStamp(
-      toStamp(50, 40, bars[0], { id: "f", stamp: "ff", color: "red", fontPx: 32 }),
+      toStamp(50, 40, bars[0]!, { id: "f", stamp: "ff", color: "red", fontPx: 32 }),
       idx
     )!;
     expect(hitsStamp(forte, 50, 40, 0)).toBe(true);
     expect(hitsStamp(forte, 90, 40, 0)).toBe(false);
     const dot = placeStamp(
-      toStamp(50, 40, bars[0], { id: "d", stamp: "staccato", color: "ink", fontPx: 32 }),
+      toStamp(50, 40, bars[0]!, { id: "d", stamp: "staccato", color: "ink", fontPx: 32 }),
       idx
     )!;
     expect(hitsStamp(dot, 56, 46, 0)).toBe(true);
@@ -196,7 +196,7 @@ describe("sheet stamps", () => {
 
   it("dragging a stamp into another bar re-anchors it there", () => {
     const placed = placeStamp(
-      toStamp(50, 40, bars[0], { id: "m", stamp: "p", color: "blue", fontPx: 32 }),
+      toStamp(50, 40, bars[0]!, { id: "m", stamp: "p", color: "blue", fontPx: 32 }),
       indexBars(bars)
     )!;
     const moved = moveStamp(placed, 80, 0, bars);
@@ -220,7 +220,7 @@ describe("sheet shapes and text", () => {
   const idx = indexBars(bars);
 
   it("a shape keeps its two points in its bar when the score is laid out again", () => {
-    const s = toShape(10, 20, 90, 60, bars[0], {
+    const s = toShape(10, 20, 90, 60, bars[0]!, {
       id: "s",
       shape: "rect",
       color: "red",
@@ -235,14 +235,17 @@ describe("sheet shapes and text", () => {
 
   it("hits a shape on its outline, not inside or away from it", () => {
     const opts = { id: "e", color: "red" as const, sizePx: 2 };
-    const ellipse = placeShape(toShape(0, 0, 80, 40, bars[0], { ...opts, shape: "ellipse" }), idx)!;
+    const ellipse = placeShape(
+      toShape(0, 0, 80, 40, bars[0]!, { ...opts, shape: "ellipse" }),
+      idx
+    )!;
     expect(hitsShape(ellipse, 40, 0, 0)).toBe(true); // top of the outline
     expect(hitsShape(ellipse, 80, 20, 0)).toBe(true); // right end
     expect(hitsShape(ellipse, 40, 20, 0)).toBe(false); // the middle
-    const rect = placeShape(toShape(0, 0, 80, 40, bars[0], { ...opts, shape: "rect" }), idx)!;
+    const rect = placeShape(toShape(0, 0, 80, 40, bars[0]!, { ...opts, shape: "rect" }), idx)!;
     expect(hitsShape(rect, 0, 20, 0)).toBe(true);
     expect(hitsShape(rect, 40, 20, 0)).toBe(false);
-    const arrow = placeShape(toShape(0, 0, 80, 0, bars[0], { ...opts, shape: "arrow" }), idx)!;
+    const arrow = placeShape(toShape(0, 0, 80, 0, bars[0]!, { ...opts, shape: "arrow" }), idx)!;
     expect(hitsShape(arrow, 40, 1, 0)).toBe(true);
     expect(hitsShape(arrow, 40, 20, 0)).toBe(false);
   });
@@ -256,7 +259,7 @@ describe("sheet shapes and text", () => {
 
   it("moving a shape into another bar re-anchors it and keeps its size", () => {
     const placed = placeShape(
-      toShape(10, 10, 30, 30, bars[0], { id: "l", shape: "line", color: "ink", sizePx: 2 }),
+      toShape(10, 10, 30, 30, bars[0]!, { id: "l", shape: "line", color: "ink", sizePx: 2 }),
       idx
     )!;
     const moved = moveShape(placed, 100, 0, bars);
@@ -267,7 +270,7 @@ describe("sheet shapes and text", () => {
   });
 
   it("a text follows its bar, can be hit on its words, and moves", () => {
-    const t = toText(20, 40, bars[0], { id: "t", text: "rit.", color: "blue", fontPx: 16 });
+    const t = toText(20, 40, bars[0]!, { id: "t", text: "rit.", color: "blue", fontPx: 16 });
     expect(t).toMatchObject({ tool: "text", text: "rit.", bar: 0, x: 0.2, y: 0.5, size: 0.2 });
     const placed = placeText(t, idx)!;
     expect(hitsText(placed, 25, 40, 0)).toBe(true);

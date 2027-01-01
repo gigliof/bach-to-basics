@@ -20,7 +20,7 @@ describe("ornamentNotes", () => {
     expect(ornamentNotes("mordent", 60, around, 2).at(-1)!.at).toBeCloseTo(0.18);
     const turn = ornamentNotes("delayed-turn", 60, around, 2);
     expect(turn[0]).toEqual({ midi: 60, at: 0 });
-    expect(turn[1].at).toBeCloseTo(2 - 4 * 0.09);
+    expect(turn[1]!.at).toBeCloseTo(2 - 4 * 0.09);
     const trill = ornamentNotes("trill", 60, around, 4);
     expect(trill.length % 2).toBe(1);
     expect(trill.length).toBeGreaterThan(35);
@@ -30,7 +30,7 @@ describe("ornamentNotes", () => {
     expect(pitches("trill", 60, around, 0.5, true)).toEqual([62, 60, 62, 60]);
     expect(pitches("trill", 60, around, 0.15, true)).toEqual([62, 60]);
     const long = ornamentNotes("trill", 60, around, 4, true);
-    expect([long[0].midi, long.at(-1)!.midi, long.length % 2]).toEqual([62, 60, 0]);
+    expect([long[0]!.midi, long.at(-1)!.midi, long.length % 2]).toEqual([62, 60, 0]);
     expect(long.at(-1)!.at).toBeLessThan(4);
     expect(ornamentNotes("trill", 60, around, 0.1, true)).toEqual([]);
     expect(pitches("mordent", 60, around, 1, true)).toEqual([60, 59, 60]);
@@ -94,7 +94,7 @@ describe("ornamentsOf", () => {
     );
     const [n] = doc.notes;
     expect(ornamentsOf(doc).size).toBe(1);
-    expect(ornamentsOf({ ...doc, notes: [{ ...n, durationTick: 60 }] }).size).toBe(0);
+    expect(ornamentsOf({ ...doc, notes: [{ ...n!, durationTick: 60 }] }).size).toBe(0);
     expect(ornamentsOf({ ...doc, musicXml: null }).size).toBe(0);
   });
 
@@ -116,7 +116,7 @@ describe("ornamentsOf", () => {
       expect(
         quick.map((t) => t.midi),
         n.id
-      ).toEqual(expect.arrayContaining([mine[1].midi]));
+      ).toEqual(expect.arrayContaining([mine[1]!.midi]));
     }
   });
 });

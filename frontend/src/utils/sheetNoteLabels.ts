@@ -8,7 +8,7 @@
  * in C major / A minor with no written accidental does the preference decide.
  */
 import { isBlackKey } from "@bach-to-basics/shared";
-import type { NoteLabelMode } from "../store/useAppStore";
+import type { NoteLabelMode } from "../store/settings";
 import type { SheetPlace } from "./scoreFix";
 
 const SHARPS = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -50,7 +50,7 @@ export function sheetNoteLabel(n: SheetNote, mode: NoteLabelMode, useFlats: bool
   if (mode === "white" && black) return "";
   if (mode === "black" && !black) return "";
   if (mode === "c_only" && n.midi % 12 !== 0) return "";
-  const name = (preferFlats(n, useFlats) ? FLATS : SHARPS)[n.midi % 12];
+  const name = (preferFlats(n, useFlats) ? FLATS : SHARPS)[n.midi % 12]!;
   return mode === "c_only" ? `${name}${Math.floor(n.midi / 12) - 1}` : name;
 }
 
@@ -58,7 +58,7 @@ export function sheetNoteLabel(n: SheetNote, mode: NoteLabelMode, useFlats: bool
 export function textColorOn(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
   if (!m) return "#fff";
-  const v = parseInt(m[1], 16);
+  const v = parseInt(m[1]!, 16);
   const lin = (c: number) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

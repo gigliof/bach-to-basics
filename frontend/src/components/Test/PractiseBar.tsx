@@ -11,7 +11,7 @@ export function PractiseBar() {
   const appMode = useAppStore((s) => s.appMode);
   if (!session || session.done) return null;
   const { steps, step, passes, memory } = session;
-  const { title, wait } = steps[step];
+  const { title, wait } = steps[step]!;
   const status = memory ? memoryStatus(passes, memory) : passesStatus(passes, wait);
   return (
     <StepBar

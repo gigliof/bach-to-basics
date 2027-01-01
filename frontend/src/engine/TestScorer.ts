@@ -90,7 +90,7 @@ export class TestScorer {
     );
     if (early !== -1) {
       const [key] = this.unmatched.splice(early, 1);
-      this.markHit(e, key.free ? at : key.at);
+      this.markHit(e, key!.free ? at : key!.at);
     }
     this.expected.push(e);
     if (!ornament) return;

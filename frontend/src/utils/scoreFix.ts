@@ -156,7 +156,7 @@ function deleteNote(score: Score, note: ScoreNote): string {
 }
 
 function setLength(score: Score, note: ScoreNote, ticks: number): string {
-  const { divisions } = barOf(score, note);
+  const { divisions } = barOf(score, note)!;
   const chord = chordOf(score, note);
   const touched = new Set(chord.map((n) => n.id));
   const gone: ScoreNote[] = [];
@@ -167,7 +167,7 @@ function setLength(score: Score, note: ScoreNote, ticks: number): string {
   }));
   let need = ticks - note.duration;
   if (need < 0) {
-    edits[edits.length - 1].text += rests(-need, note, divisions);
+    edits[edits.length - 1]!.text += rests(-need, note, divisions);
   } else {
     const { items, backup, slack } = following(score, note);
     // The rest of the voice moves along into the time it leaves empty...
@@ -233,7 +233,7 @@ export function fixedPitch(score: Score, n: ScoreNote, fix: NoteFix): Pitch | nu
   if (fix.kind === "alter") to = { ...n.pitch, alter: fix.alter };
   else if (fix.kind === "step") {
     const { step, octave } = atHeight(height(n.pitch) + fix.by);
-    to = { step, octave, alter: alterInForce(score, tieOf(score, n)[0], step, octave) };
+    to = { step, octave, alter: alterInForce(score, tieOf(score, n)[0]!, step, octave) };
   } else return null;
   const midi = midiOf(to);
   const same = to.alter === n.pitch.alter && fix.kind === "alter";
@@ -335,7 +335,7 @@ function finish(
     fix.kind === "time"
       ? after.parts.flatMap((bars, p) =>
           bars.filter((b, i) => {
-            const was = before.parts[p][i].time;
+            const was = before.parts[p]![i]!.time;
             return !b.partial && (b.time.beats !== was.beats || b.time.type !== was.type);
           })
         )
@@ -502,7 +502,7 @@ export function notesOnSheet(score: Score, places: (SheetPlace | undefined)[]): 
       p && written.get(key(p))?.filter((n) => Math.abs(n.offset - p.offset) < TICKS / 16);
     if (!near?.length) return null;
     const n = near.find((c) => !taken.has(c)) ?? near[0];
-    taken.add(n);
-    return n.id;
+    taken.add(n!);
+    return n!.id;
   });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MusicDocument } from "@bach-to-basics/shared";
-import { DEFAULT_SETTINGS, type AppSettings } from "../store/useAppStore";
+import { DEFAULT_SETTINGS, type AppSettings } from "../store/settings";
 import { CHOICES } from "../store/settingsLimits";
 import {
   clearAllData,

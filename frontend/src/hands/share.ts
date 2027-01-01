@@ -39,8 +39,8 @@ const fresh = (): HandState => ({ t: -9, low: NaN, high: NaN, held: [] });
 
 /** How hard it is for a hand to get to these keys in time, and what it is then */
 function reach(hand: HandState, t: number, keys: Placed[]): { cost: number; next: HandState } {
-  const low = keys[0].key;
-  const high = keys[keys.length - 1].key;
+  const low = keys[0]!.key;
+  const high = keys[keys.length - 1]!.key;
   // At worst it's rolled
   let cost = Math.min(8, Math.max(0, high - low - COMFORTABLE) * 6);
   if (hand.t > -9) {
@@ -104,23 +104,23 @@ export function shareNotes(notes: HandNote[]): Side[] {
             .filter((_, i) => sides[i] === side)
             .map((n) => ({ key: keyCentre(n.midi), end: n.end }));
           if (keys.length) {
-            const r = reach(before[h], t, keys);
+            const r = reach(before[h]!, t, keys);
             cost += r.cost;
             hands[h] = r.next;
           }
           return keys;
         });
-        cost += crowding(now[0], hands[1].held);
+        cost += crowding(now[0]!, hands[1].held);
         cost += crowding(
-          hands[0].held.filter((n) => !now[0].includes(n)),
-          now[1]
+          hands[0].held.filter((n) => !now[0]!.includes(n)),
+          now[1]!
         );
         // Nor where the other hand has just been: it's still in the way
         for (const h of [0, 1] as const) {
-          const other = before[1 - h];
-          if (!now[h].length || now[1 - h].length || t - other.t > JUST_NOW) continue;
+          const other = before[1 - h]!;
+          if (!now[h]!.length || now[1 - h]!.length || t - other.t > JUST_NOW) continue;
           const past = [other.low, other.high].map((key) => ({ key, end: t }));
-          cost += (h === 0 ? crowding(now[0], past) : crowding(past, now[1])) * 0.4;
+          cost += (h === 0 ? crowding(now[0]!, past) : crowding(past, now[1]!)) * 0.4;
         }
         const id = hands.map((h) => `${h.t}:${Math.round(h.low)}:${h.held.length}`).join("|");
         const known = next.get(id);
@@ -130,10 +130,10 @@ export function shareNotes(notes: HandNote[]): Side[] {
     }
     states = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, 24);
   }
-  let step = states[0].path;
+  let step = states[0]!.path;
   for (let i = chords.length - 1; i >= 0 && step; i--, step = step.before) {
     const { sides } = step;
-    chords[i].notes.forEach((n, j) => sideOf.set(n, sides[j]));
+    chords[i]!.notes.forEach((n, j) => sideOf.set(n, sides[j]!));
   }
   return notes.map((n) => sideOf.get(n)!);
 }

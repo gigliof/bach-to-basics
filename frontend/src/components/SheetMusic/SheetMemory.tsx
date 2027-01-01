@@ -28,7 +28,7 @@ export function SheetMemory({
   const session = usePractiseBars((s) => s.session);
   const peek = usePractiseBars((s) => s.peek);
   const memory = session && !session.done ? session.memory : null;
-  const hidden = (memory && session?.steps[session.step].hidden) || NONE;
+  const hidden = (memory && session?.steps[session.step]!.hidden) || NONE;
   const covers = useMemo(
     () => (hidden.length ? barCovers(hidden, bars, boxes, staves) : []),
     [hidden, bars, boxes, staves]

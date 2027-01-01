@@ -71,19 +71,19 @@ describe("hardBars", () => {
       doc
     );
     expect(first).toMatchObject({ from: 2, to: 3, start: 4, end: 8, alone: ["right"] });
-    expect(first.around).toEqual({ from: 1, to: 4, start: 2, end: 10 });
+    expect(first!.around).toEqual({ from: 1, to: 4, start: 2, end: 10 });
     // 16 notes, 3 missed
-    expect(first.score).toBe(81);
+    expect(first!.score).toBe(81);
     // The last bar has none after it
     expect(second).toMatchObject({ from: 7, to: 7 });
-    expect(second.around).toEqual({ from: 6, to: 7, start: 12, end: 16 });
+    expect(second!.around).toEqual({ from: 6, to: 7, start: 12, end: 16 });
     expect(rest).toEqual([]);
   });
 
   it("practises both hands alone when both made mistakes, and none in a test of one", () => {
     const both = { missedNotes: ["r8", "l9"] };
-    expect(hardBars(result(both), doc)[0].alone).toEqual(["right", "left"]);
-    expect(hardBars(result({ missedNotes: ["r8"] }, ["right"]), doc)[0].alone).toEqual([]);
+    expect(hardBars(result(both), doc)[0]!.alone).toEqual(["right", "left"]);
+    expect(hardBars(result({ missedNotes: ["r8"] }, ["right"]), doc)[0]!.alone).toEqual([]);
   });
 
   it("gives a wrong key to the hand it was near", () => {
@@ -106,18 +106,18 @@ describe("hardBars", () => {
     const played = { ...doc, ...playScore("x", "X", xml), musicXml: xml };
     expect(playedBars(played).map((b) => b.bar)).toEqual([0, 1, 0, 1, 2]);
     // Missed the second time round: practised where it first comes
-    const id = played.notes[3].id;
+    const id = played.notes[3]!.id;
     const [s] = hardBars(result({ missedNotes: [id] }, ["right"]), played);
     expect(s).toMatchObject({ from: 1, to: 1, start: 2.4, end: 4.8 });
     // (after it comes the repeat, not bar 3)
-    expect(s.around).toMatchObject({ from: 0, to: 1 });
+    expect(s!.around).toMatchObject({ from: 0, to: 1 });
   });
 });
 
 describe("the steps", () => {
   const stretch = (missedNotes: string[]) => hardBars(result({ missedNotes }), doc)[0];
   const titles = (missed: string[]) =>
-    practiseSteps(stretch(missed), ["left", "right"]).map((s) => s.title);
+    practiseSteps(stretch(missed)!, ["left", "right"]).map((s) => s.title);
 
   it("go from the notes to the whole of it at full speed", () => {
     expect(titles(["r8", "r12"])).toEqual([
@@ -127,7 +127,7 @@ describe("the steps", () => {
       "Bars 3-4: both hands, faster",
       "Bars 2-5: both hands, full speed",
     ]);
-    const steps = practiseSteps(stretch(["r8", "r12"]), ["left", "right"]);
+    const steps = practiseSteps(stretch(["r8", "r12"])!, ["left", "right"]);
     expect(steps.map((s) => [s.wait, s.speed])).toEqual([
       [true, 0.7],
       [false, 0.7],
@@ -150,17 +150,17 @@ describe("the steps", () => {
 
   it("keep to the hand of a one-hand test", () => {
     const [s] = hardBars(result({ missedNotes: ["r8"] }, ["right"]), doc);
-    const steps = practiseSteps(s, ["right"]);
+    const steps = practiseSteps(s!, ["right"]);
     expect(steps).toHaveLength(4);
     expect(steps.every((p) => p.hands.join() === "right")).toBe(true);
   });
 });
 
 describe("the passes", () => {
-  const [step] = practiseSteps(hardBars(result({ missedNotes: ["r8"] }), doc)[0], ["right"]);
+  const [step] = practiseSteps(hardBars(result({ missedNotes: ["r8"] }), doc)[0]!, ["right"]);
 
   it("count the clean ones, and slow down after three in a row that aren't", () => {
-    let p = freshPasses(step);
+    let p = freshPasses(step!);
     expect(passesStatus(p, false)).toBe("0 of 2 clean");
     p = afterPass(p, 92, false);
     expect(passesStatus(p, false)).toBe("92%, 1 of 2 clean");
@@ -173,12 +173,12 @@ describe("the passes", () => {
   });
 
   it("never go below half speed, nor slow down with no clock", () => {
-    let p = freshPasses(step);
+    let p = freshPasses(step!);
     for (let i = 0; i < 20; i++) p = afterPass(p, 10, false);
     expect(p.speed).toBe(0.5);
-    let w = freshPasses(step);
+    let w = freshPasses(step!);
     for (let i = 0; i < 5; i++) w = afterPass(w, 10, true);
     expect(w.speed).toBe(0.7);
-    expect(passesStatus(freshPasses(step), true)).toBe("No clock: it waits for you");
+    expect(passesStatus(freshPasses(step!), true)).toBe("No clock: it waits for you");
   });
 });

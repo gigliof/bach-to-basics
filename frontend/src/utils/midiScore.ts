@@ -36,16 +36,16 @@ function barsOf(metres: TimeSignatureEvent[], ppq: number, end: number): Bar[] |
   const bars: Bar[] = [];
   const at = (m: TimeSignatureEvent) => (m.tick * QUARTER) / ppq;
   for (let i = 0, from = 0; from < end || !bars.length;) {
-    while (metres[i + 1] && at(metres[i + 1]) <= from + 1) i++;
-    const { numerator, denominator } = metres[i];
+    while (metres[i + 1] && at(metres[i + 1]!) <= from + 1) i++;
+    const { numerator, denominator } = metres[i]!;
     if (numerator < 1 || ![1, 2, 4, 8, 16].includes(denominator)) return null;
-    const compound = inThrees(metres[i]);
+    const compound = inThrees(metres[i]!);
     const unit = (QUARTER * 4) / denominator;
     const beat = compound ? unit * 3 : Math.min(unit, QUARTER);
     let to = from + numerator * unit;
     let metre = `${numerator}/${denominator}`;
     // Cut short by the next metre: a bar of its own length
-    const change = metres[i + 1] ? at(metres[i + 1]) : Infinity;
+    const change = metres[i + 1] ? at(metres[i + 1]!) : Infinity;
     if (change < to - 1) {
       const type = [4, 8, 16].find((t) => (change - from) % ((QUARTER * 4) / t) === 0);
       if (type) {
@@ -81,7 +81,7 @@ function gateOf(notes: { start: number; end: number; hand: Hand }[]): number {
   }
   if (shares.length < notes.length * 0.1) return 1;
   shares.sort((a, b) => a - b);
-  return shares[Math.floor(shares.length / 2)];
+  return shares[Math.floor(shares.length / 2)]!;
 }
 
 /** The file's key, unless it's the C major of a file that doesn't say */
@@ -117,7 +117,7 @@ export function sheetOf(doc: MusicDocument, composer: string | null = null): str
       start: n.startTick / doc.ppq,
       end: (n.startTick + Math.max(1, n.durationTick)) / doc.ppq,
       velocity: n.velocity,
-      hand: hands[i],
+      hand: hands[i]!,
     }))
     .sort((a, b) => a.start - b.start || a.midi - b.midi);
   // A key struck again while it's held: the first one ends there
@@ -151,11 +151,11 @@ export function sheetOf(doc: MusicDocument, composer: string | null = null): str
   const abc = toAbc({
     title: doc.title,
     composer,
-    notes: placed.filter((n) => n.tick < bars[bars.length - 1].to),
+    notes: placed.filter((n) => n.tick < bars[bars.length - 1]!.to),
     grid: { bars, triplets, gate: gateOf(notes) },
     fifths,
     minor: key.scale === "minor",
-    bpm: Math.round(((doc.tempoMap[0]?.bpm ?? 120) * QUARTER) / bars[0].beat),
+    bpm: Math.round(((doc.tempoMap[0]?.bpm ?? 120) * QUARTER) / bars[0]!.beat),
   });
   return abcToMusicXml(abc)?.xml ?? null;
 }
@@ -183,7 +183,7 @@ export function withSheet(doc: MusicDocument): MusicDocument {
   );
   if (!heard) return { ...doc, musicXml: sheetOf(doc) };
   // Its clock starts at the first beat
-  const moved = heard.notes[0].startSeconds - doc.notes[0].startSeconds;
+  const moved = heard.notes[0]!.startSeconds - doc.notes[0]!.startSeconds;
   return {
     ...heard,
     sourceType: "midi",

@@ -116,11 +116,11 @@ function alternate<T>(lists: T[][]): T[] {
 
 /** The grade's exercises: those never played first, then the longest ago */
 function exerciseChoices({ level, hands, log }: RoutineContext, label: string): Choice[] {
-  const grade = EXERCISE_LEVELS[level];
+  const grade = EXERCISE_LEVELS[level]!;
   const options = { octaves: grade.octaves, hands, minorForm: "harmonic" } as const;
   const { scales, arpeggios } = levelExercises(grade, options);
   const { triad, broken, seventh } = levelChords(grade, options);
-  const { five, wide } = keyPatterns({ tonic: grade.major[0], mode: "major" }, options);
+  const { five, wide } = keyPatterns({ tonic: grade.major[0]!, mode: "major" }, options);
   // The hand opens to a sixth once it goes over two octaves
   const patterns = grade.octaves === 1 ? five : wide;
   const last = lastPractised(log);
@@ -144,7 +144,7 @@ function studyChoices({ level, log, today }: RoutineContext): Choice[] {
   const studies = STUDIES.filter((s) => s.level === STUDY_LEVEL[level]).map((spec) => {
     const id = studyId(spec);
     const days = Object.keys(log)
-      .filter((day) => (log[day][id] ?? 0) >= DONE_SECONDS)
+      .filter((day) => (log[day]![id] ?? 0) >= DONE_SECONDS)
       .sort();
     return { spec, id, days: days.length, last: days.at(-1) ?? "" };
   });
@@ -189,7 +189,7 @@ function earChoices({ level, log }: RoutineContext): Choice[] {
     id: earTrainingId(value),
     spec: { kind: "ear", ear: value, level },
     title: `${label} by ear`,
-    detail: `Ear training · ${EXERCISE_LEVELS[level].label}`,
+    detail: `Ear training · ${EXERCISE_LEVELS[level]!.label}`,
   })).sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""));
 }
 
@@ -277,10 +277,10 @@ export function planRoutine(
 
 /** Something else for a step: the next on offer, round to the first again */
 export function swapStep(routine: Routine, index: number, ctx: RoutineContext): Routine {
-  const step = routine.steps[index];
+  const step = routine.steps[index]!;
   const choices = choicesFor(step.slot, ctx, others(routine.steps, step));
   if (!choices.length) return routine;
-  const choice = choices[(choices.findIndex((c) => c.id === step.id) + 1) % choices.length];
+  const choice = choices[(choices.findIndex((c) => c.id === step.id) + 1) % choices.length]!;
   const swapped: RoutineStep = {
     slot: step.slot,
     ...choice,

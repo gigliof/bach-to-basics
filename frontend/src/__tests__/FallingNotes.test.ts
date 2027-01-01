@@ -173,10 +173,10 @@ describe("the effect at the keys", () => {
     r.tick(1);
     r.tick(1.5);
     expect(effects.strike).toHaveBeenCalledTimes(1);
-    expect(effects.strike.mock.calls[0].slice(0, 2)).toEqual(["a", 60]);
+    expect(effects.strike.mock.calls[0]!.slice(0, 2)).toEqual(["a", 60]);
     expect(effects.release).not.toHaveBeenCalled();
     r.tick(2);
-    expect(effects.release.mock.calls[0][0]).toBe("a");
+    expect(effects.release.mock.calls[0]![0]).toBe("a");
   });
 
   it("stays away when it's off, and in a still frame until playback starts", async () => {

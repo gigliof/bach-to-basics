@@ -167,7 +167,7 @@ export const SCORE =
 
 /** The number of the nth note written with a pitch in a bar */
 export const find = (xml: string, bar: number, name: string, nth = 0) =>
-  readScore(xml).notes.filter((n) => n.bar === bar && n.pitch && pitchLabel(n.pitch) === name)[nth]
+  readScore(xml).notes.filter((n) => n.bar === bar && n.pitch && pitchLabel(n.pitch) === name)[nth]!
     .id;
 export const written = (xml: string, bar: number, voice = "1") =>
   readScore(xml)

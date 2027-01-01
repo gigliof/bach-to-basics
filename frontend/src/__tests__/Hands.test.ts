@@ -91,7 +91,7 @@ describe("assignHands", () => {
   /** The left hand's keys and the right's, both at once, in quick notes */
   const together = (left: number[], right: number[]) => {
     const notes = left.flatMap((low, i) =>
-      [low, right[i]].map((m) => note(m, i * 0.15, (i + 1) * 0.15, "unknown"))
+      [low, right[i]].map((m) => note(m!, i * 0.15, (i + 1) * 0.15, "unknown"))
     );
     return assignHands(notes).filter((side, i) => side !== (i % 2 ? "right" : "left")).length;
   };
@@ -151,8 +151,8 @@ describe("assignFingers", () => {
     const notes = [note(64, 0, 5), note(67, 2, 4)];
     const { right } = planMotions(notes);
     const [low, high] = right!.notes;
-    expect(high.finger).toBeGreaterThan(low.finger);
-    expect(low.up).toBe(5);
+    expect(high!.finger).toBeGreaterThan(low!.finger);
+    expect(low!.up).toBe(5);
   });
 
   it("keeps the song's own fingers", () => {
@@ -160,7 +160,7 @@ describe("assignFingers", () => {
     expect(fingers(notes)).toEqual([2, 3]);
     // Also an unusual one between others
     const edited = line([67, 69, 71, 72], 0.25);
-    edited[1].finger = 4;
+    edited[1]!.finger = 4;
     expect(fingers(edited)[1]).toBe(4);
   });
 
@@ -209,7 +209,7 @@ describe("the motion", () => {
     const down = [...left!.notes].sort((a, b) => a.midi - b.midi).map((n) => n.down);
     expect(down[0]).toBeLessThan(1);
     expect(down[2]).toBeGreaterThan(1);
-    expect(down[2] - down[0]).toBeLessThanOrEqual(0.14);
+    expect(down[2]! - down[0]!).toBeLessThanOrEqual(0.14);
     expect(worstMiss(tenth)).toBeLessThan(4);
   });
 
@@ -231,7 +231,7 @@ describe("the motion", () => {
   it("lifts the finger between repeated notes", () => {
     const { right } = planMotions([note(64, 0, 0.5), note(64, 0.5, 1)]);
     const [first] = right!.notes;
-    const press = (t: number) => right!.at(t).press[first.finger];
+    const press = (t: number) => right!.at(t).press[first!.finger];
     expect(press(0.25)).toBeGreaterThan(0.95);
     expect(press(0.44)).toBeLessThan(0.5);
     expect(press(0.6)).toBeGreaterThan(0.95);

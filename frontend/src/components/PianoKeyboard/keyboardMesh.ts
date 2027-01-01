@@ -176,8 +176,8 @@ function keyGeometry(width: number, length: number, height: number, radius: numb
     curveSegments: 4,
   });
   const { position, uv } = geometry.attributes;
-  for (let i = 0; i < position.count; i++)
-    uv.setXY(i, position.getX(i) / width + 0.5, 1 + position.getY(i) / length);
+  for (let i = 0; i < position!.count; i++)
+    uv!.setXY(i, position!.getX(i) / width + 0.5, 1 + position!.getY(i) / length);
   // From drawn flat (y back, z up) to lying down
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, -height, 0);

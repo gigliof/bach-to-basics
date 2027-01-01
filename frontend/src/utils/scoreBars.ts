@@ -60,7 +60,7 @@ const barCount = (score: Score) => Math.max(0, ...score.parts.map((p) => p.lengt
 function linesOf(score: Score): number[] {
   const lines = [0];
   for (let i = 0; i < barCount(score); i++)
-    lines.push(lines[i] + Math.max(...score.parts.map((p) => (p[i] ? barSpan(p[i]) : 0))));
+    lines.push(lines[i]! + Math.max(...score.parts.map((p) => (p[i] ? barSpan(p[i]!) : 0))));
   return lines;
 }
 
@@ -92,23 +92,23 @@ function layOut(score: Score, from: number | null, by: 1 | -1): Layout {
   const first = Math.max(chosen, 1) - 1;
   const whole = first === 0;
   const barAt = (i: number) => score.parts.find((p) => p[i])![i];
-  const shift = by * beatTicks(barAt(chosen).time);
-  const start = lines[first];
-  const closing = lines[count];
+  const shift = by * beatTicks(barAt(chosen)!.time);
+  const start = lines[first]!;
+  const closing = lines[count]!;
 
   type Line = Pick<Cell, "at" | "time" | "sources">;
-  const cells: Line[] = [{ at: start, time: barAt(first).time, sources: [first] }];
+  const cells: Line[] = [{ at: start, time: barAt(first)!.time, sources: [first] }];
   for (let i = first + 1; i < count; i++) {
-    const at = lines[i] + shift;
-    const { time } = barAt(i);
+    const at = lines[i]! + shift;
+    const { time } = barAt(i)!;
     if (at > start + NEAR) cells.push({ at, time, sources: [i] });
     else {
-      cells[0].sources.push(i);
-      cells[0].time = time;
+      cells[0]!.sources.push(i);
+      cells[0]!.time = time;
     }
   }
   let end = closing + shift;
-  const last = barAt(count - 1).time;
+  const last = barAt(count - 1)!.time;
   if (end < closing - NEAR) {
     if (end > start + NEAR) cells.push({ at: end, time: last, sources: [] });
     end = (end > start + NEAR ? end : start) + nominal({ time: last });
@@ -116,7 +116,7 @@ function layOut(score: Score, from: number | null, by: 1 | -1): Layout {
 
   // The first bar has more than its time now: what's over is an upbeat
   const gap = (cells[1]?.at ?? end) - start;
-  const time = whole ? cells[0].time : barAt(chosen).time;
+  const time = whole ? cells[0]!.time : barAt(chosen)!.time;
   const bar = nominal({ time });
   if (gap > (whole ? bar : 2 * bar - 1) + NEAR)
     cells.splice(1, 0, { at: start + gap - bar, time, sources: [] });
@@ -130,8 +130,9 @@ function layOut(score: Score, from: number | null, by: 1 | -1): Layout {
   const laid = cells.map((c, i): Cell => {
     const next = cells[i + 1];
     const length = (next?.at ?? end) - c.at;
-    const source = c.sources.length === 1 ? barAt(c.sources[0]) : null;
-    const asItWas = source && Math.abs(lines[source.index + 1] - lines[source.index] - length) < 1;
+    const source = c.sources.length === 1 ? barAt(c.sources[0]!) : null;
+    const asItWas =
+      source && Math.abs(lines[source.index + 1]! - lines[source.index]! - length) < 1;
     const short = length < nominal(c) - NEAR;
     const partial = short && ((whole && i === 0) || (!!asItWas && source.partial));
     const fits = partial || asItWas || Math.abs(length - nominal(c)) < NEAR;
@@ -140,7 +141,7 @@ function layOut(score: Score, from: number | null, by: 1 | -1): Layout {
       end: c.at + length,
       time: fits ? c.time : timeOf(length, c.time.type),
       partial,
-      closes: next ? (next.sources.length ? next.sources[0] - 1 : null) : count - 1,
+      closes: next ? (next.sources.length ? next.sources[0]! - 1 : null) : count - 1,
     };
   });
   return { cells: laid, lines, first };
@@ -156,7 +157,7 @@ function timeOf(length: number, type: number): Time {
 
 const lastSound = (score: Score, lines: number[]) =>
   score.notes.reduce(
-    (t, n) => (n.pitch ? Math.max(t, lines[n.bar] + n.offset + n.duration) : t),
+    (t, n) => (n.pitch ? Math.max(t, lines[n.bar]! + n.offset + n.duration) : t),
     0
   );
 
@@ -207,7 +208,7 @@ function readPart(score: Score, bars: ScoreBar[], lines: number[], divisions: nu
   };
 
   for (const bar of bars) {
-    const start = lines[bar.index];
+    const start = lines[bar.index]!;
     const scale = (text: string) =>
       bar.divisions === divisions
         ? text
@@ -326,11 +327,11 @@ const withoutMarks = (text: string, marks: string[]) =>
 
 function join(run: Extract<Event, { kind: "notes" }>[]): Event {
   const [head] = run;
-  const tail = run[run.length - 1];
+  const tail = run[run.length - 1]!;
   return {
-    ...head,
-    duration: tail.at + tail.duration - head.at,
-    tones: head.tones.map((t) => {
+    ...head!,
+    duration: tail.at + tail.duration - head!.at,
+    tones: head!.tones.map((t) => {
       const later = run.slice(1).map((e) => e.tones.find((u) => u.pitch === t.pitch)!);
       return {
         ...t,
@@ -338,7 +339,7 @@ function join(run: Extract<Event, { kind: "notes" }>[]): Event {
           t.text,
           later.flatMap((u) => marksOf(u.text))
         ),
-        start: later[later.length - 1].start,
+        start: later[later.length - 1]!.start,
       };
     }),
   };
@@ -347,7 +348,7 @@ function join(run: Extract<Event, { kind: "notes" }>[]): Event {
 function joined(events: Event[], isOld: (at: number) => boolean): Event[] {
   const out: Event[] = [];
   for (let i = 0; i < events.length; i++) {
-    const e = events[i];
+    const e = events[i]!;
     if (e.kind === "silence") {
       let end = e.at + e.duration;
       for (let next = events[i + 1]; next?.kind === "silence"; next = events[i + 1]) {
@@ -361,12 +362,12 @@ function joined(events: Event[], isOld: (at: number) => boolean): Event[] {
       continue;
     }
     let to = i;
-    while (heldInto(events[to], events[to + 1])) to++;
+    while (heldInto(events[to]!, events[to + 1])) to++;
     const run = events.slice(i, to + 1) as Extract<Event, { kind: "notes" }>[];
     const over = run.slice(1).some((r) => isOld(r.at));
     const length = run.reduce((sum, r) => sum + r.duration, 0);
     // (a tuplet's notes only where they make one of its values)
-    if (over && (run[0].ratio === 1 || writtenValue(length * run[0].ratio))) {
+    if (over && (run[0]!.ratio === 1 || writtenValue(length * run[0]!.ratio))) {
       out.push(join(run));
       i = to;
     } else out.push(e);
@@ -458,14 +459,14 @@ export const moveBars = (score: Score, from: number | null, by: 1 | -1): string 
   rebar(score, layOut(score, from, by));
 
 function rebar(score: Score, { cells, lines, first }: Layout): string {
-  const closing = lines[lines.length - 1];
-  const end = cells[cells.length - 1].end;
+  const closing = lines[lines.length - 1]!;
+  const end = cells[cells.length - 1]!.end;
   const old = lines.slice(first + 1);
   const near = (list: number[]) => (at: number) => list.some((l) => Math.abs(l - at) < NEAR);
   const isOld = near(old);
   const cellAt = (at: number) => {
     let i = cells.length - 1;
-    while (i > 0 && cells[i].at > at + NEAR) i--;
+    while (i > 0 && cells[i]!.at > at + NEAR) i--;
     return i;
   };
   let id = Math.max(-1, ...score.notes.map((n) => n.id)) + 1;
@@ -485,7 +486,7 @@ function rebar(score: Score, { cells, lines, first }: Layout): string {
         const like =
           last.kind === "silence"
             ? last.like
-            : last.kind === "notes" && score.byId.get(last.tones[0].id!);
+            : last.kind === "notes" && score.byId.get(last.tones[0]!.id!);
         if (like)
           events.push({ kind: "silence", at: closing, duration: end - closing, like, text: null });
       }
@@ -493,20 +494,20 @@ function rebar(score: Score, { cells, lines, first }: Layout): string {
         const i = cellAt(e.at);
         if (e.kind === "sign" || (e.kind === "notes" && e.grace)) {
           const text = e.kind === "sign" ? e.text : e.tones.map((t) => t.text).join("");
-          pieces[i].push({ at: Math.min(e.at, cells[i].end), duration: 0, text });
+          pieces[i]!.push({ at: Math.min(e.at, cells[i]!.end), duration: 0, text });
           continue;
         }
         // Where it's cut, by the new lines
         const stop = Math.min(e.at + e.duration, end);
         const cuts: { cell: number; at: number; duration: number }[] = [];
         for (let c = i, at = e.at; at < stop - NEAR && c < cells.length; c++) {
-          const to = c === cells.length - 1 ? stop : Math.min(stop, cells[c].end);
+          const to = c === cells.length - 1 ? stop : Math.min(stop, cells[c]!.end);
           cuts.push({ cell: c, at, duration: to - at });
           at = to;
         }
         if (e.kind === "silence") {
           for (const { cell, at, duration } of cuts) {
-            const { at: start, end: stop, time, partial } = cells[cell];
+            const { at: start, end: stop, time, partial } = cells[cell]!;
             const voice = partOf(e.like.text, "voice");
             const staff = partOf(e.like.text, "staff");
             // An upbeat is the end of a bar
@@ -518,21 +519,21 @@ function rebar(score: Score, { cells, lines, first }: Layout): string {
                 : duration > stop - start - NEAR
                   ? restBar(duration, voice, staff, isHidden(e.like), div)
                   : silence(into, duration, compound, e.like, div);
-            pieces[cell].push({ at, duration, text });
+            pieces[cell]!.push({ at, duration, text });
           }
           continue;
         }
         const same = cuts.length === 1 && writtenValue(e.duration * e.ratio);
         const changed = cuts.length > 1 || !stream.events.includes(e);
         if (!changed) {
-          pieces[i].push({ ...cuts[0], text: e.tones.map((t) => t.text).join("") });
+          pieces[i]!.push({ ...cuts[0]!, text: e.tones.map((t) => t.text).join("") });
           continue;
         }
         const parts = cuts.flatMap(({ cell, at, duration }) => {
           let now = at;
           const values = same
             ? [e.duration * e.ratio]
-            : valuesOf(duration * e.ratio, at - cells[cell].at, cell);
+            : valuesOf(duration * e.ratio, at - cells[cell]!.at, cell);
           return values.map((value) => {
             const part = { cell, at: now, duration: value / e.ratio, value };
             now += part.duration;
@@ -549,19 +550,22 @@ function rebar(score: Score, { cells, lines, first }: Layout): string {
               )
             )
             .join("");
-          pieces[cell].push({ at, duration, text });
+          pieces[cell]!.push({ at, duration, text });
         });
       }
       return pieces;
     });
 
     const opening = (i: number) => {
-      const at = score.xml.lastIndexOf("<measure", all[i].from);
-      return { at, number: Number(/\bnumber="(\d+)"/.exec(score.xml.slice(at, all[i].from))?.[1]) };
+      const at = score.xml.lastIndexOf("<measure", all[i]!.from);
+      return {
+        at,
+        number: Number(/\bnumber="(\d+)"/.exec(score.xml.slice(at, all[i]!.from))?.[1]),
+      };
     };
     const { at: start, number: was } = opening(first);
-    let number = first === 0 ? (cells[0].partial ? 0 : 1) : was || first + 1;
-    let previous = first > 0 ? all[first - 1].time : null;
+    let number = first === 0 ? (cells[0]!.partial ? 0 : 1) : was || first + 1;
+    let previous = first > 0 ? all[first - 1]!.time : null;
     const sign = (time: Time) => {
       const own = all.find(
         (b) => sameTime(b.time, time) && b.attributes.some((a) => has(a.text, "time"))
@@ -609,7 +613,7 @@ function rebar(score: Score, { cells, lines, first }: Layout): string {
         now = to;
       };
       for (const pieces of placed) {
-        const mine = pieces[i];
+        const mine = pieces[i]!;
         if (!mine.length) continue;
         go(cell.at);
         for (const piece of mine) {
@@ -636,7 +640,7 @@ function rebar(score: Score, { cells, lines, first }: Layout): string {
       number++;
       return `${open}${xml}</measure>`;
     });
-    const last = all[all.length - 1];
+    const last = all[all.length - 1]!;
     return {
       from: start,
       to: last.to + "</measure>".length,
@@ -719,31 +723,31 @@ export function scaleValues(before: Score, by: 2 | 0.5): string {
   const count = lines.length - 1;
   const bars = lines.slice(0, count).map((_, i) => before.parts.find((p) => p[i])![i]);
   const starts: { at: number; time: Time }[] = [];
-  const [{ time: first, partial }] = bars;
+  const { time: first, partial } = bars[0]!;
   let from = 0;
   if (partial) {
-    from = lines[1];
+    from = lines[1]!;
     const upbeat = from % nominal({ time: first });
     if (upbeat > NEAR) starts.push({ at: 0, time: first });
     for (let at = upbeat; at < from - NEAR; at += nominal({ time: first }))
       starts.push({ at, time: first });
   }
   for (let i = partial ? 1 : 0; i < count; i++) {
-    const { time } = bars[i];
-    if (i + 1 < count && sameTime(bars[i + 1].time, time)) continue;
-    for (let at = from; at < lines[i + 1] - NEAR; at += nominal({ time }))
+    const { time } = bars[i]!;
+    if (i + 1 < count && sameTime(bars[i + 1]!.time, time)) continue;
+    for (let at = from; at < lines[i + 1]! - NEAR; at += nominal({ time }))
       starts.push({ at, time });
-    from = lines[i + 1];
+    from = lines[i + 1]!;
   }
   let end = Math.max(
-    lines[count],
-    starts[starts.length - 1].at + nominal(starts[starts.length - 1])
+    lines[count]!,
+    starts[starts.length - 1]!.at + nominal(starts[starts.length - 1]!)
   );
 
   // Bars at the end with nothing left in them go, unless they were like that
   const sounds = lastSound(score, lines);
-  if (lines[count - 1] < sounds - NEAR)
-    while (starts.length > 1 && starts[starts.length - 1].at > sounds - NEAR)
+  if (lines[count - 1]! < sounds - NEAR)
+    while (starts.length > 1 && starts[starts.length - 1]!.at > sounds - NEAR)
       end = starts.pop()!.at;
 
   const cells = starts.map(({ at, time }, i): Cell => {
@@ -754,7 +758,7 @@ export function scaleValues(before: Score, by: 2 | 0.5): string {
       at,
       end: to,
       time: short && i ? timeOf(to - at, time.type) : time,
-      sources: bars.flatMap((_, b) => (lines[b] > at - NEAR && lines[b] < to - NEAR ? [b] : [])),
+      sources: bars.flatMap((_, b) => (lines[b]! > at - NEAR && lines[b]! < to - NEAR ? [b] : [])),
       closes: i + 1 === starts.length ? count - 1 : closes >= 0 ? closes : null,
       partial: short && i === 0,
     };
@@ -795,22 +799,22 @@ export function recount(
   const tickAt = (at: number) => {
     if (!starts) return toTicks(at);
     let i = starts.length - 1;
-    while (i > 0 && was[i] > at + NEAR) i--;
-    return Math.round(starts[i] + toTicks(at - was[i]));
+    while (i > 0 && was[i]! > at + NEAR) i--;
+    return Math.round(starts[i]! + toTicks(at - was[i]!));
   };
   const signatures: TimeSignatureEvent[] = [];
   let short = false;
-  after.parts[0].forEach((bar, i) => {
+  after.parts[0]!.forEach((bar, i) => {
     const last = signatures[signatures.length - 1];
     const { beats, type } = bar.time;
     // Said again after an upbeat, so the bars are counted from there
     if (short || last?.numerator !== beats || last.denominator !== type)
       signatures.push({
-        tick: i ? tickAt(now[i]) * scale : 0,
+        tick: i ? tickAt(now[i]!) * scale : 0,
         numerator: beats,
         denominator: type,
       });
-    short = Math.abs((now[i + 1] - now[i]) * scale - nominal(bar)) > 1;
+    short = Math.abs((now[i + 1]! - now[i]!) * scale - nominal(bar)) > 1;
   });
   return signatures;
 }
@@ -853,15 +857,15 @@ export function marksWithMusic(
   scale = scale ? 2 ** Math.round(Math.log2(scale)) : 1;
   const from = linesOf(readScore(was.musicXml)).map((l) => l * scale);
   const to = linesOf(readScore(now.musicXml));
-  if (from.length === to.length && from.every((l, i) => Math.abs(l - to[i]) < NEAR)) return marks;
+  if (from.length === to.length && from.every((l, i) => Math.abs(l - to[i]!) < NEAR)) return marks;
   return marks.map((mark) => {
-    const start = from[mark.bar];
-    const length = from[mark.bar + 1] - start;
+    const start = from[mark.bar]!;
+    const length = from[mark.bar + 1]! - start;
     if (!(length > 0)) return mark;
     const at = start + Math.min(Math.max(acrossBar(mark), 0), 1) * length;
     let bar = to.length - 2;
-    while (bar > 0 && to[bar] > at + NEAR) bar--;
-    const size = to[bar + 1] - to[bar];
-    return size > 0 ? moveMark(mark, bar, (x) => (start + x * length - to[bar]) / size) : mark;
+    while (bar > 0 && to[bar]! > at + NEAR) bar--;
+    const size = to[bar + 1]! - to[bar]!;
+    return size > 0 ? moveMark(mark, bar, (x) => (start + x * length - to[bar]!) / size) : mark;
   });
 }

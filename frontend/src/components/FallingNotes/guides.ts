@@ -52,7 +52,7 @@ class TextPool {
 
   /** Hide those not used since start() */
   finish() {
-    for (let i = this.used; i < this.texts.length; i++) this.texts[i].visible = false;
+    for (let i = this.used; i < this.texts.length; i++) this.texts[i]!.visible = false;
   }
 }
 
@@ -64,9 +64,9 @@ export class MeasureNumbers {
   draw(starts: number[], m: Moment) {
     this.pool.start();
     for (let i = 0; i < starts.length; i++) {
-      const until = starts[i] - m.seconds;
+      const until = starts[i]! - m.seconds;
       if (until < -0.5 || until > m.viewportSeconds + 0.5) continue;
-      const y = yOf(starts[i], m);
+      const y = yOf(starts[i]!, m);
       if (y < -15 || y > m.height + 15) continue;
       if (!this.pool.put(String(i + 1), y - 10)) break;
     }

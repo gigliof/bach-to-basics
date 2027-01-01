@@ -19,7 +19,7 @@ async function encode({ channels, sampleRate }: Mp3Request): Promise<Uint8Array<
   encoder.configure({ channels: channels.length === 1 ? 1 : 2, sampleRate, bitrate: BITRATE });
   const mp3: Uint8Array<ArrayBuffer>[] = [];
   // A second at a time. What it gives is its own memory, used again: copied
-  for (let from = 0; from < channels[0].length; from += sampleRate)
+  for (let from = 0; from < channels[0]!.length; from += sampleRate)
     mp3.push(
       new Uint8Array(encoder.encode(channels.map((c) => c.subarray(from, from + sampleRate))))
     );

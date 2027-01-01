@@ -9,7 +9,7 @@ import { FINGERS, type FingerNumber, type Side } from "./kinematics";
 const WIDEST = 9.5;
 
 const spanOf = (notes: HandNote[]) =>
-  notes.length ? keyCentre(notes[notes.length - 1].midi) - keyCentre(notes[0].midi) : 0;
+  notes.length ? keyCentre(notes[notes.length - 1]!.midi) - keyCentre(notes[0]!.midi) : 0;
 
 /**
  * The hand of each note. The song's own hands, unless some notes have none or
@@ -78,21 +78,21 @@ function middles(chords: Chord[]): number[] {
   let first = 0;
   let end = 0;
   return chords.map(({ t }) => {
-    while (chords[first].t < t - AROUND_SECONDS) first++;
-    while (end < chords.length && chords[end].t <= t + AROUND_SECONDS) end++;
+    while (chords[first]!.t < t - AROUND_SECONDS) first++;
+    while (end < chords.length && chords[end]!.t <= t + AROUND_SECONDS) end++;
     let low = Infinity;
     let high = -Infinity;
     for (let i = first; i < end; i++) {
-      const { notes } = chords[i];
-      low = Math.min(low, notes[0].midi);
-      high = Math.max(high, notes[notes.length - 1].midi);
+      const { notes } = chords[i]!;
+      low = Math.min(low, notes[0]!.midi);
+      high = Math.max(high, notes[notes.length - 1]!.midi);
     }
     return MIDDLE * (1 - AROUND) + ((low + high) / 2) * AROUND;
   });
 }
 
 const sameKeys = (a: HandNote[], b: HandNote[]) =>
-  a.length === b.length && a.every((n, i) => n.midi === b[i].midi);
+  a.length === b.length && a.every((n, i) => n.midi === b[i]!.midi);
 
 /** How hard these notes are for a hand, coming from what it played last */
 function handCost(mine: HandNote[], t: number, centre: number, last: Chord): number {
@@ -102,14 +102,14 @@ function handCost(mine: HandNote[], t: number, centre: number, last: Chord): num
   let cost = span > 9 ? 60 : span > 7.2 ? 19 : 0;
   cost += moved * MOVE + (Math.max(0, moved - 7) * JUMPED) / clamp(gap, 0.12, 1);
   if (mine.length > 1 && gap < DOUBLES_SECONDS && !sameKeys(mine, last.notes)) {
-    const octave = mine.length === 2 && mine[1].midi - mine[0].midi === 12;
+    const octave = mine.length === 2 && mine[1]!.midi - mine[0]!.midi === 12;
     const width = Math.max(0, span - 1.5) * (octave ? OCTAVE : 1);
     cost += DOUBLES * (1 - gap / DOUBLES_SECONDS) * width;
   }
   return cost;
 }
 
-const middleOf = (notes: HandNote[]) => (notes[0].midi + notes[notes.length - 1].midi) / 2;
+const middleOf = (notes: HandNote[]) => (notes[0]!.midi + notes[notes.length - 1]!.midi) / 2;
 
 function splitByPitch(notes: HandNote[]): Side[] {
   const chords = chordsOf(notes);
@@ -134,7 +134,7 @@ function splitByPitch(notes: HandNote[]): Side[] {
           centre[side] = middleOf(mine);
           last[side] = { t, notes: mine };
           for (const n of mine) {
-            cost += Math.max(0, side ? middle[i] - n.midi : n.midi - middle[i]) * BEYOND;
+            cost += Math.max(0, side ? middle[i]! - n.midi : n.midi - middle[i]!) * BEYOND;
             const others = recent.filter((r) => r.side !== side);
             if (others.some((r) => r.midi === n.midi && r.t > t - TAKEN_SECONDS)) cost += TAKEN;
             for (const r of others) {
@@ -157,10 +157,10 @@ function splitByPitch(notes: HandNote[]): Side[] {
     states = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, 40);
   });
   const sideOf = new Map<HandNote, Side>();
-  let step = states[0].path;
+  let step = states[0]!.path;
   for (let i = chords.length - 1; i >= 0 && step; i--, step = step.before) {
     const { left } = step;
-    chords[i].notes.forEach((n, j) => sideOf.set(n, j < left ? "left" : "right"));
+    chords[i]!.notes.forEach((n, j) => sideOf.set(n, j < left ? "left" : "right"));
   }
   return notes.map((n) => sideOf.get(n) ?? "right");
 }
@@ -170,9 +170,9 @@ export function withoutDoubles(notes: HandNote[]): HandNote[] {
   const kept: HandNote[] = [];
   for (const n of notes) {
     let i = kept.length - 1;
-    while (i >= 0 && n.start - kept[i].start <= TOGETHER && kept[i].midi !== n.midi) i--;
-    if (i < 0 || n.start - kept[i].start > TOGETHER) kept.push(n);
-    else if (n.end > kept[i].end) kept[i] = { ...kept[i], end: n.end };
+    while (i >= 0 && n.start - kept[i]!.start <= TOGETHER && kept[i]!.midi !== n.midi) i--;
+    if (i < 0 || n.start - kept[i]!.start > TOGETHER) kept.push(n);
+    else if (n.end > kept[i]!.end) kept[i] = { ...kept[i]!, end: n.end };
   }
   return kept;
 }
@@ -185,13 +185,13 @@ export function nearestOthers(chords: Chord[], others: HandNote[], s: number): (
   const longest = others.reduce((most, n) => Math.max(most, n.end - n.start), 0);
   let first = 0;
   return chords.map(({ t, notes }) => {
-    while (first < others.length && others[first].start < t - longest - 0.2) first++;
+    while (first < others.length && others[first]!.start < t - longest - 0.2) first++;
     const until = Math.max(t + 0.3, ...notes.map((n) => n.end));
     const inner = Math.min(...notes.map((n) => keyCentre(n.midi) * s));
     let nearest: number | null = null;
-    for (let i = first; i < others.length && others[i].start < until; i++) {
-      if (others[i].end < t - 0.1) continue;
-      const key = keyCentre(others[i].midi) * s;
+    for (let i = first; i < others.length && others[i]!.start < until; i++) {
+      if (others[i]!.end < t - 0.1) continue;
+      const key = keyCentre(others[i]!.midi) * s;
       // Beyond this hand's own keys there's no making room
       if (key < inner && inner - key < 6 && (nearest === null || key > nearest)) nearest = key;
     }
@@ -221,11 +221,11 @@ export function awkwardness(at: number[], fingers: FingerNumber[]): number {
   let cost = 0;
   fingers.forEach((f, i) => {
     for (let j = 0; j < i; j++) {
-      const d = at[i] - at[j];
-      const most = largest(fingers[j], f);
-      cost += Math.abs(d - comfortable(fingers[j], f)) * 0.5;
+      const d = at[i]! - at[j]!;
+      const most = largest(fingers[j]!, f);
+      cost += Math.abs(d - comfortable(fingers[j]!, f)) * 0.5;
       if (d > most) cost += (d - most) * 8;
-      if (d < (f - fingers[j]) * 0.45) cost += 3;
+      if (d < (f - fingers[j]!) * 0.45) cost += 3;
     }
   });
   return cost;
@@ -274,7 +274,7 @@ function stepCost(a: Pressed, b: Pressed): number {
   if (distance === 0) return a.finger === b.finger ? 0 : 1;
   if (a.finger === b.finger) return distance > JUMP ? 4 : 16;
   const { span, d } = spanOfPair(a, b);
-  const [minEasy, minRelaxed, maxRelaxed, maxEasy] = span;
+  const [minEasy, minRelaxed, maxRelaxed, maxEasy] = span!;
   const thumb = a.finger === 1 || b.finger === 1;
   let cost = 0;
   if (d < 0 && thumb) {
@@ -308,7 +308,7 @@ function placeCost(a: Pressed, b: Pressed, c: Pressed): number {
   if (a.at === c.at) return a.finger === c.finger ? 0 : 1;
   if (a.finger === c.finger) return Math.abs(c.at - a.at) > JUMP ? 1 : 2;
   const { span, d } = spanOfPair(a, c);
-  const over = Math.max(0, span[0] - d, d - span[3]);
+  const over = Math.max(0, span![0] - d, d - span![3]);
   if (!over) return 0;
   const between = (b.at - a.at) * (c.at - b.at) > 0;
   return (b.finger === 1 && between ? 1.5 : 0.6) + Math.min(over, 6) * 0.25;
@@ -317,9 +317,9 @@ function placeCost(a: Pressed, b: Pressed, c: Pressed): number {
 /** A lone note far from the rest is for the finger on its side: 5 for a deep bass */
 function leapCost(alone: Pressed[], rest: Pressed[]): number {
   if (alone.length !== 1) return 0;
-  const [{ at, finger }] = alone;
-  if (at - rest[rest.length - 1].at >= 10) return (5 - finger) * 0.35;
-  if (rest[0].at - at >= 10) return (finger - 1) * 0.35;
+  const { at, finger } = alone[0]!;
+  if (at - rest[rest.length - 1]!.at >= 10) return (5 - finger) * 0.35;
+  if (rest[0]!.at - at >= 10) return (finger - 1) * 0.35;
   return 0;
 }
 
@@ -371,24 +371,24 @@ export function assignFingers(
     const options = fingerSets(notes.length).map((fingers) => {
       let own = awkwardness(keys, fingers);
       fingers.forEach((f, i) => {
-        if (notes[i].finger && notes[i].finger !== f) own += OTHER_FINGER;
-        if (isBlackKey(notes[i].midi)) own += (f === 1 ? 1 : f === 5 ? 0.4 : 0) * shy;
+        if (notes[i]!.finger && notes[i]!.finger !== f) own += OTHER_FINGER;
+        if (isBlackKey(notes[i]!.midi)) own += (f === 1 ? 1 : f === 5 ? 0.4 : 0) * shy;
         if (f === 4) own += 0.4;
         if (f === 5 && notes.length === 1) own += 0.3;
       });
       // Close to the other hand, the thumb's side of this one has to be free
       if (other !== null && other !== undefined) {
-        const room = keys[0] - other * dir;
-        own += Math.max(0, fingers[0] - 1 - Math.max(0, room - 0.5)) * 1.6;
+        const room = keys[0]! - other * dir;
+        own += Math.max(0, fingers[0]! - 1 - Math.max(0, room - 0.5)) * 1.6;
       }
       const base =
-        fingers.reduce<number>((sum, f, i) => sum + keys[i] + (f === 1 ? 0.2 : 0) - f, 0) /
+        fingers.reduce<number>((sum, f, i) => sum + keys[i]! + (f === 1 ? 0.2 : 0) - f, 0) /
         fingers.length;
       const now = fingers.map((finger, i) => ({
-        midi: notes[i].midi,
-        at: notes[i].midi * dir,
+        midi: notes[i]!.midi,
+        at: notes[i]!.midi * dir,
         finger,
-        end: notes[i].end,
+        end: notes[i]!.end,
       }));
       return { own, base, now };
     });
@@ -410,8 +410,9 @@ export function assignFingers(
           const rest = t - Math.max(...s.now.map((n) => n.end));
           const ease = rest > 0.35 ? 0.3 : 1;
           if (single) {
-            cost += stepCost(s.now[0], now[0]) * STEP * ease;
-            if (s.last.length === 1) cost += placeCost(s.last[0], s.now[0], now[0]) * STEP * ease;
+            cost += stepCost(s.now[0]!, now[0]!) * STEP * ease;
+            if (s.last.length === 1)
+              cost += placeCost(s.last[0]!, s.now[0]!, now[0]!) * STEP * ease;
           } else {
             cost += (Math.min(moved, 6) * 0.55) / clamp(gap, 0.25, 1.5);
             for (const n of now)
@@ -434,7 +435,7 @@ export function assignFingers(
               else {
                 const { span, d } = spanOfPair(h, n);
                 if (d <= 0) trouble += 6;
-                else trouble += Math.max(0, d - span[3] - 1) * 1.5;
+                else trouble += Math.max(0, d - span![3] - 1) * 1.5;
               }
             }
             // Letting go costs no more than this: the pedal may hold it
@@ -454,11 +455,11 @@ export function assignFingers(
   const result: (FingerNumber | null)[][] = new Array(chords.length);
   let state: FingerState | null = states[0] ?? null;
   for (let i = chords.length - 1; i >= 0 && state; i--, state = state.before) {
-    const notes = inOrder(chords[i]);
+    const notes = inOrder(chords[i]!);
     const { now } = state;
-    result[i] = chords[i].notes.map((n) => {
+    result[i] = chords[i]!.notes.map((n) => {
       const j = notes.indexOf(n);
-      return j < 0 ? null : now[j].finger;
+      return j < 0 ? null : now[j]!.finger;
     });
   }
   return result;

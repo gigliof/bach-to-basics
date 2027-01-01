@@ -39,17 +39,17 @@ describe("note reading cards", () => {
   it("bring a missed note back three cards later", () => {
     const cards = readingCards(1, "treble");
     const [a, b, c, d] = cards;
-    expect(nextCard(cards, [answer(a, false), answer(b), answer(c)])).not.toBe(a);
-    expect(nextCard(cards, [answer(a, false), answer(b), answer(c), answer(d)])).toBe(a);
+    expect(nextCard(cards, [answer(a!, false), answer(b!), answer(c!)])).not.toBe(a);
+    expect(nextCard(cards, [answer(a!, false), answer(b!), answer(c!), answer(d!)])).toBe(a);
   });
 
   it("score the first tries", () => {
     const [a, b, c] = readingCards(0, "treble");
     const answers = [
-      answer(a, true, 900),
-      answer(b, false, 5000),
-      answer(c, true, 1400),
-      answer(b, false),
+      answer(a!, true, 900),
+      answer(b!, false, 5000),
+      answer(c!, true, 1400),
+      answer(b!, false),
     ];
     expect(roundResult(answers)).toEqual({ right: 2, total: 4, ms: 900 });
     expect(roundLabel(roundResult(answers))).toBe("2/4 · 0.9 s");

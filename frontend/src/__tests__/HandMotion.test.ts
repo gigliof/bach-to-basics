@@ -6,7 +6,7 @@ import { chordsOf, type HandNote } from "../hands/chords";
 import { fingerSong } from "../hands/fingering";
 import { keyX } from "../hands/geometry";
 import { FINGERS } from "../hands/kinematics";
-import { keyTravel } from "../hands/motion";
+import { keyTravel } from "../hands/fingertips";
 import { SIDES, frameAt, planHands, planMotions, viewAt } from "../hands/plan";
 
 type Hand = HandNote["hand"];
@@ -34,10 +34,10 @@ function nonsense(seed: number, hands: [Hand, Hand] = ["left", "right"]): HandNo
   ]) {
     let at = middle;
     for (let t = roll(); t < 8; t += 0.1 + roll() * 0.6) {
-      at = Math.max(21, Math.min(100, at + Math.round((roll() - 0.5) * (roll() < 0.1 ? 40 : 9))));
+      at = Math.max(21, Math.min(100, at! + Math.round((roll() - 0.5) * (roll() < 0.1 ? 40 : 9))));
       const size = roll() < 0.7 ? 1 : 2 + Math.floor(roll() * 3);
       for (let i = 0; i < size; i++)
-        notes.push(note(Math.min(108, at + i * 3), t, 0.05 + roll(), hands[h]));
+        notes.push(note(Math.min(108, at + i * 3), t, 0.05 + roll(), hands[h!]!));
     }
   }
   return notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
@@ -64,7 +64,7 @@ describe.each(pieces)("the hands playing %s", (_, notes) => {
       }
       for (const f of FINGERS) {
         const own = played.filter((n) => n.finger === f).sort((a, b) => a.down - b.down);
-        own.slice(1).forEach((n, i) => expect(own[i].up).toBeLessThanOrEqual(n.down + 0.05));
+        own.slice(1).forEach((n, i) => expect(own[i]!.up).toBeLessThanOrEqual(n.down + 0.05));
       }
     }
   });
@@ -89,6 +89,17 @@ describe.each(pieces)("the hands playing %s", (_, notes) => {
         last = pose;
       }
     }
+  });
+});
+
+describe("joined notes under one hand", () => {
+  it("keep each key down until the next one, also when they're slow", () => {
+    for (const line of [SCALE, [60, 62], [60, 62, 60, 62], [60, 62, 64, 65, 67, 65, 64, 62, 60]])
+      for (const gap of [0.25, 0.5]) {
+        const notes = line.map((m, i) => note(m, i * gap, gap, "right"));
+        const played = planMotions(notes).right!.notes;
+        played.slice(1).forEach((n, i) => expect(played[i]!.up).toBeCloseTo(n.down, 1));
+      }
   });
 });
 

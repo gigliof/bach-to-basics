@@ -124,7 +124,7 @@ function buildMusicXml(score: ExerciseScore): string {
   };
 
   const clefs: Partial<Record<"right" | "left", "G" | "F">> = {};
-  const measures = bars[0].map((_, b) => {
+  const measures = bars[0]!.map((_, b) => {
     const attributes: string[] = [];
     if (b === 0) {
       attributes.push(
@@ -135,7 +135,7 @@ function buildMusicXml(score: ExerciseScore): string {
     }
     parts.forEach(({ hand }, p) => {
       const usual = hand === "right" ? "G" : "F";
-      const clef = score.movingClefs ? clefFor(hand, bars[p][b]) : usual;
+      const clef = score.movingClefs ? clefFor(hand, bars[p]![b]!) : usual;
       if (clef !== clefs[hand])
         attributes.push(
           `<clef number="${p + 1}"><sign>${clef}</sign><line>${clef === "G" ? 2 : 4}</line></clef>`
@@ -147,10 +147,10 @@ function buildMusicXml(score: ExerciseScore): string {
       xml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${beat}<per-minute>${beatsPerMinute}</per-minute></metronome></direction-type><sound tempo="${EXERCISE_BPM}"/></direction>`;
     parts.forEach((_, p) => {
       if (p > 0) xml += `<backup><duration>${eighths}</duration></backup>`;
-      const joined = beams(bars[p][b], compound ? 3 : 2);
-      bars[p][b].forEach((e, i) => (xml += eventXml(e, p, joined[i])));
+      const joined = beams(bars[p]![b]!, compound ? 3 : 2);
+      bars[p]![b]!.forEach((e, i) => (xml += eventXml(e, p, joined[i]!)));
     });
-    if (b === bars[0].length - 1)
+    if (b === bars[0]!.length - 1)
       xml += `<barline location="right"><bar-style>light-heavy</bar-style></barline>`;
     return `<measure number="${b + 1}">${xml}</measure>`;
   });

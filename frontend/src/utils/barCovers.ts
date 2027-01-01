@@ -30,7 +30,7 @@ export function barCovers(
   const lines: SheetBarBox[][] = [];
   for (const b of [...bars].sort((p, q) => p.index - q.index)) {
     const line = lines[lines.length - 1];
-    if (line && Math.abs(line[0].y - b.y) < b.h / 2) line.push(b);
+    if (line && Math.abs(line[0]!.y - b.y) < b.h / 2) line.push(b);
     else lines.push([b]);
   }
   const edges = lines.map((line) => {
@@ -47,7 +47,7 @@ export function barCovers(
   });
   // Between two lines: halfway when both want the room, but never over the staves
   const limits = edges.slice(0, -1).map((e, i) => {
-    const next = edges[i + 1];
+    const next = edges[i + 1]!;
     const middle = (e.to + next.from) / 2;
     return e.to + GAP <= next.from
       ? null
@@ -55,7 +55,7 @@ export function barCovers(
   });
   const wanted = new Set(hidden);
   return lines.flatMap((line, i) => {
-    const e = edges[i];
+    const e = edges[i]!;
     const above = limits[i - 1] ?? null;
     const below = limits[i] ?? null;
     const y = above === null ? e.from : above + GAP / 2;

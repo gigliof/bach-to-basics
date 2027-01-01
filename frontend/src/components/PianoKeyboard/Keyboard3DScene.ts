@@ -30,7 +30,7 @@ import {
   keyX,
 } from "../../hands/geometry";
 import { FINGERS, type FingerNumber, type Side } from "../../hands/kinematics";
-import { keyTravel } from "../../hands/motion";
+import { keyTravel } from "../../hands/fingertips";
 import { SIDES, frameAt, viewAt, type HandsPlan, type PlannedNote } from "../../hands/plan";
 import { isBlackKey } from "@bach-to-basics/shared";
 import { textColorOn } from "../../utils/sheetNoteLabels";
@@ -294,8 +294,8 @@ export class Keyboard3DScene {
     for (const side of SIDES) {
       const notes = this.hands && this.closeUp ? this.plan?.hands[side]?.notes : null;
       if (!notes) continue;
-      for (let i = after(notes, seconds + 0.3) - 1; i >= 0 && notes[i].down >= from; i--)
-        if (notes[i].midi === midi) travel = Math.max(travel ?? 0, keyTravel(notes[i], seconds));
+      for (let i = after(notes, seconds + 0.3) - 1; i >= 0 && notes[i]!.down >= from; i--)
+        if (notes[i]!.midi === midi) travel = Math.max(travel ?? 0, keyTravel(notes[i]!, seconds));
     }
     return travel;
   }
@@ -310,7 +310,7 @@ export class Keyboard3DScene {
       if (!notes) continue;
       // Sorted by the moment they go down, give or take a rolled chord
       for (let i = after(notes, seconds + 0.3) - 1; i >= 0; i--) {
-        const note = notes[i];
+        const note = notes[i]!;
         if (seconds - note.down > this.longest[side] + 0.5) break;
         const down = keyTravel(note, seconds);
         const lit =
@@ -418,7 +418,7 @@ function after(notes: PlannedNote[], t: number): number {
   let hi = notes.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (notes[mid].down > t) hi = mid;
+    if (notes[mid]!.down > t) hi = mid;
     else lo = mid + 1;
   }
   return lo;

@@ -56,13 +56,13 @@ const handOf = (n: NoteEvent): "left" | "right" =>
 /** Bar, beat and half-beat (in 6/8, eighth) starts (ticks) up to `endTick`, from the time signatures */
 export function barsAndBeats(doc: Pick<Doc, "ppq" | "timeSignatures">, endTick: number) {
   const sigs = [...(doc.timeSignatures ?? [])].sort((a, b) => a.tick - b.tick);
-  if (!sigs.length || sigs[0].tick > 0) sigs.unshift({ tick: 0, numerator: 4, denominator: 4 });
+  if (!sigs.length || sigs[0]!.tick > 0) sigs.unshift({ tick: 0, numerator: 4, denominator: 4 });
   const bars: number[] = [];
   const beats: number[] = [];
   const halves: number[] = [];
   for (let i = 0; i < sigs.length; i++) {
-    const { tick, numerator, denominator } = sigs[i];
-    const until = i + 1 < sigs.length ? sigs[i + 1].tick : endTick;
+    const { tick, numerator, denominator } = sigs[i]!;
+    const until = i + 1 < sigs.length ? sigs[i + 1]!.tick : endTick;
     const unit = (doc.ppq * 4) / denominator;
     const barLen = unit * numerator;
     // 6/8, 9/8, 12/8: the beat is a dotted note (three eighths)
@@ -91,7 +91,7 @@ function onsetGroups(notes: SimpleNote[], tolerance: number): SimpleNote[][] {
   const groups: SimpleNote[][] = [];
   for (const n of sorted) {
     const last = groups[groups.length - 1];
-    if (last && n.tick - last[0].tick <= tolerance) last.push(n);
+    if (last && n.tick - last[0]!.tick <= tolerance) last.push(n);
     else groups.push([n]);
   }
   return groups;
@@ -111,8 +111,8 @@ function withinReach(group: SimpleNote[], span: number, hand: "left" | "right"):
 function monophonic(notes: SimpleNote[]): SimpleNote[] {
   const out = [...notes].sort((a, b) => a.tick - b.tick);
   for (let i = 0; i < out.length - 1; i++) {
-    const room = out[i + 1].tick - out[i].tick;
-    if (out[i].durationTick > room) out[i] = { ...out[i], durationTick: Math.max(1, room) };
+    const room = out[i + 1]!.tick - out[i]!.tick;
+    if (out[i]!.durationTick > room) out[i] = { ...out[i]!, durationTick: Math.max(1, room) };
   }
   return out;
 }
@@ -129,7 +129,7 @@ function rightHand(
   if (simple) {
     // One moment per beat (or half): the first thing played in it, held to its end
     groups = moments.flatMap((w) => {
-      const first = groups.find((g) => g[0].tick >= w.start && g[0].tick < w.end);
+      const first = groups.find((g) => g[0]!.tick >= w.start && g[0]!.tick < w.end);
       if (!first) return [];
       return [
         first.map((n) => ({
@@ -251,15 +251,15 @@ export function simplifyNotes(doc: Doc, o: EasierOptions): SimpleNote[] {
 /** Ticks to seconds along the piece's tempo changes */
 export function tickToSeconds(doc: Pick<Doc, "ppq" | "tempoMap">, tick: number): number {
   const tempos = [...(doc.tempoMap ?? [])].sort((a, b) => a.tick - b.tick);
-  if (!tempos.length || tempos[0].tick > 0) tempos.unshift({ tick: 0, bpm: 120 });
+  if (!tempos.length || tempos[0]!.tick > 0) tempos.unshift({ tick: 0, bpm: 120 });
   let seconds = 0;
   for (let i = 0; i < tempos.length; i++) {
-    const from = tempos[i].tick;
+    const from = tempos[i]!.tick;
     if (tick <= from) break;
     // Two tempo changes at the same tick (common in played-in files) make an
     // empty stretch: skip it, don't stop there
     const to = Math.min(tick, tempos[i + 1]?.tick ?? Infinity);
-    seconds += ((to - from) / doc.ppq) * (60 / tempos[i].bpm);
+    seconds += ((to - from) / doc.ppq) * (60 / tempos[i]!.bpm);
   }
   return seconds;
 }
@@ -374,7 +374,7 @@ export function withKeySignatures(
   let next = 0;
   for (let i = 0; i + 4 < bytes.length && keys.length; i++) {
     if (bytes[i] === 0xff && bytes[i + 1] === 0x59 && bytes[i + 2] === 0x02) {
-      const { fifths, minor } = keys[Math.min(next++, keys.length - 1)];
+      const { fifths, minor } = keys[Math.min(next++, keys.length - 1)]!;
       bytes[i + 3] = fifths & 0xff;
       bytes[i + 4] = minor ? 1 : 0;
     }

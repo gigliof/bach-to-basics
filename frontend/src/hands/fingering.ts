@@ -39,7 +39,7 @@ export function fingerSong(notes: NoteEvent[]): NoteEvent[] {
     );
     chords.forEach((c, i) =>
       c.notes.forEach((n, j) =>
-        placed.get(n.midi)!.push({ start: n.start, side, finger: fingers[i][j] })
+        placed.get(n.midi)!.push({ start: n.start, side, finger: fingers[i]![j]! })
       )
     );
   }

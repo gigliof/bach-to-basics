@@ -267,7 +267,7 @@ function Around({ pose }: { pose: Pose }) {
             <g key={i} transform={`translate(${x} ${y})`}>
               <g className="bach-star" style={{ animationDelay: `${i * 80}ms` }}>
                 <path
-                  d={star(r)}
+                  d={star(r!)}
                   fill={GOLD}
                   stroke={INK}
                   strokeWidth="2.4"

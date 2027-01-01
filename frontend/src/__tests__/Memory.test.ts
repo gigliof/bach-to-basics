@@ -143,10 +143,10 @@ describe("the covers", () => {
     expect(first).toEqual({ bar: 0, x: 60, y: 74, w: 137, h: 138.5 });
     expect(second).toMatchObject({ x: 203, w: 194 });
     // A small note before the first beat
-    expect(barCovers([0], bars, [{ ...note(0, 120), x: 50 }], staves)[0].x).toBe(46);
+    expect(barCovers([0], bars, [{ ...note(0, 120), x: 50 }], staves)[0]!.x).toBe(46);
     // Very low notes: down to the next line, whose covers then start under these
     const [low, under] = barCovers([0, 2], bars, [note(1, 230)], staves);
-    expect(low.y + low.h).toBeLessThan(240);
-    expect(under.y).toBeGreaterThan(low.y + low.h);
+    expect(low!.y + low!.h).toBeLessThan(240);
+    expect(under!.y).toBeGreaterThan(low!.y + low!.h);
   });
 });

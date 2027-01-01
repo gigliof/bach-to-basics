@@ -151,7 +151,7 @@ export async function extractXmlFromMxl(buffer: ArrayBuffer): Promise<string> {
   // 2. Parse the root-file path (e.g. full-path="score.xml")
   const match = containerXml.match(/full-path="([^"]+)"/);
   if (!match) throw new Error("Malformed container.xml: no full-path attribute");
-  const rootPath = match[1];
+  const rootPath = match[1]!;
 
   // 3. Read the root MusicXML entry
   const rootEntry = find(rootPath);

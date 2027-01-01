@@ -3,7 +3,7 @@ import "./fonts/fonts.css";
 import "./index.css";
 import App from "./App";
 import { UI_FONT } from "./utils/uiFont";
-import { restoreLastDocument } from "./store/useAppStore";
+import { restoreLastDocument } from "./store/keepSongs";
 import { watchForUpdates } from "./utils/appUpdate";
 
 // The text on the keys and notes is drawn once, on a canvas, so the font has to

@@ -45,7 +45,7 @@ export function midiAsFixed(
     let hi = moves.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (moves[mid].tick > tick) hi = mid;
+      if (moves[mid]!.tick > tick) hi = mid;
       else lo = mid + 1;
     }
     return Math.max(0, Math.round(tick * scale) + (moves[lo - 1]?.by ?? 0));

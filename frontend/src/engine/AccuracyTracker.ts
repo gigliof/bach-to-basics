@@ -96,7 +96,7 @@ class AccuracyTracker {
     const idx = this.pending.findIndex((p) => p.note.id === note.id);
     if (idx === -1) return;
     const [pending] = this.pending.splice(idx, 1);
-    if (!pending.hit) {
+    if (!pending!.hit) {
       this.missed++;
       this.emit();
     }
@@ -110,7 +110,7 @@ class AccuracyTracker {
     let bestIdx = -1;
     let bestDelta = Infinity;
     for (let i = 0; i < this.pending.length; i++) {
-      const p = this.pending[i];
+      const p = this.pending[i]!;
       if (p.hit) continue;
       if (p.note.midi !== midi) continue;
       const delta = Math.abs(now - p.startMs);
@@ -121,7 +121,7 @@ class AccuracyTracker {
     }
 
     if (bestIdx >= 0) {
-      this.pending[bestIdx].hit = true;
+      this.pending[bestIdx]!.hit = true;
       this.correct++;
     } else if (this.ornaments.some((o) => o.midis.has(midi) && now <= o.untilMs)) {
       return;

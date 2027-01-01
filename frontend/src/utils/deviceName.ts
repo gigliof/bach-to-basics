@@ -8,7 +8,7 @@ const GENERIC = /^(midi|bluetooth|ble|usb|port|in|out|input|output|\d+|[-–:()]
 
 export function shortDeviceName(name: string): string {
   const words = name.trim().split(/\s+/);
-  while (words.length > 1 && GENERIC.test(words[words.length - 1])) words.pop();
+  while (words.length > 1 && GENERIC.test(words[words.length - 1]!)) words.pop();
   const short = words.join(" ");
   return short && !GENERIC.test(short) ? short : name.trim();
 }

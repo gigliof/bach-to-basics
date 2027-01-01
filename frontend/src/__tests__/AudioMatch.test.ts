@@ -18,14 +18,14 @@ const seconds = demo.totalDuration;
 /** The piece as someone might play it: `when` a moment of the score is heard */
 function played(when: (s: number) => number, only = (_: MatchNote) => true, up = 0): Float32Array {
   const heard = notes.filter(only);
-  const out = new Float32Array(Math.ceil((when(heard[heard.length - 1].end) + 1.5) * RATE));
+  const out = new Float32Array(Math.ceil((when(heard[heard.length - 1]!.end) + 1.5) * RATE));
   for (const { midi, start, end } of heard) {
     const from = Math.round(when(start) * RATE);
     const length = Math.round((when(end) - when(start) + 0.2) * RATE);
     const step = (2 * Math.PI * 440 * 2 ** ((midi + up - 69) / 12)) / RATE;
     for (let i = 0; i < length && from + i < out.length; i++) {
       const fade = Math.exp((-3 * i) / RATE) * Math.min(1, i / 40, (length - i) / 400);
-      out[from + i] +=
+      out[from + i]! +=
         0.1 *
         fade *
         (Math.sin(step * i) + 0.5 * Math.sin(2 * step * i) + 0.25 * Math.sin(3 * step * i));
@@ -38,7 +38,7 @@ const match = (sound: Float32Array) => matchBars(sound, RATE, notes, bars, secon
 /** Slower than written, and never steady */
 const freely = (s: number) => 2 + 1.2 * s + 0.4 * Math.sin(s / 3);
 const worst = (times: number[], when: (s: number) => number, from = 0) =>
-  Math.max(...times.slice(from).map((t, i) => Math.abs(t - when(bars[from + i].start))));
+  Math.max(...times.slice(from).map((t, i) => Math.abs(t - when(bars[from + i]!.start))));
 
 describe("the bars of a recording", () => {
   it("are found, however freely it's played", { timeout: 60_000 }, () => {
@@ -50,7 +50,7 @@ describe("the bars of a recording", () => {
   });
 
   it("leave out a repeat that isn't taken", { timeout: 60_000 }, () => {
-    const back = bars[16].start;
+    const back = bars[16]!.start;
     const once = (s: number) => freely(s) - (freely(back) - freely(0));
     const { times, skipped } = match(played(once, (n) => n.start >= back - 0.01));
     expect(skipped).toBe(16);
@@ -59,7 +59,7 @@ describe("the bars of a recording", () => {
   });
 
   it("stop where the recording does", { timeout: 60_000 }, () => {
-    const { times, skipped } = match(played(freely, (n) => n.end <= bars[40].start + 0.01));
+    const { times, skipped } = match(played(freely, (n) => n.end <= bars[40]!.start + 0.01));
     expect(skipped).toBe(0);
     expect(Math.abs(times.length - 40)).toBeLessThanOrEqual(1);
     expect(worst(times.slice(0, 40), freely)).toBeLessThan(0.1);

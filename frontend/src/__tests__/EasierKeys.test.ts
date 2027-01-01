@@ -38,7 +38,7 @@ describe("easier keys", () => {
   it("goes by the notes of the whole piece, not by its key signature", async () => {
     const keysOf = async (title: RegExp) => {
       const s = STUDIES.find((x) => title.test(x.title))!;
-      const url = await FILES[`../studies/${s.file}.mxl`]();
+      const url = await FILES[`../studies/${s.file}.mxl`]!();
       const xml = await extractXmlFromMxl(await (await fetch(url)).arrayBuffer());
       return easierKeys(studyFromXml(s, xml).notes);
     };

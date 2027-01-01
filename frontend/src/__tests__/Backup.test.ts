@@ -172,7 +172,7 @@ describe("a backup damaged, or made by someone else", () => {
     if ("why" in fixed) throw new Error(fixed.why);
     expect(fixed.doc.scoreSnapshot).toBeDefined();
     const easy = openVersion(fixed.doc, "easy", demo);
-    const { scales, arpeggios } = levelExercises(EXERCISE_LEVELS[0], {
+    const { scales, arpeggios } = levelExercises(EXERCISE_LEVELS[0]!, {
       octaves: 1,
       hands: "both",
       minorForm: "harmonic",
@@ -187,7 +187,7 @@ describe("a backup damaged, or made by someone else", () => {
 
   it("can't bring markup into the Library", () => {
     const thumbnail = '<img src=x onerror="alert(1)">';
-    expect(read({ entry: { ...entry, thumbnail }, doc }).songs[0].entry).not.toHaveProperty(
+    expect(read({ entry: { ...entry, thumbnail }, doc }).songs[0]!.entry).not.toHaveProperty(
       "thumbnail"
     );
   });
@@ -221,12 +221,12 @@ describe("a backup damaged, or made by someone else", () => {
       },
       doc: { ...doc, annotations: [{ tool: "pen" }], original: { name: 1 }, midiBuffer: "x" },
     }).songs;
-    expect(song.doc.annotations).toBeUndefined();
-    expect(song.doc.original).toBeUndefined();
-    expect(song.doc.midiBuffer).toBeNull();
-    expect(song.entry.level).toBeUndefined();
-    expect(Date.parse(song.entry.openedAt)).toBeGreaterThan(0);
-    expect(song.entry.practice).toMatchObject({ tempoMultiplier: 1, video: null });
+    expect(song!.doc.annotations).toBeUndefined();
+    expect(song!.doc.original).toBeUndefined();
+    expect(song!.doc.midiBuffer).toBeNull();
+    expect(song!.entry.level).toBeUndefined();
+    expect(Date.parse(song!.entry.openedAt)).toBeGreaterThan(0);
+    expect(song!.entry.practice).toMatchObject({ tempoMultiplier: 1, video: null });
   });
 
   it("can't have a web page opened as the original", () => {

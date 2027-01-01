@@ -209,7 +209,7 @@ export function EarTraining({
         times.current.push(performance.now());
         if (r.taps.length) update({ ...r, taps: [], verdict: "" });
         const starts = onsets(q.rhythm);
-        const longest = Math.max(...starts.slice(1).map((t, i) => t - starts[i]));
+        const longest = Math.max(...starts.slice(1).map((t, i) => t - starts[i]!));
         const complete = times.current.length >= starts.length;
         timer.current = window.setTimeout(
           judgeRhythm,
@@ -228,14 +228,14 @@ export function EarTraining({
         return;
       }
 
-      if (midi === q.pitches[r.at].midi) {
+      if (midi === q.pitches[r.at]!.midi) {
         const at = r.at + 1;
         const next = { ...r, at, found: Math.max(r.found, at) };
         return at === q.pitches.length ? finish(next, true) : update(next);
       }
       // The given note may be played too
-      if (r.at === 1 && midi === q.pitches[0].midi) return;
-      const wanted = q.pitches[r.at];
+      if (r.at === 1 && midi === q.pitches[0]!.midi) return;
+      const wanted = q.pitches[r.at]!;
       update({
         ...r,
         at: 1,
@@ -283,7 +283,7 @@ export function EarTraining({
       return misses < 2
         ? first.midi
         : (question.pitches.find((p) => !chosen.includes(p.midi))?.midi ?? null);
-    return misses < 2 ? (at === 1 ? first.midi : null) : question.pitches[at].midi;
+    return misses < 2 ? (at === 1 ? first.midi : null) : question.pitches[at]!.midi;
   })();
 
   return (
@@ -366,7 +366,7 @@ function phraseOf(q: EarQuestion) {
     return {
       notes,
       clicks: Array.from({ length: total }, (_, i) => i * BEAT),
-      last: notes[notes.length - 1].at + 0.2,
+      last: notes[notes.length - 1]!.at + 0.2,
     };
   }
   const gap = q.together ? 0 : BEAT;
@@ -390,14 +390,14 @@ function messageFor({ phase, question: q, misses, verdict }: Round, ready: strin
       : `${q.name}: ${names.join(" to ")}`;
   }
   if (phase === "listening") return "Listen";
-  const first = pitchName(q.pitches[0]);
+  const first = pitchName(q.pitches[0]!);
   if (q.chord)
     return verdict
       ? `${verdict} ${misses < 2 ? "Try again" : "Follow the lit keys"}.`
       : `The lowest note is ${first}. Play the whole chord.`;
   if (verdict)
     return q.pitches.length === 2 && misses >= 2
-      ? `${verdict} This is ${pitchName(q.pitches[1])}.`
+      ? `${verdict} This is ${pitchName(q.pitches[1]!)}.`
       : `${verdict} ${misses < 2 ? "Try again" : "Follow the lit keys"}${q.pitches.length > 2 ? ", from the start" : ""}.`;
   return q.pitches.length === 2
     ? `This is ${first}. Play the other note.`

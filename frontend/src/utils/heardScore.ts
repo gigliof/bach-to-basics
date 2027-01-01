@@ -64,12 +64,12 @@ export function withoutGhosts(notes: HeardNote[]): HeardNote[] {
   const lastOf = new Map<number, HeardNote>();
   let first = 0;
   sorted.forEach((n, i) => {
-    while (n.start - sorted[first].start >= AROUND) first++;
+    while (n.start - sorted[first]!.start >= AROUND) first++;
     let sum = 0;
     let count = 0;
     let stirred = false;
-    for (let j = first; j < sorted.length && sorted[j].start - n.start < AROUND; j++) {
-      const m = sorted[j];
+    for (let j = first; j < sorted.length && sorted[j]!.start - n.start < AROUND; j++) {
+      const m = sorted[j]!;
       if (j === i) continue;
       sum += m.velocity;
       count++;
@@ -107,10 +107,10 @@ function place(
   const sides = assignHands(sorted.map((n) => ({ ...n, hand: n.hand ?? "unknown", finger: null })));
   const beats = times
     .slice(0, -1)
-    .map((from, i): Beat => ({ from, to: times[i + 1], tick: i * beat, length: beat, compound }));
+    .map((from, i): Beat => ({ from, to: times[i + 1]!, tick: i * beat, length: beat, compound }));
   const { notes: placed, triplets } = placeNotes(
     sorted,
-    new Map(sorted.map((n, i) => [n, sides[i]])),
+    new Map(sorted.map((n, i) => [n, sides[i]!])),
     beats
   );
   const metre = compound ? `${perBar * 3}/8` : `${perBar}/4`;
@@ -142,14 +142,14 @@ export function heardScore(
   const { fifths, key } = keyOf(heard);
   const { beats } = rhythm;
   const quarters = beat / QUARTER;
-  const usual = median(beats.slice(1).map((b, i) => b - beats[i]));
+  const usual = median(beats.slice(1).map((b, i) => b - beats[i]!));
   const abc = toAbc({
     title,
     notes,
     grid,
     fifths,
     minor: key.scale === "minor",
-    bpm: Math.round(60 / usual),
+    bpm: Math.round(60 / usual!),
   });
   const xml = abcToMusicXml(abc)?.xml;
   if (!xml) return null;
@@ -158,10 +158,10 @@ export function heardScore(
 
   const tempoMap: TempoEvent[] = beats.slice(0, -1).map((b, i) => ({
     tick: i * beat,
-    bpm: (60 * quarters) / (beats[i + 1] - b),
+    bpm: (60 * quarters) / (beats[i + 1]! - b),
   }));
   const struck = new Map(notes.map((n) => [`${n.tick}:${n.midi}`, n.heard]));
-  const zero = beats[0];
+  const zero = beats[0]!;
   const performed: NoteEvent[] = doc.notes.map((n) => {
     const from = struck.get(`${n.startTick}:${n.midi}`);
     if (!from) return n;

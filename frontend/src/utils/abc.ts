@@ -150,8 +150,8 @@ function readClef(text: string): { clef: Clef | null; octave: number | null } {
   for (const word of text.replace(/"[^"]*"/g, "").split(/\s+/)) {
     const m = /^(?:clef=)?([a-z]+\d?)([+-]8)?$/i.exec(word);
     // A lone letter is a key, not a clef
-    if (!m || (m[1].length < 2 && !word.startsWith("clef="))) continue;
-    const found = CLEFS.find(([name]) => name.test(m[1]))?.[1];
+    if (!m || (m[1]!.length < 2 && !word.startsWith("clef="))) continue;
+    const found = CLEFS.find(([name]) => name.test(m[1]!))?.[1];
     if (found) clef = { ...found, octave: m[2] ? Number(m[2]) / 8 : 0 };
   }
   return { clef, octave: octave === undefined ? null : Number(octave) };
@@ -162,9 +162,9 @@ function readKey(text: string): Key | null {
   if (/^(HP|Hp)\b/.test(plain)) return { fifths: 2, mode: "mixolydian", signs: {} };
   if (!plain || /^none\b/i.test(plain)) return { fifths: 0, mode: "major", signs: {} };
   const m = /^([A-G])([#b]?)\s*([a-z]*)/i.exec(plain);
-  if (!m || !/[A-G]/.test(m[1])) return null;
+  if (!m || !/[A-G]/.test(m[1]!)) return null;
   // "K:C clef=bass", "K:G treble": the next word may not be a mode
-  const word = m[3].toLowerCase();
+  const word = m[3]!.toLowerCase();
   const mode = MODES[word === "m" ? "m" : word.slice(0, 3)];
   const usual =
     mode && (word.length <= 3 || /^(maj|ion|min|aeo|mix|dor|phr|lyd|loc)/.test(word))
@@ -172,8 +172,8 @@ function readKey(text: string): Key | null {
       : MODES[""];
   const sign = m[2] === "#" ? 7 : m[2] === "b" ? -7 : 0;
   const key: Key = {
-    fifths: FIFTHS.indexOf(m[1]) - 1 + sign + usual.fifths,
-    mode: usual.name,
+    fifths: FIFTHS.indexOf(m[1]!) - 1 + sign + usual!.fifths,
+    mode: usual!.name,
     signs: {},
   };
   const extra = [...plain.matchAll(/(?:^|\s)(\^\^|__|[\^_=])([a-g])(?=\s|$)/gi)];
@@ -182,7 +182,7 @@ function readKey(text: string): Key | null {
     for (const s of STEPS) key.signs[s] = 0;
   }
   for (const [, accidental, letter] of extra)
-    key.signs[letter.toUpperCase() as Step] = ACCIDENTALS[accidental];
+    key.signs[letter!.toUpperCase() as Step] = ACCIDENTALS[accidental!];
   // Far keys are written with their nearest neighbour's signs
   while (key.fifths > 7) key.fifths -= 12;
   while (key.fifths < -7) key.fifths += 12;
@@ -196,10 +196,10 @@ function readMetre(text: string): Metre | null {
   if (!plain || /^none$/i.test(plain)) return { beats: "4", type: 4, length: 0 };
   const m = /^\(?\s*(\d+(?:\s*\+\s*\d+)*)\s*\)?\s*\/\s*(\d+)/.exec(plain);
   if (!m) return null;
-  const beats = m[1].split("+").reduce((sum, b) => sum + Number(b), 0);
+  const beats = m[1]!.split("+").reduce((sum, b) => sum + Number(b), 0);
   const type = Number(m[2]);
   if (!beats || !type) return null;
-  return { beats: m[1].replace(/\s/g, ""), type, length: (WHOLE * beats) / type };
+  return { beats: m[1]!.replace(/\s/g, ""), type, length: (WHOLE * beats) / type };
 }
 
 const readFraction = (text: string): Fraction | null => {
@@ -208,12 +208,12 @@ const readFraction = (text: string): Fraction | null => {
 };
 
 function readTempo(text: string, unit: Fraction): Tempo | null {
-  const words = /"([^"]*)"/.exec(text)?.[1].trim() ?? "";
+  const words = /"([^"]*)"/.exec(text)?.[1]!.trim() ?? "";
   const rest = text.replace(/"[^"]*"/g, " ").trim();
   const m = /^((?:\d+\/\d+\s*)+)=\s*(\d+(?:\.\d+)?)/.exec(rest);
   if (m) {
     // "1/4 3/8 1/4 3/8=40": the beat is all of them
-    const beat = m[1]
+    const beat = m[1]!
       .trim()
       .split(/\s+/)
       .map((f) => readFraction(f)!)
@@ -286,14 +286,14 @@ class Tune {
   /** One line; false once the tune is over */
   line(raw: string): boolean {
     const directive = /^%%\s*(?:score|staves)\s+(.*)/.exec(raw);
-    if (directive) this.staves = readStaves(directive[1]);
+    if (directive) this.staves = readStaves(directive[1]!);
     // "\%" is a percent sign, any other starts a comment
     const line = raw.replace(/(^|[^\\])%.*/, "$1").trimEnd();
     if (!line.trim()) return !(this.inBody && this.hasNotes && !raw.includes("%"));
     const field = /^([A-Za-z]):(?![|:])(.*)$/.exec(line);
     if (field) {
       if (field[1] === "X" && this.inBody) return false;
-      this.field(field[1], field[2].trim());
+      this.field(field[1]!, field[2]!.trim());
       return true;
     }
     if (this.inBody) this.music(line.replace(/\\$/, ""));
@@ -308,10 +308,10 @@ class Tune {
       voice = { id, name: "", clef: null, octave: 0, bars: [newBar()] };
       this.voices.push(voice);
     }
-    const { clef, octave } = readClef(rest);
+    const { clef, octave } = readClef(rest!);
     if (clef) voice.clef = clef;
     if (octave !== null) voice.octave = octave;
-    voice.name = /\b(?:name|nm)="([^"]*)"/.exec(rest)?.[1] ?? voice.name;
+    voice.name = /\b(?:name|nm)="([^"]*)"/.exec(rest!)?.[1] ?? voice.name;
     if (!this.inBody) return;
     let state = this.states.get(id);
     if (!state) {
@@ -383,34 +383,38 @@ class Tune {
       let m: RegExpExecArray | null;
       if (take(/[\s`]+/y)) continue;
       if ((m = take(/\[([A-Za-z]):([^\]]*)\]/y))) {
-        this.change(m[1], m[2].trim());
+        this.change(m[1]!, m[2]!.trim());
         continue;
       }
       if ((m = take(BAR_LINE))) {
         this.barLine(m[0]);
         const ending = take(/\s*\[?(\d+(?:[-,]\d+)*)/y);
-        if (ending) state.bar.ending = endingNumbers(ending[1]);
+        if (ending) state.bar.ending = endingNumbers(ending[1]!);
         continue;
       }
       if ((m = take(/\[(\d+(?:[-,]\d+)*)/y))) {
         // An ending without a bar line of its own
         if (barLength(state.bar) > 0) this.barLine("|");
-        state.bar.ending = endingNumbers(m[1]);
+        state.bar.ending = endingNumbers(m[1]!);
         continue;
       }
       if ((m = take(/"([^"]*)"?/y))) {
-        const placed = /^([\^_<>@])(.*)/.exec(m[1]);
+        const placed = /^([\^_<>@])(.*)/.exec(m[1]!);
         if (placed)
-          state.bar.items.push({ kind: "words", text: placed[2].trim(), above: placed[1] !== "_" });
-        else state.bar.items.push({ kind: "harmony", text: m[1].trim() });
+          state.bar.items.push({
+            kind: "words",
+            text: placed[2]!.trim(),
+            above: placed[1] !== "_",
+          });
+        else state.bar.items.push({ kind: "harmony", text: m[1]!.trim() });
         continue;
       }
       if ((m = take(/!([^!\s|]+)!|\+([^+\s|]+)\+/y))) {
-        state.decorations.push((m[1] ?? m[2]).toLowerCase());
+        state.decorations.push((m[1] ?? m[2]!).toLowerCase());
         continue;
       }
       if ((m = take(/\{(\/?)([^}]*)\}?/y))) {
-        this.graces(m[2], m[1] !== "");
+        this.graces(m[2]!, m[1] !== "");
         continue;
       }
       if ((m = take(/\((\d)(?::(\d*))?(?::(\d*))?/y))) {
@@ -457,17 +461,17 @@ class Tune {
       }
       if (take(/y\d*/y)) continue;
       if ((m = take(/\[([^\]|]*)\]/y))) {
-        const inside = [...m[1].matchAll(new RegExp(`${NOTE}(-?)`, "g"))];
+        const inside = [...m[1]!.matchAll(new RegExp(`${NOTE}(-?)`, "g"))];
         if (!inside.length) continue;
         const pitches = inside.map((n) => ({ ...this.pitch(n), tie: n[5] === "-" }));
         // Its notes' lengths are the first one's, times the chord's own
-        const first = this.length(inside[0][4]);
+        const first = this.length(inside[0]![4]!);
         const own = fractionOf(take(LENGTH)![0]);
         this.add(pitches, (first * own.n) / own.d);
         continue;
       }
       if ((m = take(new RegExp(NOTE, "y")))) {
-        this.add([this.pitch(m)], this.length(m[4]));
+        this.add([this.pitch(m)], this.length(m[4]!));
         continue;
       }
       if ((m = take(/[.~HLMOPSTuv]/y))) {
@@ -488,11 +492,11 @@ class Tune {
   private pitch(m: RegExpMatchArray): AbcPitch {
     const { state } = this;
     const [, accidental, letter, marks] = m;
-    const step = letter.toUpperCase() as Step;
+    const step = letter!.toUpperCase() as Step;
     let octave = letter === step ? 4 : 5;
-    for (const mark of marks) octave += mark === "'" ? 1 : -1;
+    for (const mark of marks!) octave += mark === "'" ? 1 : -1;
     octave += state.voice.octave + this.octave;
-    if (accidental) state.accidentals.set(step, ACCIDENTALS[accidental]);
+    if (accidental) state.accidentals.set(step, ACCIDENTALS[accidental]!);
     // In a bar an accidental is for the note in every octave (ABC 2.1, 11.3)
     // and a tie takes it over the bar line
     const tied = state.last?.pitches.find((p) => p.tie && p.step === step && p.octave === octave);
@@ -610,7 +614,7 @@ interface VoiceState {
 
 const newState = (voice: Voice, tune: Tune): VoiceState => ({
   voice,
-  bar: voice.bars[0],
+  bar: voice.bars[0]!,
   key: tune.key!,
   metre: tune.metre,
   unit: tune.unit!,
@@ -631,7 +635,7 @@ const BAR_LINE = /:*\|[|\]:]*(?:\[\|)?:*|\[\|:*|::+|\|\]/y;
 function fractionOf(text: string): Fraction {
   const m = /^(\d*)(\/*)(\d*)$/.exec(text);
   if (!m) return { n: 1, d: 1 };
-  const d = m[3] ? Number(m[3]) : 2 ** m[2].length;
+  const d = m[3] ? Number(m[3]) : 2 ** m[2]!.length;
   return { n: Number(m[1] || 1) || 1, d: d || 1 };
 }
 
@@ -641,7 +645,10 @@ const endingNumbers = (text: string) =>
     .split(",")
     .flatMap((part) => {
       const [from, to = from] = part.split("-").map(Number);
-      return Array.from({ length: Math.min(20, Math.max(1, to - from + 1)) }, (_, i) => from + i);
+      return Array.from(
+        { length: Math.min(20, Math.max(1, to! - from! + 1)) },
+        (_, i) => from! + i
+      );
     })
     .join(",");
 
@@ -754,7 +761,7 @@ const JUMPS: Record<string, string> = {
 };
 
 const jumpXml = (sign: string, staff: string) =>
-  `<direction placement="above">${JUMPS[sign].replace("<sound", `${staff}<sound`)}</direction>`;
+  `<direction placement="above">${JUMPS[sign]!.replace("<sound", `${staff}<sound`)}</direction>`;
 
 const CHORD_KINDS: [RegExp, string][] = [
   [/^(m|min|-)7b5$|^(ø|half-?dim)7?$/, "half-diminished"],
@@ -782,16 +789,16 @@ const CHORD_KINDS: [RegExp, string][] = [
 
 function harmonyXml(text: string, staff: string): string {
   const m = /^\(?([A-G])([#b♯♭]?)([^/()\s]*)(?:\/([A-Ga-g])([#b♯♭]?))?\)?$/.exec(text);
-  const kind = m && CHORD_KINDS.find(([name]) => name.test(m[3]))?.[1];
+  const kind = m && CHORD_KINDS.find(([name]) => name.test(m[3]!))?.[1];
   // Not a chord name the score knows ("N.C.", "Gadd9"): written as it is
   if (!m || !kind) return text ? wordsXml(text, true, staff) : "";
   const alter = (sign: string, tag: string) =>
     sign ? `<${tag}>${/[#♯]/.test(sign) ? 1 : -1}</${tag}>` : "";
   return (
-    `<harmony><root><root-step>${m[1]}</root-step>${alter(m[2], "root-alter")}</root>` +
-    `<kind text="${escape(m[3])}">${kind}</kind>` +
+    `<harmony><root><root-step>${m[1]}</root-step>${alter(m[2]!, "root-alter")}</root>` +
+    `<kind text="${escape(m[3]!)}">${kind}</kind>` +
     (m[4]
-      ? `<bass><bass-step>${m[4].toUpperCase()}</bass-step>${alter(m[5], "bass-alter")}</bass>`
+      ? `<bass><bass-step>${m[4].toUpperCase()}</bass-step>${alter(m[5]!, "bass-alter")}</bass>`
       : "") +
     `${staff}</harmony>`
   );
@@ -810,7 +817,7 @@ function tempoXml({ text, beat, perMinute }: Tempo, staff: string): string {
     const [unit, ...more] = writtenLengths((WHOLE * beat.n) / beat.d);
     // A beat that isn't one note has no sign: only its speed counts
     if (!more.length)
-      xml += `<direction-type><metronome><beat-unit>${unit.type}</beat-unit>${"<beat-unit-dot/>".repeat(unit.dots)}<per-minute>${perMinute}</per-minute></metronome></direction-type>`;
+      xml += `<direction-type><metronome><beat-unit>${unit!.type}</beat-unit>${"<beat-unit-dot/>".repeat(unit!.dots)}<per-minute>${perMinute}</per-minute></metronome></direction-type>`;
     const quarters = Math.round(((perMinute * 4 * beat.n) / beat.d) * 100) / 100;
     sound = `<sound tempo="${quarters}"/>`;
   }
@@ -872,7 +879,7 @@ class VoiceWriter {
     const voice = `<voice>${this.voice}</voice>`;
     if (n.grace)
       return (
-        `<note><grace${n.grace === "slashed" ? ` slash="yes"` : ""}/>${this.pitch(n.pitches[0])}` +
+        `<note><grace${n.grace === "slashed" ? ` slash="yes"` : ""}/>${this.pitch(n.pitches[0]!)}` +
         `${voice}<type>eighth</type>${staff}</note>`
       );
     const written = writtenLengths(n.length);
@@ -958,8 +965,8 @@ class VoiceWriter {
   }
 }
 
-const TREBLE = CLEFS[0][1];
-const BASS = CLEFS[1][1];
+const TREBLE = CLEFS[0]![1];
+const BASS = CLEFS[1]![1];
 
 /** The clef a staff gets without one of its own: bass if its notes are low */
 function clefFor(voices: Voice[], tune: Tune): Clef {
@@ -1019,33 +1026,33 @@ function tuneXml(tune: Tune): string {
   let inEnding = false;
   lines.forEach((line, i) => {
     if (line.ending) {
-      earlier = inEnding || (i > 0 && endings[i - 1].stop !== null);
+      earlier = inEnding || (i > 0 && endings[i - 1]!.stop !== null);
       inEnding = true;
     }
-    const last = inEnding && endings[i].stop !== null && !lines[i + 1]?.ending;
+    const last = inEnding && endings[i]!.stop !== null && !lines[i + 1]?.ending;
     if (last && earlier) line.repeatEnd = 0;
-    if (endings[i].stop) inEnding = false;
+    if (endings[i]!.stop) inEnding = false;
   });
   // A repeat goes back to |:, or without one to the end of the repeat before:
   // said here, as not every player works it out
   let from = 0;
   lines.forEach((line, i) => {
     if (line.repeatStart) from = i;
-    if (line.repeatEnd && from > 0) lines[from].repeatStart = true;
-    if ((line.repeatEnd || endings[i].stop) && !lines[i + 1]?.ending) from = i + 1;
+    if (line.repeatEnd && from > 0) lines[from]!.repeatStart = true;
+    if ((line.repeatEnd || endings[i]!.stop) && !lines[i + 1]?.ending) from = i + 1;
   });
   // A bar shorter than its metre: an upbeat, or a bar split by a repeat
   const nominal: number[] = [];
   let now = metre?.length ?? 0;
   for (let i = 0; i < count; i++) {
-    for (const item of sounding[0].bars[i]?.items ?? [])
+    for (const item of sounding[0]!.bars[i]?.items ?? [])
       if (item.kind === "attributes" && item.metre) now = item.metre.length;
     nominal.push(now);
   }
-  let number = lines[0].length < nominal[0] ? 0 : 1;
+  let number = lines[0]!.length < nominal[0]! ? 0 : 1;
   const numbers = lines.map((line, i) => {
-    const whole = line.length >= nominal[i] || !lines[i + 1];
-    const half = !whole && i > 0 && line.length + lines[i + 1].length <= nominal[i];
+    const whole = line.length >= nominal[i]! || !lines[i + 1];
+    const half = !whole && i > 0 && line.length + lines[i + 1]!.length <= nominal[i]!;
     const mine = number;
     if (!half) number++;
     return mine;
@@ -1062,10 +1069,10 @@ function tuneXml(tune: Tune): string {
     };
     const measures = lines.map((line, i) => {
       let xml = "";
-      if (line.repeatStart || endings[i].start)
+      if (line.repeatStart || endings[i]!.start)
         xml +=
           `<barline location="left">${line.repeatStart ? "<bar-style>heavy-light</bar-style>" : ""}` +
-          `${endings[i].start ? `<ending number="${endings[i].start}" type="start"/>` : ""}` +
+          `${endings[i]!.start ? `<ending number="${endings[i]!.start}" type="start"/>` : ""}` +
           `${line.repeatStart ? `<repeat direction="forward"/>` : ""}</barline>`;
       if (i === 0) {
         const clefs = partStaves
@@ -1097,12 +1104,12 @@ function tuneXml(tune: Tune): string {
           });
         })
       );
-      if (line.repeatEnd || endings[i].stop || line.style !== "regular" || i === count - 1)
+      if (line.repeatEnd || endings[i]!.stop || line.style !== "regular" || i === count - 1)
         xml +=
           `<barline location="right"><bar-style>${line.style === "regular" ? (i === count - 1 ? "light-heavy" : "regular") : line.style}</bar-style>` +
-          `${endings[i].stop ? `<ending number="${endings[i].stop}" type="stop"/>` : ""}` +
+          `${endings[i]!.stop ? `<ending number="${endings[i]!.stop}" type="stop"/>` : ""}` +
           `${line.repeatEnd ? `<repeat direction="backward"${line.repeatEnd > 2 ? ` times="${line.repeatEnd}"` : ""}/>` : ""}</barline>`;
-      const short = line.length < nominal[i] - 1;
+      const short = line.length < nominal[i]! - 1;
       return `<measure number="${numbers[i]}"${short ? ` implicit="yes"` : ""}>${xml}</measure>`;
     });
     return `<part id="P${index + 1}">${measures.join("")}</part>`;
@@ -1110,7 +1117,7 @@ function tuneXml(tune: Tune): string {
 
   const title = plainText(titles[0] ?? "");
   const by = plainText(composer);
-  const names = parts.map((p) => (parts.length > 1 && plainText(p[0][0].name)) || "Piano");
+  const names = parts.map((p) => (parts.length > 1 && plainText(p[0]![0]!.name)) || "Piano");
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0">` +
     (title && `<work><work-title>${escape(title)}</work-title></work>`) +

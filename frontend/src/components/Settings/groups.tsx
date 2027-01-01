@@ -1,16 +1,15 @@
 /** The settings themselves. The ones on the first page are in their group too (groupList.ts) */
 import type { ReactNode } from "react";
+import { useAppStore, type InstrumentId } from "../../store/useAppStore";
 import {
   COLOR_PRESET_VALUES,
-  useAppStore,
   type AppSettings,
   type ColorTheme,
   type ImpactStyle,
-  type InstrumentId,
   type NoteFilter,
   type NoteLabelMode,
   type NoteStyle,
-} from "../../store/useAppStore";
+} from "../../store/settings";
 import { countFingerEdits } from "../../utils/fingerEdits";
 import { pitchColor, type PitchColorMode } from "../../utils/pitchColors";
 import type { SheetTurn } from "../../utils/sheetPages";

@@ -52,8 +52,8 @@ self.onmessage = (e: MessageEvent<Request>) => {
     // ── Time signatures ──────────────────────────────────────────────────────
     const timeSignatures: TimeSignatureEvent[] = midi.header.timeSignatures.map((ts) => ({
       tick: ts.ticks,
-      numerator: ts.timeSignature[0],
-      denominator: ts.timeSignature[1],
+      numerator: ts.timeSignature[0]!,
+      denominator: ts.timeSignature[1]!,
     }));
     if (timeSignatures.length === 0) timeSignatures.push({ tick: 0, numerator: 4, denominator: 4 });
 
@@ -83,8 +83,8 @@ self.onmessage = (e: MessageEvent<Request>) => {
     const trackHands = assignHandsToTracks(midi.tracks.map((t) => t.notes.map((n) => n.midi)));
 
     for (let trackIdx = 0; trackIdx < midi.tracks.length; trackIdx++) {
-      const track = midi.tracks[trackIdx];
-      const hand = trackHands[trackIdx];
+      const track = midi.tracks[trackIdx]!;
+      const hand = trackHands[trackIdx]!;
 
       for (const note of track.notes) {
         if (note.midi > 127) continue; // only in a damaged file

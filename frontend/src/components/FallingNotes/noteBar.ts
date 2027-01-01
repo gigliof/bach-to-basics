@@ -7,7 +7,7 @@ import {
   type ColorTheme,
   type CustomColors,
   type NoteStyle,
-} from "../../store/useAppStore";
+} from "../../store/settings";
 import { hexToNum, mixColor } from "../../utils/colorUtils";
 import { textColorOn } from "../../utils/sheetNoteLabels";
 import { UI_FONT, UI_FONT_SCALE } from "../../utils/uiFont";

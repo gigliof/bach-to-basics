@@ -47,20 +47,20 @@ export function computeFingerCues(
   let hi = notes.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (notes[mid].startSeconds <= t + EPS) lo = mid + 1;
+    if (notes[mid]!.startSeconds <= t + EPS) lo = mid + 1;
     else hi = mid;
   }
 
   // Notes still sounding at t (started at or before t, not yet ended)
-  for (let i = lo - 1; i >= 0 && notes[i].startSeconds > t - MAX_LOOKBACK; i--) {
-    if (notes[i].endSeconds > t + EPS) put(notes[i]);
+  for (let i = lo - 1; i >= 0 && notes[i]!.startSeconds > t - MAX_LOOKBACK; i--) {
+    if (notes[i]!.endSeconds > t + EPS) put(notes[i]!);
   }
 
   // The next group for each hand. Stop once both hands have their group (or
   // after LOOKAHEAD seconds, for single-hand pieces and long rests).
   const nextStart = new Map<CueHand, number>();
   for (let i = lo; i < notes.length; i++) {
-    const n = notes[i];
+    const n = notes[i]!;
     if (n.startSeconds > t + LOOKAHEAD) break;
     if (!shown(n)) continue;
     const h = handOf(n);

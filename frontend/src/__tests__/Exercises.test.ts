@@ -74,7 +74,7 @@ describe("exercise notes", () => {
     for (const s of all)
       for (const hand of ["right", "left"] as const)
         for (const n of exerciseNotes(s, hand))
-          expect((n.octave + 1) * 12 + pc[n.step] + n.alter, exerciseTitle(s)).toBe(n.midi);
+          expect((n.octave + 1) * 12 + pc[n.step]! + n.alter, exerciseTitle(s)).toBe(n.midi);
   });
 
   it("knows the key signatures", () => {
@@ -117,7 +117,7 @@ describe("exercise fingering", () => {
         notes.forEach((n, i) => {
           if (!allBlack && n.finger === 1)
             expect(isBlack(n.midi), `${where}, note ${i}`).toBe(false);
-          if (i > 0) expect(n.finger, `${where}, note ${i}`).not.toBe(notes[i - 1].finger);
+          if (i > 0) expect(n.finger, `${where}, note ${i}`).not.toBe(notes[i - 1]!.finger);
         });
       }
     }
@@ -129,9 +129,9 @@ describe("exercise fingering", () => {
         const notes = exerciseNotes(s, hand);
         for (let i = 1; i < notes.length; i++) {
           const [a, b] = [notes[i - 1], notes[i]];
-          const outward = b.midi > a.midi === (hand === "right");
-          const natural = outward ? b.finger > a.finger : b.finger < a.finger;
-          const crossing = outward ? b.finger === 1 : a.finger === 1;
+          const outward = b!.midi > a!.midi === (hand === "right");
+          const natural = outward ? b!.finger > a!.finger : b!.finger < a!.finger;
+          const crossing = outward ? b!.finger === 1 : a!.finger === 1;
           expect(natural || crossing, `${exerciseTitle(s)} (${hand}), note ${i}`).toBe(true);
         }
       }
@@ -153,7 +153,7 @@ describe("buildExercise", () => {
     for (const s of all) {
       const doc = buildExercise(s);
       const [ts] = doc.timeSignatures;
-      const barSeconds = (ts.numerator * 4) / ts.denominator;
+      const barSeconds = (ts!.numerator * 4) / ts!.denominator;
       expect(doc.totalDuration % barSeconds, exerciseTitle(s)).toBeCloseTo(0);
       const right = doc.notes.filter((n) => n.hand === "right");
       const left = doc.notes.filter((n) => n.hand === "left");
@@ -209,13 +209,13 @@ describe("contrary motion", () => {
     for (const s of contrary) {
       const [right, left] = (["right", "left"] as const).map((h) => exerciseNotes(s, h));
       const where = exerciseTitle(s);
-      expect(right[0].midi - left[0].midi, where).toBe(12);
-      expect(right.length, where).toBe(left.length);
-      expect(Math.min(...left.map((n) => n.midi)), where).toBeGreaterThanOrEqual(21);
-      expect(Math.max(...right.map((n) => n.midi)), where).toBeLessThanOrEqual(108);
+      expect(right![0]!.midi - left![0]!.midi, where).toBe(12);
+      expect(right!.length, where).toBe(left!.length);
+      expect(Math.min(...left!.map((n) => n.midi)), where).toBeGreaterThanOrEqual(21);
+      expect(Math.max(...right!.map((n) => n.midi)), where).toBeLessThanOrEqual(108);
       const together = exerciseNotes({ ...s, hands: "both" }, "left").map((n) => n.finger);
       const turn = (together.length - 1) / 2;
-      expect(left.map((n) => n.finger).slice(0, turn + 1), where).toEqual(together.slice(turn));
+      expect(left!.map((n) => n.finger).slice(0, turn + 1), where).toEqual(together.slice(turn));
     }
   });
 
@@ -256,7 +256,7 @@ describe("chords", () => {
       const doc = buildExercise(s);
       const [ts] = doc.timeSignatures;
       const where = exerciseTitle(s);
-      expect(doc.totalDuration % ((ts.numerator * 4) / ts.denominator), where).toBeCloseTo(0);
+      expect(doc.totalDuration % ((ts!.numerator * 4) / ts!.denominator), where).toBeCloseTo(0);
       const of = (h: string) => doc.notes.filter((n) => n.hand === h).map((n) => n.midi);
       expect(
         of("right").map((m) => m - 12),
@@ -315,7 +315,7 @@ describe("finger patterns", () => {
         const notes = patternNotes(s, hand);
         notes.slice(1).forEach((n, i) => {
           const where = `${exerciseTitle(s)} (${hand}), note ${i + 1}`;
-          const before = notes[i];
+          const before = notes[i]!;
           expect(n.midi, where).not.toBe(before.midi);
           if ((i + 1) % 8 === 0) return; // the hand moves along
           const up = n.midi > before.midi === (hand === "right");

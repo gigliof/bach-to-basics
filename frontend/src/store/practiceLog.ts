@@ -116,7 +116,7 @@ export function bestStreak(log: PracticeLog): number {
   let prev: Date | null = null;
   for (const d of days) {
     const [y, m, day] = d.split("-").map(Number);
-    const date = new Date(y, m - 1, day, 12);
+    const date = new Date(y!, m! - 1, day, 12);
     run = prev && dayKey(daysBefore(date, 1)) === dayKey(prev) ? run + 1 : 1;
     best = Math.max(best, run);
     prev = date;
@@ -130,7 +130,7 @@ export function songTotals(
 ): { songId: string; seconds: number; lastDay: string }[] {
   const by = new Map<string, { seconds: number; lastDay: string }>();
   for (const day of Object.keys(log).sort()) {
-    for (const [songId, s] of Object.entries(log[day])) {
+    for (const [songId, s] of Object.entries(log[day]!)) {
       const t = by.get(songId) ?? { seconds: 0, lastDay: day };
       by.set(songId, { seconds: t.seconds + s, lastDay: day });
     }

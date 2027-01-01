@@ -31,12 +31,12 @@ export function layPages(strips: Strip[]): Placed[][] {
     // One taller than a page (an orchestra) shrinks to fit
     const scale = Math.min(width / strip.width, room / strip.height);
     const size = { width: strip.width * scale, height: strip.height * scale };
-    if (y + size.height > room + 0.01 && pages[pages.length - 1].length) {
-      spread(pages[pages.length - 1], y);
+    if (y + size.height > room + 0.01 && pages[pages.length - 1]!.length) {
+      spread(pages[pages.length - 1]!, y);
       pages.push([]);
       y = 0;
     }
-    pages[pages.length - 1].push({
+    pages[pages.length - 1]!.push({
       picture: strip.picture,
       x: MARGIN + (width - size.width) / 2,
       y: MARGIN + y,
@@ -58,7 +58,7 @@ function greyOf(canvas: HTMLCanvasElement): Uint8Array {
       grey[i] = 255;
       continue;
     }
-    const shade = 0.3 * data[at] + 0.59 * data[at + 1] + 0.11 * data[at + 2];
+    const shade = 0.3 * data[at]! + 0.59 * data[at + 1]! + 0.11 * data[at + 2]!;
     grey[i] = 255 - ((255 - shade) * alpha) / 255;
   }
   return grey;

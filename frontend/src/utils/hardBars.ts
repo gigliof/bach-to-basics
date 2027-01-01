@@ -64,8 +64,8 @@ export function playedBars(doc: Doc): PlayedBar[] {
   return order
     .map((bar, i) => ({
       bar,
-      start: seconds(starts[i]),
-      end: i + 1 < starts.length ? seconds(starts[i + 1]) : totalDuration,
+      start: seconds(starts[i]!),
+      end: i + 1 < starts.length ? seconds(starts[i + 1]!) : totalDuration,
     }))
     .filter((b) => b.end > b.start);
 }
@@ -155,8 +155,8 @@ export function timesOf({ from, to }: { from: number; to: number }, bars: Played
   }
   const before = bars[first - 1]?.bar === from - 1 ? bars[first - 1] : null;
   const after = bars[last + 1]?.bar === to + 1 ? bars[last + 1] : null;
-  const { start } = bars[first];
-  const { end } = bars[last];
+  const { start } = bars[first]!;
+  const { end } = bars[last]!;
   return {
     start,
     end,
@@ -240,7 +240,7 @@ export const FASTER = 0.85;
 export const barsLabel = (from: number, to: number) =>
   from === to ? `bar ${from + 1}` : `bars ${from + 1}-${to + 1}`;
 
-export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 export function practiseSteps(stretch: Stretch, tested: TestHand[]): PractiseStep[] {
   const { start, end, around, alone } = stretch;

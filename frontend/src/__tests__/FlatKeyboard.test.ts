@@ -31,20 +31,20 @@ type Piano = Awaited<ReturnType<typeof piano>>;
 /** What's on the stage for one key */
 function key(p: Piano, midi: number) {
   const [root] = p.app.stage.children as unknown as Container[];
-  const [whites, blacks] = root.children;
+  const [whites, blacks] = root!.children;
   const isBlack = [1, 3, 6, 8, 10].includes(midi % 12);
   let index = 0;
   for (let m = 21; m < midi; m++) if ([1, 3, 6, 8, 10].includes(m % 12) === isBlack) index++;
-  const box = (isBlack ? blacks : whites).children[index];
+  const box = (isBlack ? blacks! : whites!).children[index]!;
   const [shape, label, badge] = box.children as [Graphics, Text, Container];
-  const fill = shape.all("fill")[0][0] as FillGradient;
+  const fill = shape.all("fill")[0]![0] as FillGradient;
   return {
     box,
     label,
     badge,
     finger: badge.visible ? (badge.children[1] as Text).text : null,
     /** The main colour of the key */
-    color: fill.options.colorStops[isBlack ? 1 : 2].color,
+    color: fill.options.colorStops[isBlack ? 1 : 2]!.color,
     down: box.y > 0,
   };
 }
@@ -57,8 +57,8 @@ describe("the flat keyboard", () => {
   it("has 52 white keys side by side, and 36 black ones between them", async () => {
     const p = await piano();
     const [whites, blacks] = (p.app.stage.children[0] as unknown as Container).children;
-    expect(whites.children.map((k) => k.x)).toEqual(Array.from({ length: 52 }, (_, i) => i * 10));
-    expect(blacks.children).toHaveLength(36);
+    expect(whites!.children.map((k) => k.x)).toEqual(Array.from({ length: 52 }, (_, i) => i * 10));
+    expect(blacks!.children).toHaveLength(36);
     expect(key(p, 61).box.x + 2.9).toBeCloseTo(240); // C#4: between C4 and D4
   });
 

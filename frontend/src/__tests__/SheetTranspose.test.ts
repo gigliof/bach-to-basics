@@ -49,12 +49,12 @@ describe("applySheetTranspose", () => {
 
   it("transposes the drawing and restores the score as written", () => {
     const s = score();
-    const staff = s.tracks[0].staves[0];
+    const staff = s.tracks[0]!.staves[0]!;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     applySheetTranspose(s as any, 2, false);
     expect(staff.displayTranspositionPitch).toBe(-2);
     expect(staff.bars.map((b) => b.keySignature)).toEqual([2, 1]);
-    expect(staff.bars[0].voices[0].beats[0].notes[0].accidentalMode).toBe(0);
+    expect(staff.bars[0]!.voices[0]!.beats[0]!.notes[0]!.accidentalMode).toBe(0);
 
     // Again from the transposed state: computed from the written key, not stacked
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,7 +65,7 @@ describe("applySheetTranspose", () => {
     applySheetTranspose(s as any, 0, false);
     expect(staff.displayTranspositionPitch).toBe(0);
     expect(staff.bars.map((b) => b.keySignature)).toEqual([0, -1]);
-    expect(staff.bars[0].voices[0].beats[0].notes[0].accidentalMode).toBe(5);
+    expect(staff.bars[0]!.voices[0]!.beats[0]!.notes[0]!.accidentalMode).toBe(5);
   });
 });
 

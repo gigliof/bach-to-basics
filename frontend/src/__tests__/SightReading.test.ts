@@ -25,7 +25,7 @@ const all: SightSpec[] = levels.flatMap((level) =>
   )
 );
 const melodyOf = (s: SightSpec) =>
-  sightParts(s).parts[0].events.flatMap((e) => e.notes.map((n) => n.midi));
+  sightParts(s).parts[0]!.events.flatMap((e) => e.notes.map((n) => n.midi));
 
 describe("sight-reading pieces", () => {
   it("are found again from their ids", () => {
@@ -44,7 +44,7 @@ describe("sight-reading pieces", () => {
   });
 
   it("come out the same every time, and differ from each other", () => {
-    const s = all[50];
+    const s = all[50]!;
     expect(buildSight(s).musicXml).toBe(buildSight(s).musicXml);
     expect(new Set(all.map(sightId)).size).toBe(all.length);
     expect(all.map(sightId).every(isExerciseId)).toBe(true);
@@ -53,7 +53,7 @@ describe("sight-reading pieces", () => {
         .filter((x) => x.level === level && x.hands === "right")
         .map((x) =>
           sightParts(x)
-            .parts[0].events.map((e) => `${e.notes[0]?.midi}:${e.length}`)
+            .parts[0]!.events.map((e) => `${e.notes[0]?.midi}:${e.length}`)
             .join()
         );
       expect(new Set(tunes).size, `grade ${level}`).toBeGreaterThanOrEqual(39);
@@ -75,7 +75,7 @@ describe("sight-reading pieces", () => {
       }
       if (parts.length === 2) {
         const [right, left] = parts.map((p) => p.events.flatMap((e) => e.notes.map((n) => n.midi)));
-        expect(Math.min(...right), sightId(s)).toBeGreaterThan(Math.max(...left));
+        expect(Math.min(...right!), sightId(s)).toBeGreaterThan(Math.max(...left!));
       }
     }
   });
@@ -85,7 +85,7 @@ describe("sight-reading pieces", () => {
       const { tonic, mode } = sightPlan(s);
       expect(melodyOf(s).at(-1)! % 12, sightId(s)).toBe(tonicPc(tonic));
       const keys = [EXERCISE_LEVELS[s.level], EXERCISE_LEVELS[Math.max(0, s.level - 1)]];
-      expect(keys.some((l) => (l[mode] as readonly string[]).includes(tonic))).toBe(true);
+      expect(keys.some((l) => (l![mode] as readonly string[]).includes(tonic))).toBe(true);
       expect(Math.abs(keyFifths(tonic, mode))).toBeLessThanOrEqual(6);
     }
   });
@@ -94,7 +94,7 @@ describe("sight-reading pieces", () => {
     for (const s of all) {
       const tune = melodyOf(s);
       const span = Math.max(...tune) - Math.min(...tune);
-      const leap = Math.max(...tune.slice(1).map((m, i) => Math.abs(m - tune[i])));
+      const leap = Math.max(...tune.slice(1).map((m, i) => Math.abs(m - tune[i]!)));
       if (s.level <= 1) {
         expect(span, sightId(s)).toBeLessThanOrEqual(7);
         expect(leap, sightId(s)).toBeLessThanOrEqual(7);
@@ -106,9 +106,9 @@ describe("sight-reading pieces", () => {
   });
 
   it("give no fingers", () => {
-    const doc = buildSight(all[2]);
+    const doc = buildSight(all[2]!);
     expect(doc.notes.every((n) => n.finger === null)).toBe(true);
     expect(doc.musicXml).not.toContain("<fingering>");
-    expect(sightSummary(all[2])).toMatch(/major · [34]\/4 · 4 bars/);
+    expect(sightSummary(all[2]!)).toMatch(/major · [34]\/4 · 4 bars/);
   });
 });

@@ -110,7 +110,7 @@ describe("the mistakes on the sheet", () => {
   });
 
   it("puts a wrong key beside the note that's written there", () => {
-    const near = { ...boxes[0], x: 5, y: 36 }; // around x 10, y 40
+    const near = { ...boxes[0]!, x: 5, y: 36 }; // around x 10, y 40
     const { wrong } = reviewOnSheet(
       result({ wrongKeys: [{ midi: 71, seconds: 0 }] }),
       doc,

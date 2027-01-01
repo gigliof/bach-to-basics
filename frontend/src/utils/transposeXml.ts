@@ -72,7 +72,7 @@ function moveNote(note: string, fifths: number, semitones: number): string {
         // On an ornament: about the note above, or the one below
         const by = /placement="below"/.test(tag) || /<mordent/.test(note) ? 6 : 1;
         const other = SCALE[(SCALE.indexOf(from.step) + by) % 7] as Step;
-        return tag + accidentalOf(move({ step: other, alter: ACCIDENTALS[name] }, fifths).alter);
+        return tag + accidentalOf(move({ step: other, alter: ACCIDENTALS[name]! }, fifths).alter);
       }
     );
 }

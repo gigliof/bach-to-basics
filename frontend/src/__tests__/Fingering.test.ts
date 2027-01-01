@@ -32,7 +32,7 @@ function matches(songs: NoteEvent[][]): number {
     const found = fingerSong(notes.map((n) => ({ ...n, finger: null })));
     found.forEach((n, i) => {
       all++;
-      if (n.finger === notes[i].finger) same++;
+      if (n.finger === notes[i]!.finger) same++;
     });
   }
   return same / all;
@@ -59,8 +59,8 @@ describe("generated fingering", () => {
     const bars = [0, 3, 6, 9].flatMap((t, i) => [
       note(i % 2 ? 38 : 43, t, t + 3, "left"),
       ...[59, 62, 66].map((m) => note(m, t + 1, t + 3)),
-      note([78, 81, 79, 78][i], t + 1, t + 2),
-      note([79, 79, 78, 76][i], t + 2, t + 3),
+      note([78, 81, 79, 78][i]!, t + 1, t + 2),
+      note([79, 79, 78, 76][i]!, t + 2, t + 3),
     ]);
     const fingered = fingerSong(bars);
     expect(fingered.every((n) => n.finger)).toBe(true);
@@ -81,21 +81,21 @@ describe("generated fingering", () => {
 
   it("keeps the fingers a song already has", () => {
     const notes = [60, 62, 64, 65].map((m, i) => note(m, i, i + 0.9));
-    notes[1].finger = 3;
+    notes[1]!.finger = 3;
     const fingered = fingerSong(notes);
-    expect(fingered[1].finger).toBe(3);
+    expect(fingered[1]!.finger).toBe(3);
     expect(fingered.every((n) => n.finger)).toBe(true);
   });
 
   it("gives a key both hands play the same finger twice", () => {
     const fingered = fingerSong([note(60, 0, 1), note(60, 0.01, 2, "left")]);
-    expect(fingered[0].finger).not.toBeNull();
-    expect(fingered[1].finger).toBe(fingered[0].finger);
+    expect(fingered[0]!.finger).not.toBeNull();
+    expect(fingered[1]!.finger).toBe(fingered[0]!.finger);
   });
 
   it("starts afresh, and copes with a song without notes", () => {
     const old: NoteEvent = { ...note(72, 0, 1), fingerHand: "left" };
-    expect(fingerSong([old])[0].fingerHand).toBeUndefined();
+    expect(fingerSong([old])[0]!.fingerHand).toBeUndefined();
     expect(fingerSong([])).toEqual([]);
   });
 });

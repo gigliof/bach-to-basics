@@ -164,28 +164,28 @@ export function scoreDocument({
   let velocity = DEFAULT_VELOCITY;
   let short = false;
   order.forEach((bar, i) => {
-    const { time } = bars[bar];
-    const last = timeSignatures[timeSignatures.length - 1];
+    const { time } = bars[bar]!;
+    const last = timeSignatures[timeSignatures.length - 1]!;
     // Said again after an upbeat or a split bar, so the bars are counted from there
     if (short || last?.numerator !== time.beats || last.denominator !== time.type)
       timeSignatures.push({
-        tick: toTicks(starts[i]),
+        tick: toTicks(starts[i]!),
         numerator: time.beats,
         denominator: time.type,
       });
     const next = starts[i + 1];
-    short = next !== undefined && Math.abs(next - starts[i] - nominal(bars[bar])) > 1;
+    short = next !== undefined && Math.abs(next - starts[i]! - nominal(bars[bar]!)) > 1;
 
-    const levels = sounds[bar].filter((s) => s.dynamics);
-    for (const { offset, tempo } of sounds[bar]) {
+    const levels = sounds[bar]!.filter((s) => s.dynamics);
+    for (const { offset, tempo } of sounds[bar]!) {
       if (!tempo) continue;
-      const tick = toTicks(starts[i] + offset);
+      const tick = toTicks(starts[i]! + offset);
       const before = tempoMap[tempoMap.length - 1];
       if (before?.tick === tick) before.bpm = tempo;
       else if (before?.bpm !== tempo) tempoMap.push({ tick, bpm: tempo });
     }
     for (const n of byBar.get(bar) ?? []) {
-      const startTick = toTicks(starts[i] + n.offset);
+      const startTick = toTicks(starts[i]! + n.offset);
       if (startTick < 0) continue; // nothing comes before the first beat
       const level = levels.filter((s) => s.offset <= n.offset + 1).pop()?.dynamics;
       played.push({
@@ -202,7 +202,7 @@ export function scoreDocument({
     const end = levels[levels.length - 1]?.dynamics;
     if (end) velocity = velocityOf(end);
   });
-  if (!tempoMap.length || tempoMap[0].tick > 0) tempoMap.unshift({ tick: 0, bpm: DEFAULT_BPM });
+  if (!tempoMap.length || tempoMap[0]!.tick > 0) tempoMap.unshift({ tick: 0, bpm: DEFAULT_BPM });
 
   const seconds = secondsAt(tempoMap);
   const notes: NoteEvent[] = played
@@ -258,11 +258,11 @@ const velocityOf = (dynamics: number) =>
 function secondsAt(tempoMap: TempoEvent[]) {
   let at = 0;
   const marks = tempoMap.map((t, i) => {
-    if (i) at += ((t.tick - tempoMap[i - 1].tick) * 60) / (tempoMap[i - 1].bpm * PPQ);
+    if (i) at += ((t.tick - tempoMap[i - 1]!.tick) * 60) / (tempoMap[i - 1]!.bpm * PPQ);
     return { ...t, at };
   });
   return (tick: number) => {
     const t = marks.filter((m) => m.tick <= tick).pop() ?? marks[0];
-    return t.at + ((tick - t.tick) * 60) / (t.bpm * PPQ);
+    return t!.at + ((tick - t!.tick) * 60) / (t!.bpm * PPQ);
   };
 }

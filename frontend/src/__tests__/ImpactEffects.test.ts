@@ -64,8 +64,8 @@ describe("drops of ink and puffs", () => {
 
   it("a drop points the way it flies: up at first, then down", () => {
     const [drop] = drops(100, 200, 22, 0);
-    expect(Math.sin(moteAt(drop, 0).angle)).toBeLessThan(0);
-    expect(Math.sin(moteAt(drop, 500).angle)).toBeGreaterThan(0);
+    expect(Math.sin(moteAt(drop!, 0).angle)).toBeLessThan(0);
+    expect(Math.sin(moteAt(drop!, 500).angle)).toBeGreaterThan(0);
   });
 });
 

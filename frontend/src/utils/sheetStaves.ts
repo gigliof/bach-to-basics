@@ -43,7 +43,7 @@ export function collectStaves(lookup: any): StaffBox[] {
           y: b.y,
           w: b.w,
           h: b.h,
-          middle: (MIDDLE[bar.clef] ?? MIDDLE[4]) + 7 * (OCTAVES[bar.clefOttava] ?? 0),
+          middle: (MIDDLE[bar.clef] ?? MIDDLE[4]!) + 7 * (OCTAVES[bar.clefOttava] ?? 0),
           beats: (beats ?? []).flatMap((x: any) =>
             x.beat && !x.beat.isEmpty && !x.beat.graceType
               ? [{ x: x.onNotesX, offset: Number(x.beat.displayStart), rest: !!x.beat.isRest }]
@@ -116,9 +116,9 @@ export function barAround(staves: StaffBox[], bar: number) {
   if (!own.length) return null;
   const top = Math.min(...own.map((s) => s.y));
   return {
-    x: own[0].x,
+    x: own[0]!.x,
     y: top,
-    w: own[0].w,
+    w: own[0]!.w,
     h: Math.max(...own.map((s) => s.y + s.h)) - top,
   };
 }

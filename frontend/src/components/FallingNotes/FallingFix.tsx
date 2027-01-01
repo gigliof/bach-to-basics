@@ -144,7 +144,7 @@ export function FallingFix({
           <SeveralButton />
           <Segmented
             label="Hand that plays it"
-            value={hand}
+            value={hand!}
             onChange={(to) => to !== "unknown" && giveTo(to)}
             options={[option("left", "Left hand"), option("right", "Right hand")]}
           />

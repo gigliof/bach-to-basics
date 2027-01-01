@@ -54,14 +54,14 @@ function withRises(sounding: Float32Array, struck: Float32Array, moments: number
   let surest = 0;
   let steepest = 0;
   for (let i = 0; i < size; i++) {
-    surest = Math.max(surest, struck[i]);
+    surest = Math.max(surest, struck[i]!);
     if (i < 2 * KEYS) continue;
-    const rise = sounding[i] - Math.max(sounding[i - KEYS], sounding[i - 2 * KEYS]);
+    const rise = sounding[i]! - Math.max(sounding[i - KEYS]!, sounding[i - 2 * KEYS]!);
     rises[i] = Math.max(0, rise);
-    steepest = Math.max(steepest, rises[i]);
+    steepest = Math.max(steepest, rises[i]!);
   }
   const scale = steepest > 0 ? surest / steepest : 0;
-  return rises.map((rise, i) => Math.max(struck[i], rise * scale));
+  return rises.map((rise, i) => Math.max(struck[i]!, rise * scale));
 }
 
 /** `sounding` and `struck`: a row of 88 keys for every moment */
@@ -85,7 +85,7 @@ export function toNotes(
 
   const add = (from: number, to: number, key: number) => {
     let sum = 0;
-    for (let m = from; m < to; m++) sum += sounding[m * KEYS + key];
+    for (let m = from; m < to; m++) sum += sounding[m * KEYS + key]!;
     notes.push({
       midi: key + LOWEST,
       start: secondsAt(from),
@@ -98,13 +98,13 @@ export function toNotes(
   for (let from = moments - 2; from >= 0; from--) {
     for (let key = KEYS - 1; key >= 0; key--) {
       const at = from * KEYS + key;
-      const sure = strikes[at];
-      if (sure <= STRUCK || sure <= strikes[at + KEYS]) continue;
-      if (from > 0 && sure <= strikes[at - KEYS]) continue;
+      const sure = strikes[at]!;
+      if (sure <= STRUCK || sure <= strikes[at + KEYS]!) continue;
+      if (from > 0 && sure <= strikes[at - KEYS]!) continue;
       let to = from + 1;
       let quiet = 0;
       for (; to < moments - 1 && quiet < PATIENCE; to++)
-        quiet = left[to * KEYS + key] < SOUNDING ? quiet + 1 : 0;
+        quiet = left[to * KEYS + key]! < SOUNDING ? quiet + 1 : 0;
       to -= quiet;
       if (to - from <= SHORTEST) continue;
       for (let m = from; m < to; m++) take(m, key);
@@ -116,7 +116,7 @@ export function toNotes(
   const rest: number[] = [];
   left.forEach((sure, at) => sure > SOUNDING && rest.push(at));
   const surely = left.slice();
-  rest.sort((a, b) => surely[b] - surely[a] || a - b);
+  rest.sort((a, b) => surely[b]! - surely[a]! || a - b);
   for (const at of rest) {
     if (!left[at]) continue;
     const middle = Math.floor(at / KEYS);
@@ -126,7 +126,7 @@ export function toNotes(
       let m = middle + step;
       let quiet = 0;
       for (; m > 0 && m < moments - 1 && quiet < PATIENCE; m += step) {
-        quiet = left[m * KEYS + key] < SOUNDING ? quiet + 1 : 0;
+        quiet = left[m * KEYS + key]! < SOUNDING ? quiet + 1 : 0;
         take(m, key);
       }
       return m - step * (1 + quiet);

@@ -28,18 +28,18 @@ const ROAD_HEIGHT = 84;
 /** The dotted line, over a width of 100 a unit: stretched to fit */
 const ROAD = DROPS.map((drop, i) => {
   const [x, y] = [i * 100 + 50, drop + TO_MIDDLE];
-  return i ? `C${x - 50} ${DROPS[i - 1] + TO_MIDDLE} ${x - 50} ${y} ${x} ${y}` : `M${x} ${y}`;
+  return i ? `C${x - 50} ${DROPS[i - 1]! + TO_MIDDLE} ${x - 50} ${y} ${x} ${y}` : `M${x} ${y}`;
 }).join("");
 
 export function Course() {
   const course = useCourse();
   const library = useAppStore((s) => s.library);
   const { grade, unit, choose, begin } = course;
-  const { label, units } = COURSE[grade];
+  const { label, units } = COURSE[grade]!;
   const states = units.map((u) => u.steps.map((s) => stepState(s, course, library)));
   const counts = states.map((steps) => steps.filter((s) => s.done).length);
   const finished = units.map((u, i) => counts[i] === u.steps.length);
-  const here = units[unit];
+  const here = units[unit]!;
   const gradeDone = finished.every(Boolean);
   const nextGrade = COURSE[grade + 1];
   const nextUnit = unitToDo(finished, unit);
@@ -110,7 +110,7 @@ export function Course() {
         ) : (
           <DialogButton
             primary
-            onClick={() => void begin(stepToDo(states[unit].map((s) => s.done)) ?? 0)}
+            onClick={() => void begin(stepToDo(states[unit]!.map((s) => s.done)) ?? 0)}
           >
             {counts[unit] ? "Continue" : "Start"}
           </DialogButton>
@@ -123,7 +123,7 @@ export function Course() {
             key={step.key}
             step={step}
             number={i + 1}
-            state={states[unit][i]}
+            state={states[unit]![i]!}
             onOpen={() => void begin(i)}
             onTick={() => course.tick(step.key)}
           />

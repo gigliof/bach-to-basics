@@ -5,7 +5,7 @@ import "pixi.js/unsafe-eval";
 import * as PIXI from "pixi.js";
 import { isBlackKey, midiToPitch, midiToNoteName } from "@bach-to-basics/shared";
 import type { NoteEvent } from "@bach-to-basics/shared";
-import type { CustomColors, NoteLabelMode } from "../../store/useAppStore";
+import type { CustomColors, NoteLabelMode } from "../../store/settings";
 import { lighten, hexToNum } from "../../utils/colorUtils";
 import { renderOnDemand } from "../../utils/renderOnDemand";
 import { textColorOn } from "../../utils/sheetNoteLabels";
@@ -47,10 +47,10 @@ const GRAD = {
   natural: (theme: PianoTheme) => {
     const [top, middle, front] = KEY_LOOKS[theme].natural.map(hexToNum);
     return lg([
-      [0, top],
-      [0.07, middle],
-      [0.88, middle],
-      [1, front],
+      [0, top!],
+      [0.07, middle!],
+      [0.88, middle!],
+      [1, front!],
     ]);
   },
   // Horizontal overlay: soft shadow down each side, transparent in the middle.
@@ -77,10 +77,10 @@ const GRAD = {
   sharp: (theme: PianoTheme) => {
     const [sheen, body, darkest, lip] = KEY_LOOKS[theme].sharp.map(hexToNum);
     return lg([
-      [0, sheen],
-      [0.18, body],
-      [0.82, darkest],
-      [1, lip],
+      [0, sheen!],
+      [0.18, body!],
+      [0.82, darkest!],
+      [1, lip!],
     ]);
   },
   activeWhite: (base: number) =>

@@ -2,7 +2,7 @@
  * What each setting may be. The settings of a backup can come from anyone, and
  * one the app doesn't know could stop it from starting, every time.
  */
-import type { AppSettings } from "./useAppStore";
+import type { AppSettings } from "./settings";
 import { STAMPS } from "../utils/sheetInk";
 
 type OfType<T> = {
@@ -102,6 +102,6 @@ export function isUsable(key: string, value: unknown): boolean {
 export function isUsableField(field: string, value: unknown): boolean {
   if (typeof value === "string") return /^#[0-9a-f]{6}$/i.test(value); // a colour
   if (typeof value === "number")
-    return Object.hasOwn(NESTED, field) && within(value, NESTED[field]);
+    return Object.hasOwn(NESTED, field) && within(value, NESTED[field]!);
   return true;
 }

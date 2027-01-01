@@ -89,8 +89,8 @@ export function balloonPaths(
   const right: Point[] = [];
   const last = line.length - 1;
   line.forEach(([x, y], i) => {
-    const before = line[Math.max(0, i - 2)];
-    const after = line[Math.min(last, i + 2)];
+    const before = line[Math.max(0, i - 2)]!;
+    const after = line[Math.min(last, i + 2)]!;
     const dx = after[0] - before[0];
     const dy = after[1] - before[1];
     const long = Math.hypot(dx, dy) || 1;

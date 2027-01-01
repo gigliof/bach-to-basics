@@ -27,7 +27,7 @@ export function OriginalPanel({
   const isPdf = safeType(original) === PDF;
   const [zoom, setZoom] = useState(100);
   const step = (dir: 1 | -1) =>
-    setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + dir))]);
+    setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + dir))]!);
 
   return (
     <section

@@ -9,5 +9,5 @@ export function useSurprise(open: boolean): Pose {
     setWasOpen(open);
     if (open) setSeen((s) => [...s.slice(-REST), nextSurprise(s)]);
   }
-  return seen[seen.length - 1];
+  return seen[seen.length - 1]!;
 }

@@ -11,7 +11,7 @@
  */
 import type { MusicDocument } from "@bach-to-basics/shared";
 import { isUsable, isUsableField } from "./settingsLimits";
-import type { AppSettings } from "./useAppStore";
+import type { AppSettings } from "./settings";
 
 const SETTINGS_KEY = "b2b-settings";
 /** Every localStorage key the app owns starts with this */

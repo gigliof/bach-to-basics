@@ -656,7 +656,7 @@ class SyncEngine {
 
     for (const v of this.videoNotes) {
       const { ornament, startSeconds } = v.note;
-      while (v.down && ornament && startSeconds + ornament[v.step + 1]?.at <= seconds)
+      while (v.down && ornament && startSeconds + (ornament[v.step + 1]?.at ?? Infinity) <= seconds)
         this.playOrnamentStep(v.note, ++v.step, this.videoPiano);
     }
     this.videoNotes = this.videoNotes.filter((v) => {
@@ -669,8 +669,8 @@ class SyncEngine {
       return false;
     });
     const { notes } = this.doc;
-    for (; notes[this.noteIndex]?.startSeconds <= seconds; this.noteIndex++) {
-      const note = notes[this.noteIndex];
+    for (; (notes[this.noteIndex]?.startSeconds ?? Infinity) <= seconds; this.noteIndex++) {
+      const note = notes[this.noteIndex]!;
       if (note.hand !== "unknown" && !this._state.activeHands.has(note.hand)) continue;
       const played = this.transposeNote(note);
       const pedalEnd = this.playFilePedal ? this.pedalReleases.get(note.id) : undefined;
@@ -893,7 +893,7 @@ class SyncEngine {
     const now = performance.now();
     const targets = new Set<number>();
     if (this._state.requireHeldNotes && group.length > 0) {
-      const at = group[0].note.startSeconds;
+      const at = group[0]!.note.startSeconds;
       for (const [id, h] of this.pendingHolds) {
         const { startSeconds: start, endSeconds: end } = h.note;
         const tolerance = Math.max(HOLD_TOLERANCE_SECONDS, (end - start) * HOLD_TOLERANCE_FRACTION);
@@ -939,7 +939,7 @@ class SyncEngine {
 
   /** One note of an ornament, in place of the one before it */
   private playOrnamentStep(note: PlayedNote, step: number, heard: boolean) {
-    const { midi } = note.ornament![step];
+    const { midi } = note.ornament![step]!;
     const before = note.ornament![step - 1]?.midi;
     // Its own key stays down in the picture; the others light up in turn
     if (before !== undefined && before !== note.midi)
@@ -1028,10 +1028,10 @@ class SyncEngine {
     // ── Metronome: scheduled ahead, like the notes, to land with them ─────────
     for (
       ;
-      this.clicks[this.clickIndex]?.at <= docSeconds + LOOKAHEAD_DOC_SECONDS;
+      (this.clicks[this.clickIndex]?.at ?? Infinity) <= docSeconds + LOOKAHEAD_DOC_SECONDS;
       this.clickIndex++
     ) {
-      const click = this.clicks[this.clickIndex];
+      const click = this.clicks[this.clickIndex]!;
       const delay = (click.at - docSeconds) / tempoMultiplier - this.renderOffsetMs / 1000;
       Tone.getTransport().scheduleOnce((time) => this.click(click, time), `+${Math.max(0, delay)}`);
     }
@@ -1042,7 +1042,7 @@ class SyncEngine {
     const waitGroups = new Map<number, { note: NoteEvent; tNote: NoteEvent }[]>();
     const notes = this.doc.notes;
     while (this.noteIndex < notes.length) {
-      const note = notes[this.noteIndex];
+      const note = notes[this.noteIndex]!;
 
       // note.startSeconds is in doc-time; compare directly to docSeconds
       if (note.startSeconds > docSeconds + LOOKAHEAD_DOC_SECONDS) break;

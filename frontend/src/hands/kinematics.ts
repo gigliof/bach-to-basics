@@ -101,7 +101,7 @@ export function createHand(side: Side): Hand {
   /** The axis each long finger bends around */
   const hinge = perFinger((f) => {
     const q = joints[f];
-    return new Vector3().crossVectors(q[3].clone().sub(q[0]).setY(0).normalize(), UP).normalize();
+    return new Vector3().crossVectors(q[3]!.clone().sub(q[0]!).setY(0).normalize(), UP).normalize();
   });
   const axisOf = (name: string) =>
     new Vector3().setFromMatrixColumn(rest.get(name)!, 0).normalize();
@@ -112,9 +112,9 @@ export function createHand(side: Side): Hand {
     const q = joints[f];
     const axis = hinge[f];
     const bent = (a: number) => {
-      const first = about(q[1], flex(axis, a));
-      const second = first.clone().multiply(about(q[2], flex(axis, a * 0.62)));
-      return { first, second, tip: q[3].clone().applyMatrix4(second) };
+      const first = about(q[1]!, flex(axis, a));
+      const second = first.clone().multiply(about(q[2]!, flex(axis, a * 0.62)));
+      return { first, second, tip: q[3]!.clone().applyMatrix4(second) };
     };
     const flat = (v: Vector3) => Math.hypot(v.x, v.z);
     const heading = (v: Vector3) => Math.atan2(-v.x, -v.z);
@@ -123,10 +123,10 @@ export function createHand(side: Side): Hand {
     // The joint limits and the sideways swing disturb each other a little:
     // aim again by what was missed
     for (let i = 0; i < 4; i++) {
-      const toGoal = aim.clone().sub(q[0]);
-      const a = bisect((x) => bent(x).tip.distanceTo(q[0]), 0.08, 1.75, toGoal.length());
+      const toGoal = aim.clone().sub(q[0]!);
+      const a = bisect((x) => bent(x).tip.distanceTo(q[0]!), 0.08, 1.75, toGoal.length());
       const { first, second, tip } = bent(a);
-      const v = tip.sub(q[0]);
+      const v = tip.sub(q[0]!);
       const pitch = clamp(
         Math.atan2(v.y, flat(v)) - Math.atan2(toGoal.y, flat(toGoal)),
         -0.55,
@@ -136,11 +136,11 @@ export function createHand(side: Side): Hand {
       const turn = heading(toGoal) - heading(swung);
       const yaw = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.5, 0.5);
       const knuckle = about(
-        q[0],
+        q[0]!,
         new Quaternion().setFromAxisAngle(UP, yaw).multiply(flex(axis, pitch))
       );
       const last = knuckle.clone().multiply(second);
-      const end = q[3].clone().applyMatrix4(last);
+      const end = q[3]!.clone().applyMatrix4(last);
       result = {
         joints: [knuckle, knuckle.clone().multiply(first), last],
         miss: end.distanceTo(goal),
@@ -153,11 +153,11 @@ export function createHand(side: Side): Hand {
 
   const bentThumb = (a: number) => {
     const q = joints[1];
-    const first = about(q[1], flex(thumbAxes[0], a * 0.45));
-    const second = first.clone().multiply(about(q[2], flex(thumbAxes[1], a)));
-    return { first, second, tip: q[3].clone().applyMatrix4(second) };
+    const first = about(q[1]!, flex(thumbAxes[0], a * 0.45));
+    const second = first.clone().multiply(about(q[2]!, flex(thumbAxes[1], a)));
+    return { first, second, tip: q[3]!.clone().applyMatrix4(second) };
   };
-  const thumbLength = (a: number) => bentThumb(a).tip.distanceTo(joints[1][0]);
+  const thumbLength = (a: number) => bentThumb(a).tip.distanceTo(joints[1][0]!);
   /**
    * The bend at which the thumb is longest. Bent further back it gets shorter
    * again: starting from there, it would jump from one bend to the other.
@@ -168,16 +168,16 @@ export function createHand(side: Side): Hand {
 
   function solveThumb(goal: Vector3): FingerPose {
     const q = joints[1];
-    const toGoal = goal.clone().sub(q[0]);
+    const toGoal = goal.clone().sub(q[0]!);
     const { first, second, tip } = bentThumb(bisect(thumbLength, longest, 1.3, toGoal.length()));
     const base = about(
-      q[0],
-      new Quaternion().setFromUnitVectors(tip.sub(q[0]).normalize(), toGoal.normalize())
+      q[0]!,
+      new Quaternion().setFromUnitVectors(tip.sub(q[0]!).normalize(), toGoal.normalize())
     );
     const last = base.clone().multiply(second);
     return {
       joints: [base, base.clone().multiply(first), last],
-      miss: q[3].clone().applyMatrix4(last).distanceTo(goal),
+      miss: q[3]!.clone().applyMatrix4(last).distanceTo(goal),
     };
   }
 
@@ -189,13 +189,13 @@ export function createHand(side: Side): Hand {
   return {
     side,
     rest,
-    restTips: perFinger((f) => joints[f][3].clone()),
+    restTips: perFinger((f) => joints[f][3]!.clone()),
     reach: perFinger((f) => {
       const q = joints[f];
       return {
-        from: q[0].clone(),
-        length: q[0].distanceTo(q[1]) + q[1].distanceTo(q[2]) + q[2].distanceTo(q[3]),
-        dir: q[3].clone().sub(q[0]).normalize(),
+        from: q[0]!.clone(),
+        length: q[0]!.distanceTo(q[1]!) + q[1]!.distanceTo(q[2]!) + q[2]!.distanceTo(q[3]!),
+        dir: q[3]!.clone().sub(q[0]!).normalize(),
       };
     }),
     miss: (inverse, f, tip) => solve(inverse, f, tip).miss,

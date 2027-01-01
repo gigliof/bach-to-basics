@@ -137,7 +137,7 @@ export function SheetFix({
       }
       const head = findHoveredNote(boxes, x, y);
       if (head) {
-        const id = drawn.ids[boxes.indexOf(head)];
+        const id = drawn.ids[boxes.indexOf(head)]!;
         if (id === null) useAppStore.setState({ notice: CANT_FIX });
         if (!more) return s.choose(id);
         if (id === null) return;
@@ -146,7 +146,7 @@ export function SheetFix({
         return s.toggle(id);
       }
       const rest = more ? null : restAt(drawn.rests, x, y);
-      s.choose(rest && drawn.restIds[drawn.rests.indexOf(rest)]);
+      s.choose(rest && drawn.restIds[drawn.rests.indexOf(rest)]!);
     },
     (around) => {
       const within = (b: SheetNoteBox) => {
@@ -379,7 +379,7 @@ function NoteTools({ score, notes: chosen }: { score: Score; notes: ScoreNote[] 
         return (
           <ToolButton
             key={name}
-            label={name[0].toUpperCase() + name.slice(1)}
+            label={name[0]!.toUpperCase() + name.slice(1)}
             active={on}
             disabled={!on && !notes.some((n) => fixedPitch(score, n, { kind: "alter", alter }))}
             onClick={() => !on && fix({ kind: "alter", alter })}
@@ -394,7 +394,7 @@ function NoteTools({ score, notes: chosen }: { score: Score; notes: ScoreNote[] 
         return (
           <ToolButton
             key={v.name}
-            label={`${v.name[0].toUpperCase()}${v.name.slice(1)} note (${i + 1})`}
+            label={`${v.name[0]!.toUpperCase()}${v.name.slice(1)} note (${i + 1})`}
             active={on}
             disabled={!canLast(v.ticks)}
             onClick={() => (!on || value.dot) && toLength(v.ticks)}
@@ -471,7 +471,7 @@ function ScoreTools({ score }: { score: Score }) {
           options={[...new Set([...TIMES, now])].map((t) => ({ value: t, label: t }))}
           onChange={(t) => {
             const [beats, type] = t.split("/").map(Number);
-            if (t !== now) fix({ kind: "time", from, beats, type });
+            if (t !== now) fix({ kind: "time", from, beats: beats!, type: type! });
           }}
         />
       </Setting>

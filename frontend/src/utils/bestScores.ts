@@ -116,7 +116,7 @@ export function bestForSong(
   let best: BestScore | null = null;
   for (const [key, value] of Object.entries(readAll(store))) {
     if (!key.startsWith(`${fingerprint}|`) || !key.endsWith("|piece")) continue;
-    if (!hands.every((h) => key.split("|")[1].split("+").includes(h))) continue;
+    if (!hands.every((h) => key.split("|")[1]!.split("+").includes(h))) continue;
     if (typeof value?.score !== "number" || typeof value.tempoPct !== "number") continue;
     if (value.tempoPct < tempoPct) continue;
     if (isBetter(value, best)) best = value;

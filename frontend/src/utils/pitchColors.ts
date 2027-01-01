@@ -85,7 +85,7 @@ const pitchClass = (midi: number) => ((Math.round(midi) % 12) + 12) % 12;
 
 /** The colour of a bar or a key, by the app theme */
 export function pitchColor(midi: number, dark: boolean): string {
-  return (dark ? PITCH_COLORS_DARK : PITCH_COLORS_LIGHT_FILL)[pitchClass(midi)];
+  return (dark ? PITCH_COLORS_DARK : PITCH_COLORS_LIGHT_FILL)[pitchClass(midi)]!;
 }
 
 export function pitchColorNum(midi: number, dark: boolean): number {
@@ -108,6 +108,6 @@ export type SheetSurface = "light" | "dark-inverted";
 /** The colour to give alphaTab for a note, so it shows as the right colour */
 export function sheetNoteColor(midi: number, surface: SheetSurface): string {
   return surface === "light"
-    ? PITCH_COLORS_LIGHT[pitchClass(midi)]
+    ? PITCH_COLORS_LIGHT[pitchClass(midi)]!
     : invertHex(pitchColor(midi, true));
 }

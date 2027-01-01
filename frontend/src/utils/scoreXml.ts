@@ -92,7 +92,7 @@ export const barSpan = (bar: ScoreBar) =>
   bar.partial ? bar.length : Math.max(bar.length, nominal(bar));
 
 export const child = (text: string, tag: string): string | null =>
-  new RegExp(`<${tag}\\b[^>]*>([^<]*)</${tag}>`).exec(text)?.[1].trim() ?? null;
+  new RegExp(`<${tag}\\b[^>]*>([^<]*)</${tag}>`).exec(text)?.[1]!.trim() ?? null;
 export const has = (text: string, tag: string) => new RegExp(`<${tag}(?=[\\s/>])`).test(text);
 
 export const NOTE_ID = "data-b2b-note";
@@ -134,7 +134,7 @@ export function readScore(xml: string): Score {
             time = { beats, type };
           for (const k of text.matchAll(/<key\b([^>]*)>[\s\S]*?<\/key>/g)) {
             const value = Number(child(k[0], "fifths")) || 0;
-            const staff = /number="(\d+)"/.exec(k[1]);
+            const staff = /number="(\d+)"/.exec(k[1]!);
             if (staff) {
               fifths = [...fifths];
               fifths[Number(staff[1]) - 1] = value;
@@ -249,7 +249,7 @@ export function heardNotes(score: Score): HeardNote[] {
     if (!n.pitch || n.grace) continue;
     const midi = midiOf(n.pitch);
     const key = `${n.part}:${midi}`;
-    const start = starts[n.bar] + n.offset;
+    const start = starts[n.bar]! + n.offset;
     const tied = n.tieStop ? open.get(key) : undefined;
     let note: HeardNote;
     if (tied && Math.abs(tied.end - start) < 2) {
@@ -305,7 +305,7 @@ export function playOrder(xml: string): number[] {
       }
       for (const [e] of text.matchAll(/<ending\b[^>]*>/g)) {
         if (/type="start"/.test(e))
-          b.endings = (/number="([^"]*)"/.exec(e)?.[1].match(/\d+/g) ?? ["1"]).map(Number);
+          b.endings = (/number="([^"]*)"/.exec(e)?.[1]!.match(/\d+/g) ?? ["1"]).map(Number);
         else b.endingStops = true;
       }
       const words = [...text.matchAll(/<words\b[^>]*>([^<]*)</g)].map((w) => w[1]).join("\n");
@@ -331,7 +331,7 @@ export function playOrder(xml: string): number[] {
   let time = 1;
   let jumped = false;
   for (let i = 0; i < bars.length && order.length < 20 * bars.length;) {
-    const b = bars[i];
+    const b = bars[i]!;
     if (b.forward && i !== from) {
       from = i;
       time = 1;

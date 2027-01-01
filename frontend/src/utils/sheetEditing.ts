@@ -78,7 +78,7 @@ export function mainTempo(tempoMap: TempoEvent[], ppq: number): number | undefin
   const often =
     last.tick / tempoMap.length <= ppq * 1.6 ||
     docTickToSeconds(last.tick, tempoMap, ppq) / tempoMap.length <= 1.6;
-  if (!often) return tempoMap[0].bpm;
+  if (!often) return tempoMap[0]!.bpm;
   const sorted = tempoMap.map((t) => t.bpm).sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 }
@@ -88,7 +88,7 @@ export function docTickToSeconds(tick: number, tempoMap: TempoEvent[], ppq: numb
   if (!tempoMap.length) return tick * (60 / (120 * ppq));
   let sec = 0;
   for (let i = 0; i < tempoMap.length; i++) {
-    const ev = tempoMap[i];
+    const ev = tempoMap[i]!;
     const next = tempoMap[i + 1];
     const from = i === 0 ? 0 : ev.tick;
     const to = next && next.tick < tick ? next.tick : tick;
@@ -107,10 +107,10 @@ export function atTickToSeconds(atTick: number, tempoMap: TempoEvent[], ppq: num
 export function secondsToAtTick(seconds: number, tempoMap: TempoEvent[], ppq: number): number {
   if (!tempoMap.length) return Math.round(seconds * 2 * AT_PPQ);
   let i = 0;
-  while (tempoMap[i + 1] && docTickToSeconds(tempoMap[i + 1].tick, tempoMap, ppq) <= seconds) i++;
-  const from = i === 0 ? 0 : tempoMap[i].tick;
+  while (tempoMap[i + 1] && docTickToSeconds(tempoMap[i + 1]!.tick, tempoMap, ppq) <= seconds) i++;
+  const from = i === 0 ? 0 : tempoMap[i]!.tick;
   const left = seconds - docTickToSeconds(from, tempoMap, ppq);
-  return Math.round(((from + (left * tempoMap[i].bpm * ppq) / 60) * AT_PPQ) / ppq);
+  return Math.round(((from + (left * tempoMap[i]!.bpm * ppq) / 60) * AT_PPQ) / ppq);
 }
 
 const playsOf = (b: SheetBarBox) => (b.plays?.length ? b.plays : [b]);
@@ -124,7 +124,7 @@ export function loopForBars(
 ): { start: number; end: number } {
   const first = a.start <= b.start ? a : b;
   const last = a.start <= b.start ? b : a;
-  const { start } = playsOf(first)[0];
+  const { start } = playsOf(first)[0]!;
   const { end } = playsOf(last).find((p) => p.start >= start) ?? last;
   return {
     start: atTickToSeconds(start, tempoMap, ppq),
@@ -205,7 +205,7 @@ export function matchSheetNotes(
     let hi = list.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (list[mid].startTick > tick) hi = mid;
+      if (list[mid]!.startTick > tick) hi = mid;
       else lo = mid + 1;
     }
     return lo;
@@ -218,7 +218,7 @@ export function matchSheetNotes(
     let best: NoteEvent | null = null;
     let bestD = Infinity;
     for (let i = after(list, Math.max(cursor, target - tolerance - 1)); i < list.length; i++) {
-      const n = list[i];
+      const n = list[i]!;
       const d = Math.abs(n.startTick - target);
       if (n.startTick > target + tolerance) break;
       if (n.startTick > cursor && d <= tolerance && d < bestD) {
@@ -242,7 +242,7 @@ export function matchSheetNotes(
       if (!list) continue;
       const from = after(list, cursor);
       for (let i = from; i < Math.min(from + 4, list.length); i++)
-        shifts.add(list[i].startTick - toDoc(r.start));
+        shifts.add(list[i]!.startTick - toDoc(r.start));
     }
     // Most notes paired wins; on a tie, keep the last bar's shift, else the
     // earliest (a repeated passage pairs with its first time)

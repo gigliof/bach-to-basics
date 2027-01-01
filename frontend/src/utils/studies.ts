@@ -238,7 +238,7 @@ const FILES = import.meta.glob<string>("../studies/*.mxl", {
 
 /** The study as a piece, ready to open; throws if its score can't be fetched */
 export async function loadStudy(s: Study): Promise<MusicDocument> {
-  const res = await fetch(FILES[`../studies/${s.file}.mxl`]);
+  const res = await fetch(FILES[`../studies/${s.file}.mxl`]!);
   if (!res.ok) throw new Error(`Study not found: ${s.file}`);
   return studyFromXml(s, await extractXmlFromMxl(await res.arrayBuffer()));
 }
