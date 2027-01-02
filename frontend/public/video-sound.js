@@ -1,10 +1,10 @@
-// Hands what is heard over to the app (src/engine/VideoSound.ts): mono, and at
-// the rate it asks for. A file of its own: audio worklets can't be bundled with
+// Hands what is heard over to the app (src/engine/hearSound.ts): mono, at the
+// rate and in blocks of the size it asks for. A file of its own: audio worklets can't be bundled with
 // the rest.
 class VideoSound extends AudioWorkletProcessor {
   constructor({ processorOptions }) {
     super();
-    this.block = new Float32Array(2048);
+    this.block = new Float32Array(processorOptions.size);
     this.filled = 0;
     // Each sample handed over is the mean of this many heard
     this.step = sampleRate / processorOptions.rate;

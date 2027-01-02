@@ -4,6 +4,8 @@ import bus from "../../engine/EventBus";
 import { useFlatPitches } from "../../hooks/useFlatPitches";
 import { VERSION_LABELS } from "../../utils/easierVersions";
 import { usePopover } from "../../hooks/usePopover";
+import { useMicrophone } from "../../store/microphone";
+import { usePractiseBars } from "../../store/practiseBars";
 import { useAppState } from "../../store/useAppStore";
 import { openFile } from "../../store/openFile";
 import { FILE_ACCEPT } from "../../utils/fileKinds";
@@ -126,6 +128,9 @@ function SongStatus() {
     "loadingProgress"
   );
   const played = usePlayedNote();
+  // (bars practised in steps are scored, so the microphone stays out of them)
+  const practising = usePractiseBars((s) => !!s.session);
+  const listening = useMicrophone((s) => s.status === "on") && !practising;
 
   if (isLoadingDocument) {
     const percent = loadingProgress ? `, ${Math.round(loadingProgress * 100)}%` : "";
@@ -133,7 +138,7 @@ function SongStatus() {
   }
   if (!doc) return "Or drop a file anywhere";
 
-  const now = status === "waiting" ? "Waiting" : played;
+  const now = status === "waiting" ? (listening ? "Listening" : "Waiting") : played;
   const version = doc.version && VERSION_LABELS[doc.version];
   const bpm = mainTempo(doc.tempoMap, doc.ppq);
   const about = [

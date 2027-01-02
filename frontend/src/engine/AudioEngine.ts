@@ -97,10 +97,18 @@ export class AudioEngine {
   /** The MIDI piano connected, if it can play, and whether it's to play for the app */
   private midiOut: MidiOut | null = null;
   private onPiano = false;
+  private quiet = false;
 
   /** The piano that plays the notes now; null: the app's own instrument does */
   private get piano() {
     return this.onPiano ? this.midiOut : null;
+  }
+
+  /** Nothing is heard from now on, but for ear training's phrases */
+  setQuiet(on: boolean) {
+    if (on === this.quiet) return;
+    this.quiet = on;
+    if (on) this.stopAll();
   }
 
   setMidiOut(out: MidiOut | null) {
@@ -202,6 +210,7 @@ export class AudioEngine {
   }
 
   playNote(note: NoteEvent) {
+    if (this.quiet) return;
     if (this.piano) return this.piano.start(note.id, note.midi, note.velocity);
     if (!this.player || !this._loaded) return;
     // Resume in case the AudioContext was created before a user gesture (browser
@@ -222,6 +231,7 @@ export class AudioEngine {
 
   /** Play a single MIDI note by number - for virtual keyboard clicks. */
   playMidi(midi: number, velocity = 90) {
+    if (this.quiet) return;
     if (this.piano) return this.piano.start(`key-${midi}`, midi, velocity);
     if (!this.player || !this._loaded) return;
     // Resume in case the AudioContext was created before a user gesture.

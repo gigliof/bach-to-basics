@@ -24,6 +24,7 @@ vi.mock("../engine/AudioEngine", () => ({
     playNote = vi.fn();
     stopScheduledNote = vi.fn();
     stopAll = vi.fn();
+    setQuiet = vi.fn();
   },
 }));
 const raf = vi.hoisted(() => ({ next: 1, live: new Map<number, () => void>() }));

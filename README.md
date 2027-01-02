@@ -60,7 +60,7 @@ Your songs stay in the browser you use, whichever way you choose, so each addres
 
 ### Practice
 
-- **Wait mode** stops until you play the right notes, for either hand or both.
+- **Wait mode** stops until you play the right notes, for either hand or both. Without MIDI, the microphone can listen to any piano.
 - **Tests** score each hand, mark your mistakes on the sheet, and take the hardest bars from slow to full speed.
 - **Your takes**: the last time you played along is held for you. Listen to it over what's written, keep it, and compare it with an older one bar by bar (MIDI piano or on-screen keys).
 - **Play from memory**: the sheet disappears bar by bar as you learn it.
@@ -90,7 +90,7 @@ From Pre-Grade to Grade 5:
 - **MIDI keyboards** over USB or Bluetooth, and five sampled instruments, with the sustain pedal. Your piano can also play the app's notes with its own sound.
 - **Export** to MIDI, MusicXML, PDF, MP3 or WAV, or **print** the sheet with your drawings.
 - **Installable** as an app, usable offline once loaded, and laid out for phones too.
-- **Private**: your songs and scores stay on your device, and nothing is collected. Files leave the browser only to be converted by your own copy of the app's server; online there isn't one. The piano sounds come from `github.io` the first time, and YouTube is contacted only when you open a video. **Clear all data** erases everything.
+- **Private**: your songs and scores stay on your device, and nothing is collected. What the microphone hears is never stored or sent. Files leave the browser only to be converted by your own copy of the app's server; online there isn't one. The piano sounds come from `github.io` the first time, and YouTube is contacted only when you open a video. **Clear all data** erases everything.
 
 ## Getting started
 

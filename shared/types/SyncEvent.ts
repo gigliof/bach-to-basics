@@ -59,6 +59,12 @@ export interface SyncEventMap {
    */
   "input:note:off": { midi: number };
 
+  /**
+   * Wait mode heard a key through the microphone. Not an input:note:on: wrong
+   * keys aren't heard, so nothing may be scored from these.
+   */
+  "input:heard": { midi: number };
+
   // ── Document events ──────────────────────────────────────────────────────────
 
   /**

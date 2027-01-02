@@ -48,7 +48,9 @@ export function usePracticeTracker() {
       // "audition": hearing a note by tapping it on the sheet, not playing
       if (!audition) lastNoteAt = Date.now();
     };
+    const onHeard = () => onNote({});
     bus.on("input:note:on", onNote as never);
+    bus.on("input:heard", onHeard);
 
     const timer = window.setInterval(() => {
       const { document: doc, status } = useAppStore.getState();
@@ -79,6 +81,7 @@ export function usePracticeTracker() {
 
     return () => {
       bus.off("input:note:on", onNote as never);
+      bus.off("input:heard", onHeard);
       window.clearInterval(timer);
       globalThis.document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", flushPracticeLog);

@@ -42,6 +42,7 @@ vi.mock("../engine/AudioEngine", () => ({
     stopNote = vi.fn();
     stopScheduledNote = vi.fn();
     stopAll = vi.fn();
+    setQuiet = vi.fn();
     setInstrument = vi.fn().mockResolvedValue(undefined);
   },
 }));
@@ -610,5 +611,101 @@ describe("scheduled playback audio", () => {
     syncEngine.onMidiInput(64, 80);
     expect(syncEngine.state.status).toBe("playing");
     syncEngine.setRequireHeldNotes(false);
+  });
+});
+
+describe("wait mode with a microphone", () => {
+  beforeEach(() => {
+    sched.items.length = 0;
+    syncEngine.setTranspose(0);
+    syncEngine.setWaitForHand("both");
+    syncEngine.setActiveHands(new Set(["left", "right"]));
+    syncEngine.setRequireHeldNotes(false);
+    syncEngine.resetLiveInput();
+    syncEngine.setMicrophone({ sound: false });
+    return () => syncEngine.setMicrophone(null);
+  });
+  const target = () => syncEngine.waitTarget()!;
+
+  it("asks for what it waits for, goes on once it's heard, and asks for what's next", async () => {
+    await setup([note("a", 60, 0), note("b", 64, 0), note("c", 67, 1)]);
+    eng.onTick(0);
+    runUntil(0);
+    expect(target()).toMatchObject({ at: 0, due: 0, waiting: true, midis: [60, 64] });
+    syncEngine.heardKey(target(), 60);
+    expect(target().left).toEqual([64]);
+    expect(syncEngine.state.status).toBe("waiting");
+    syncEngine.onMidiInput(64, 90); // tapped on the screen
+    expect(syncEngine.state.status).toBe("playing");
+    expect(target()).toMatchObject({ at: 1, waiting: false, midis: [67] });
+  });
+
+  it("doesn't stop at notes heard a little before", async () => {
+    await setup([note("a", 60, 0), note("b", 62, 1), note("c", 64, 2)]);
+    eng.onTick(0);
+    runUntil(0);
+    syncEngine.heardKey(target(), 60);
+    syncEngine.heardKey(target(), 62);
+    runUntil(1);
+    expect(syncEngine.state.status).toBe("playing");
+    expect(target().midis).toEqual([64]);
+    runUntil(2);
+    expect(syncEngine.state.status).toBe("waiting");
+  });
+
+  it("asks in the key it's played in, and only for the hand that waits", async () => {
+    await setup([note("l", 48, 0, "left"), note("r", 60, 0)]);
+    syncEngine.setTranspose(2);
+    syncEngine.setWaitForHand("right");
+    expect(target().midis).toEqual([62]);
+  });
+
+  it("leaves out what was heard for another place in the song", async () => {
+    await setup([note("a", 60, 0), note("b", 60, 1)]);
+    eng.onTick(0);
+    runUntil(0);
+    const before = target();
+    syncEngine.seek(0);
+    syncEngine.heardKey(before, 60);
+    sched.items.length = 0;
+    eng._state.status = "playing";
+    eng.onTick(0);
+    runUntil(0);
+    expect(syncEngine.state.status).toBe("waiting");
+  });
+
+  it("can't tell how long keys are held, so it doesn't ask for it", async () => {
+    await setup([note("long", 48, 0, "left", 4), note("b", 62, 1)]);
+    syncEngine.setRequireHeldNotes(true);
+    eng.onTick(0);
+    runUntil(0);
+    syncEngine.heardKey(target(), 48);
+    runUntil(1);
+    syncEngine.heardKey(target(), 62);
+    expect(syncEngine.state.status).toBe("playing");
+  });
+
+  it("keeps the app quiet only while it listens, and not with headphones", async () => {
+    const quiet = () => audio.setQuiet!.mock.lastCall?.[0];
+    await setup([note("a", 60, 0)]);
+    eng.onTick(0);
+    runUntil(0);
+    expect(quiet()).toBe(true);
+    syncEngine.setMicrophone({ sound: true });
+    expect(quiet()).toBe(false);
+    syncEngine.setMicrophone({ sound: false });
+    expect(quiet()).toBe(true);
+    syncEngine.setWaitMode(false);
+    expect(quiet()).toBe(false);
+  });
+
+  it("stays out of tests: it can't hear a wrong key", async () => {
+    await setup([note("a", 60, 0)]);
+    eng.onTick(0);
+    runUntil(0);
+    expect(syncEngine.waitTarget()).not.toBeNull();
+    syncEngine.beginTest(new Set(["right"]), 1);
+    expect(syncEngine.waitTarget()).toBeNull();
+    syncEngine.endTest();
   });
 });

@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MusicDocument } from "@bach-to-basics/shared";
 import { syncEngine } from "../../engine/SyncEngine";
-import { CantHear, SOUND_RATE, VideoSound, type Source } from "../../engine/VideoSound";
+import { CantHear, SOUND_RATE } from "../../engine/hearSound";
+import { VideoSound, type Source } from "../../engine/VideoSound";
 import type { YouTubePlayer } from "../../engine/YouTubePlayer";
 import { useAppStore } from "../../store/useAppStore";
 import type { BarMatch } from "../../utils/audioMatch";

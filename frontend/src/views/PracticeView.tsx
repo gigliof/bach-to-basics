@@ -2,6 +2,7 @@ import { refreshToUpdate, useAppUpdate } from "../utils/appUpdate";
 import { appFile } from "../utils/site";
 import { type ComponentType, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { FallingNotesView } from "../components/FallingNotes/FallingNotesView";
+import { HeardKeys } from "../components/PianoKeyboard/HeardKeys";
 import { PianoKeyboardView } from "../components/PianoKeyboard/PianoKeyboardView";
 import { SheetMusicView } from "../components/SheetMusic/SheetMusicView";
 import { TransportControls } from "../components/Transport/TransportControls";
@@ -567,14 +568,17 @@ export function PracticeView() {
           {/* Piano keyboard: always the bottom singleton (keyed). The 3D one
               also stands in for the flat one while the hands are on. A video
               takes its place. */}
-          {videoShown || noKeyboard ? null : (settings.keyboardStyle === "3d" ||
-              settings.showHands) &&
-            !no3D ? (
-            <Suspense key="kbd-3d" fallback={<KeyboardPlace />}>
-              <Keyboard3DView onFail={() => setNo3D(true)} />
-            </Suspense>
-          ) : (
-            <PianoKeyboardView key="kbd" />
+          {!videoShown && !noKeyboard && (
+            <div key="kbd" className="relative shrink-0">
+              {(settings.keyboardStyle === "3d" || settings.showHands) && !no3D ? (
+                <Suspense fallback={<KeyboardPlace />}>
+                  <Keyboard3DView onFail={() => setNo3D(true)} />
+                </Suspense>
+              ) : (
+                <PianoKeyboardView />
+              )}
+              <HeardKeys />
+            </div>
           )}
         </div>
 

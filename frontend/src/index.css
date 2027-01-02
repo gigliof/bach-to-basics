@@ -1184,6 +1184,62 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     height: 38px;
   }
 }
+/* The microphone's level, in the button of the MIDI device */
+.level-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.level-bars i {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-success);
+  transform: scaleY(calc(0.25 + 0.75 * var(--level, 0)));
+  transition: transform 0.1s linear;
+}
+.level-bars i:not(:nth-child(2)) {
+  transform: scaleY(calc(0.25 + 0.45 * var(--level, 0)));
+}
+/* On the keyboard: a key the microphone heard, and what to do about one it didn't */
+.heard-key {
+  position: absolute;
+  top: 10px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border: 1.5px solid #45496b;
+  border-radius: 50%;
+  background: #8fd6a8;
+  color: #17351f;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+.missing-keys {
+  position: absolute;
+  right: max(12px, var(--safe-right));
+  bottom: calc(100% + 10px);
+  left: max(12px, var(--safe-left));
+  z-index: 3;
+  display: flex;
+  pointer-events: none;
+}
+/* Above its key, as far as the screen's edges let it */
+.missing-tip {
+  flex: none;
+  max-width: 100%;
+  margin-left: var(--at);
+  transform: translateX(calc(-1 * var(--at)));
+  padding: 6px 14px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-balloon);
+  font-size: 14px;
+}
 /* No room for the MIDI device's name: its light, or the warning */
 @media (max-width: 819px) {
   .midi-chip {

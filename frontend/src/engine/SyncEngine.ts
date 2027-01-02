@@ -85,6 +85,20 @@ export interface SyncEngineState {
   requireHeldNotes: boolean;
 }
 
+/** Keys Wait mode waits for, or will */
+export interface WaitTarget {
+  /** Where in the piece (seconds) */
+  at: number;
+  /** In how long, as it plays now (seconds); 0 once it's waiting */
+  due: number;
+  waiting: boolean;
+  /** Another one after each jump, so that the same place counts as new */
+  round: number;
+  midis: number[];
+  /** The ones not played yet */
+  left: number[];
+}
+
 class SyncEngine {
   private clock = new MidiClock();
   readonly audio = new AudioEngine();
@@ -151,6 +165,13 @@ class SyncEngine {
   // "Require held notes": target notes already reached that are still sounding
   // in the score, keyed by note id. Checked at every later wait point.
   private pendingHolds = new Map<string, { note: NoteEvent; midi: number }>();
+  /** A microphone listens for the keys; null: none. With `sound`, the app still plays */
+  private microphone: { sound: boolean } | null = null;
+  /** The last place it waited at, or would have: what's next comes after it */
+  private waitedAt = -1;
+  private round = 0;
+  /** Keys the microphone heard before they were due, and where they belong */
+  private heardEarly = { at: -1, midis: new Set<number>() };
 
   // ── Test Mode ───────────────────────────────────────────────────────────────
   // Hands the player is being tested on (their notes are shown, not played),
@@ -510,6 +531,63 @@ class SyncEngine {
     this.emitState(this._state.status);
   }
 
+  /** A microphone listens for the player's keys in Wait mode, or doesn't any more */
+  setMicrophone(microphone: { sound: boolean } | null) {
+    this.microphone = microphone;
+    this.updateQuiet();
+  }
+
+  /** What's played comes from the microphone now: not in tests, as it can't tell wrong keys */
+  private get listening() {
+    const { status, waitMode } = this._state;
+    const running = status === "playing" || status === "waiting";
+    return !!this.microphone && waitMode && running && !this.testHands && !this.video;
+  }
+
+  /** The app would hear itself */
+  private updateQuiet() {
+    this.audio.setQuiet(this.listening && !this.microphone!.sound);
+  }
+
+  /** (Wait may have been off for a while: not what went by meanwhile) */
+  private get nextAfter() {
+    if (this._state.status === "waiting") return this.waitedAt;
+    return Math.max(this.waitedAt, this._state.currentSeconds - WAIT_EARLY_HIT_MS / 1000);
+  }
+
+  /** What the microphone is to listen for now, or next after a place */
+  waitTarget(after = this.nextAfter): WaitTarget | null {
+    if (!this.listening || this.countInTimeouts.length) return null;
+    const { currentSeconds, tempoMultiplier, status } = this._state;
+    const waiting = status === "waiting" && after === this.waitedAt;
+    const { notes } = this;
+    let i = 0;
+    for (let end = notes.length; i < end;) {
+      const middle = (i + end) >> 1;
+      const { startSeconds } = notes[middle]!;
+      if (waiting ? startSeconds < after : startSeconds <= after) i = middle + 1;
+      else end = middle;
+    }
+    while (i < notes.length && !this.isWaitTarget(notes[i]!)) i++;
+    const at = notes[i]?.startSeconds;
+    if (at === undefined) return null;
+    const midis = new Set<number>();
+    for (; notes[i]?.startSeconds === at; i++)
+      if (this.isWaitTarget(notes[i]!)) midis.add(this.transposeNote(notes[i]!).midi);
+    const due = waiting ? 0 : Math.max(0, (at - currentSeconds) / tempoMultiplier);
+    const left = waiting ? [...midis].filter((m) => this.waitingMidis.has(m)) : [...midis];
+    return { at, due, waiting, round: this.round, midis: [...midis], left };
+  }
+
+  /** The microphone heard a key it was listening for */
+  heardKey({ at, round }: WaitTarget, midi: number) {
+    if (round !== this.round) return;
+    bus.emit("input:heard", { midi });
+    if (this._state.status === "waiting" && at === this.waitedAt) return this.reached(midi);
+    if (this.heardEarly.at !== at) this.heardEarly = { at, midis: new Set() };
+    this.heardEarly.midis.add(midi);
+  }
+
   setMetronome(on: boolean) {
     this._state.metronomeEnabled = on;
     if (on && !this.metronome) {
@@ -750,14 +828,15 @@ class SyncEngine {
     this.recentInputs.set(midi, performance.now());
     this.heldKeys.add(midi);
 
-    if (this._state.status === "waiting" && this.waitingMidis.delete(midi)) {
-      // Resume only once every pitch of the target chord has been played.
-      if (this.waitingMidis.size === 0) {
-        this.clock.resume();
-        this.startAnimLoop();
-        this.emitState("playing");
-      }
-    }
+    if (this._state.status === "waiting") this.reached(midi);
+  }
+
+  /** Waiting, and this key came: resume only once every pitch of the chord has */
+  private reached(midi: number) {
+    if (!this.waitingMidis.delete(midi) || this.waitingMidis.size > 0) return;
+    this.clock.resume();
+    this.startAnimLoop();
+    this.emitState("playing");
   }
 
   /**
@@ -884,6 +963,9 @@ class SyncEngine {
     this.waitingMidis.clear();
     this.recentInputs.clear();
     this.pendingHolds.clear();
+    this.waitedAt = seconds - 1e-6;
+    this.heardEarly = { at: -1, midis: new Set() };
+    this.round++;
     this.noteIndex = this.notes.findIndex((n) => n.startSeconds >= seconds);
     if (this.noteIndex === -1) this.noteIndex = this.notes.length;
     this.activeNotes.clear();
@@ -919,7 +1001,9 @@ class SyncEngine {
     if (!this._state.waitMode || this._state.status !== "playing") return;
     const now = performance.now();
     const targets = new Set<number>();
-    if (this._state.requireHeldNotes && group.length > 0) {
+    // (the microphone hears keys go down, not how long they're held)
+    const held = this._state.requireHeldNotes && !this.listening;
+    if (held && group.length > 0) {
       const at = group[0]!.note.startSeconds;
       for (const [id, h] of this.pendingHolds) {
         const { startSeconds: start, endSeconds: end } = h.note;
@@ -935,8 +1019,10 @@ class SyncEngine {
     }
     for (const { note, tNote } of group) {
       if (!this.isWaitTarget(note)) continue;
+      this.waitedAt = note.startSeconds;
+      if (this.heardEarly.at === this.waitedAt && this.heardEarly.midis.has(tNote.midi)) continue;
       // (No key of a trill is held: the finger keeps leaving it)
-      if (this._state.requireHeldNotes && !this.ornaments.has(note.id))
+      if (held && !this.ornaments.has(note.id))
         this.pendingHolds.set(note.id, { note, midi: tNote.midi });
       const hitAt = this.recentInputs.get(tNote.midi);
       if (hitAt !== undefined && now - hitAt <= WAIT_EARLY_HIT_MS) {
@@ -990,6 +1076,7 @@ class SyncEngine {
   private click({ at, accent }: Click, time?: number) {
     const { metronomeEnabled, loopEnd } = this._state;
     if (!metronomeEnabled || !this.metronome) return;
+    if (this.listening && !this.microphone!.sound) return;
     // The end of a loop is its start again, which has its own click
     if (loopEnd !== null && at >= loopEnd - 0.01) return;
     try {
@@ -1182,6 +1269,7 @@ class SyncEngine {
 
   private emitState(status: PlaybackStatus) {
     this._state.status = status;
+    this.updateQuiet();
     // Waiting in wait mode: time doesn't move, so no frame loop is needed
     // (each way out of waiting restarts it).
     if (status === "waiting") this.stopAnimLoop();

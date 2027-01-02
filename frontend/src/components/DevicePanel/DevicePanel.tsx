@@ -1,3 +1,5 @@
+import { useMicrophone } from "../../store/microphone";
+import { LevelBars, MicrophoneItem } from "./MicrophoneItem";
 import { DialogButton } from "../Dialog/Dialog";
 import { useEffect, useRef, useState } from "react";
 import { WebMidi } from "webmidi";
@@ -33,6 +35,7 @@ export function DevicePanel() {
   const [open, setOpen] = useState(false);
   const chipRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const listening = useMicrophone((s) => s.status === "on");
   const { midiDeviceName, setMidiDevice, midiProblem, setMidiProblem } = useAppState(
     "midiDeviceName",
     "setMidiDevice",
@@ -156,6 +159,7 @@ export function DevicePanel() {
     syncEngine.audio.setMidiOut(output && new MidiOut(output, channelFor(output)));
     setMidiDevice(name, !!output);
     rememberDevice(name);
+    useMicrophone.getState().stop(); // one or the other
     setOpen(false);
   };
   useEffect(() => {
@@ -172,18 +176,18 @@ export function DevicePanel() {
     syncEngine.audio.setMidiOut(null);
     setMidiDevice(null);
     rememberDevice(null); // chosen by the user: don't reconnect by itself
-    setOpen(false);
   };
 
   // No MIDI at all: a chip that opens the reason, and "Try again" when the
   // browser blocked it (one without Web MIDI won't change its mind)
-  if (midiStatus === "error") {
+  if (midiStatus === "error" && !listening) {
     return (
       <div className="relative shrink-0">
         <MidiChip
           ref={chipRef}
           open={open}
           onClick={() => setOpen((v) => !v)}
+          listening={false}
           title="MIDI unavailable: show why"
         />
         {open && (
@@ -191,32 +195,37 @@ export function DevicePanel() {
             ref={popoverRef}
             role="dialog"
             aria-label="MIDI unavailable"
-            style={{ ...popoverStyle, width: 280, padding: 12 }}
+            style={{ ...popoverStyle, width: 280, overflow: "hidden" }}
           >
-            <div className="title-hand" style={{ fontSize: 22, marginBottom: 6 }}>
-              {midiProblem?.kind === "unsupported" ? "No MIDI in this browser" : "MIDI is blocked"}
-            </div>
-            <div
-              data-testid="midi-problem"
-              style={{
-                fontSize: 12,
-                lineHeight: 1.5,
-                color: "var(--color-text-muted)",
-                overflowWrap: "anywhere",
-              }}
-            >
-              {midiProblem?.message ?? "MIDI isn't available."}
-            </div>
-            <div style={{ fontSize: 12, color: "var(--color-text-muted)", marginTop: 6 }}>
-              You can still play along on the on-screen keys.
-            </div>
-            {midiProblem?.kind === "blocked" && (
-              <div style={{ marginTop: 10 }}>
-                <DialogButton onClick={() => void retry()} disabled={retrying}>
-                  {retrying ? "Trying" : "Try again"}
-                </DialogButton>
+            <div style={{ padding: 12 }}>
+              <div className="title-hand" style={{ fontSize: 22, marginBottom: 6 }}>
+                {midiProblem?.kind === "unsupported"
+                  ? "No MIDI in this browser"
+                  : "MIDI is blocked"}
               </div>
-            )}
+              <div
+                data-testid="midi-problem"
+                style={{
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                  color: "var(--color-text-muted)",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {midiProblem?.message ?? "MIDI isn't available."}
+              </div>
+              <div style={{ fontSize: 12, color: "var(--color-text-muted)", marginTop: 6 }}>
+                You can still play along on the on-screen keys.
+              </div>
+              {midiProblem?.kind === "blocked" && (
+                <div style={{ marginTop: 10 }}>
+                  <DialogButton onClick={() => void retry()} disabled={retrying}>
+                    {retrying ? "Trying" : "Try again"}
+                  </DialogButton>
+                </div>
+              )}
+            </div>
+            <MicrophoneItem onStart={() => {}} />
           </div>
         )}
       </div>
@@ -236,7 +245,14 @@ export function DevicePanel() {
         open={open}
         onClick={() => setOpen((v) => !v)}
         device={midiDeviceName}
-        title={connected ? `Connected: ${midiDeviceName}` : "Select MIDI input device"}
+        listening={listening}
+        title={
+          connected
+            ? `Connected: ${midiDeviceName}`
+            : listening
+              ? LISTENING
+              : "Choose how the app hears your piano"
+        }
       />
 
       {/* Popover */}
@@ -250,7 +266,7 @@ export function DevicePanel() {
               borderBottom: "1.5px solid var(--color-line)",
             }}
           >
-            MIDI Input
+            Input
           </div>
 
           {inputs.length === 0 ? (
@@ -287,8 +303,8 @@ export function DevicePanel() {
                       <span className="truncate">{name}</span>
                       {isActive && (
                         <span
-                          className="ml-auto text-xs"
-                          style={{ color: "var(--color-success-text)" }}
+                          className="text-xs"
+                          style={{ marginLeft: "auto", color: "var(--color-success-text)" }}
                         >
                           ✓
                         </span>
@@ -300,10 +316,15 @@ export function DevicePanel() {
             </ul>
           )}
 
+          <MicrophoneItem onStart={disconnect} />
+
           {connected && (
             <div style={{ borderTop: "1px solid var(--color-border)", padding: "4px 0" }}>
               <button
-                onClick={disconnect}
+                onClick={() => {
+                  disconnect();
+                  setOpen(false);
+                }}
                 className="w-full text-left text-xs transition-colors"
                 style={{
                   padding: "8px 12px",
@@ -323,6 +344,8 @@ export function DevicePanel() {
   );
 }
 
+const LISTENING = "Listening with the microphone";
+
 const popoverStyle: React.CSSProperties = {
   position: "absolute",
   top: "calc(100% + 6px)",
@@ -338,16 +361,20 @@ const popoverStyle: React.CSSProperties = {
 function MidiChip({
   ref,
   device,
+  listening,
   open,
   title,
   onClick,
 }: {
   ref: React.Ref<HTMLButtonElement>;
   device?: string | null;
+  /** The microphone stands in for it */
+  listening: boolean;
   open: boolean;
   title: string;
   onClick: () => void;
 }) {
+  const on = !!device || listening;
   return (
     <button
       ref={ref}
@@ -358,9 +385,9 @@ function MidiChip({
       aria-label={title}
       className="midi-chip flex items-center gap-2 text-xs font-semibold transition-colors shrink-0"
       style={{
-        background: device ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
+        background: on ? "var(--color-success-subtle)" : "var(--color-warning-subtle)",
         border: "1.5px solid var(--color-line)",
-        color: device ? "var(--color-success-text)" : "var(--color-warning-text)",
+        color: on ? "var(--color-success-text)" : "var(--color-warning-text)",
         cursor: "pointer",
         maxWidth: 200,
         borderRadius: 10,
@@ -377,13 +404,15 @@ function MidiChip({
             boxShadow: "0 0 6px var(--color-success)",
           }}
         />
+      ) : listening ? (
+        <LevelBars />
       ) : (
         <span aria-hidden="true" style={{ fontSize: 11, lineHeight: 1, flexShrink: 0 }}>
           ⚠
         </span>
       )}
       <span className="midi-chip-name truncate" style={{ maxWidth: 130 }}>
-        {device ? shortDeviceName(device) : "No MIDI device"}
+        {device ? shortDeviceName(device) : listening ? "Microphone" : "No MIDI device"}
       </span>
       {/* (No room for the arrow below 1180 px, with everything else on) */}
       <svg

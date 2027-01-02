@@ -6,12 +6,9 @@
  * https:// or localhost. The sound stays in memory until it has been compared
  * with the score.
  */
-import { soundIsFor } from "../utils/soundSession";
-import { appFile } from "../utils/site";
+import { AS_IT_IS, askMicrophone, CantHear, SoundBlocks, SOUND_RATE } from "./hearSound";
 
-/** Enough for the pitches of a piano, at half the size */
-export const SOUND_RATE = 22050;
-/** Samples handed over at once (public/video-sound.js) */
+/** Samples handed over at once */
 const BLOCK = 2048;
 /** Quieter than this is no sound at all, not even a room's */
 const SILENCE = 1e-4;
@@ -32,17 +29,11 @@ export function canListen(): Listening {
   return mediaDevices && "getUserMedia" in mediaDevices ? "microphone" : "device";
 }
 
-/** Turned down, or nothing to hear with; says which */
-export class CantHear extends Error {}
-
 /** Not in TypeScript's own list yet */
 interface TabOptions extends DisplayMediaStreamOptions {
   preferCurrentTab?: boolean;
   selfBrowserSurface?: "include";
 }
-
-/** As it is: cleaning it up for a call would take the music out */
-const AS_IT_IS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
 async function tabStream(): Promise<MediaStream> {
   const options: TabOptions = {
@@ -59,39 +50,16 @@ async function tabStream(): Promise<MediaStream> {
   }
 }
 
-async function microphoneStream(): Promise<MediaStream> {
-  soundIsFor("auto");
-  try {
-    return await navigator.mediaDevices.getUserMedia({ audio: AS_IT_IS });
-  } catch (e) {
-    soundIsFor("playback");
-    const none = e instanceof DOMException && e.name === "NotFoundError";
-    throw new CantHear(
-      none
-        ? "There's no microphone to listen with. Connect one, or tap the bars."
-        : "The microphone wasn't allowed. Try again and allow it, or tap the bars."
-    );
-  }
-}
-
 export class VideoSound {
   private blocks: Float32Array[] = [];
   private length = 0;
   /** When, in the video, each part of the sound was heard */
   private marks: { sound: number; video: number }[] = [];
-  /** Kept, or the browser may clear it away while it's heard */
-  private source: AudioNode | null = null;
-  private stream: MediaStream;
-  private context: AudioContext;
+  private sound: SoundBlocks;
   private video: { time: number; playing: boolean };
 
-  private constructor(
-    stream: MediaStream,
-    context: AudioContext,
-    video: { time: number; playing: boolean }
-  ) {
-    this.stream = stream;
-    this.context = context;
+  private constructor(sound: SoundBlocks, video: { time: number; playing: boolean }) {
+    this.sound = sound;
     this.video = video;
   }
 
@@ -101,10 +69,8 @@ export class VideoSound {
     video: { readonly time: number; readonly playing: boolean },
     onStopped: () => void
   ): Promise<VideoSound> {
-    const stream = await (source === "tab" ? tabStream() : microphoneStream());
-    // (at the microphone's own rate: not every browser converts it)
-    const context = new AudioContext();
-    const heard = new VideoSound(stream, context, video);
+    const stream = await (source === "tab" ? tabStream() : askMicrophone("tap the bars"));
+    const heard = new VideoSound(new SoundBlocks(stream), video);
     const [track] = stream.getAudioTracks();
     if (!track) {
       heard.stop();
@@ -113,19 +79,11 @@ export class VideoSound {
       );
     }
     try {
-      await context.audioWorklet.addModule(appFile("video-sound.js"));
-      await context.resume();
+      await heard.sound.start(BLOCK, (block) => heard.add(block));
     } catch (e) {
       heard.stop();
       throw e;
     }
-    const node = new AudioWorkletNode(context, "video-sound", {
-      processorOptions: { rate: SOUND_RATE },
-    });
-    node.port.onmessage = (e: MessageEvent<Float32Array>) => heard.add(e.data);
-    // It plays nothing, but a node that leads nowhere may not run
-    heard.source = context.createMediaStreamSource(new MediaStream([track]));
-    heard.source.connect(node).connect(context.destination);
     track.addEventListener("ended", onStopped);
     return heard;
   }
@@ -138,9 +96,7 @@ export class VideoSound {
   }
 
   stop() {
-    for (const track of this.stream.getTracks()) track.stop();
-    void this.context.close().catch(() => {});
-    soundIsFor("playback");
+    this.sound.stop();
   }
 
   get seconds(): number {
